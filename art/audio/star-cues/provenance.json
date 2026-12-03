@@ -1,0 +1,21 @@
+{
+  "sourceSha256": "4645c4f92274855c6c93c3165a20c22f33220d6f7b44ed952ccf8e83d37fef69",
+  "license": "User-supplied recording derivatives; production license unverified.",
+  "sampleRate": 24000,
+  "channels": 2,
+  "outputs": {
+    "star-collect": {
+      "sourceRegion": [
+        0.15,
+        3.65
+      ],
+      "attack": 0.008,
+      "fade": 0.02,
+      "durationSeconds": 3.5,
+      "bytes": 336044,
+      "peakDbFS": -7.958800173440752,
+      "sha256": "0ed6d4fafd2cb834055878d8fa4df43b98709d51ffd050ce70878a3248ad0545",
+      "active": true
+    }
+  }
+}

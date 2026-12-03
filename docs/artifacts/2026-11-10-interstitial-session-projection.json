@@ -1,0 +1,153 @@
+{
+  "date": "2026-11-10",
+  "userGoal": "Model 50–70k run duration and two ad opportunities in a returning-player run. The entire first session remains interstitial-free.",
+  "source": "2026-11-10-level-timing-second-session.json",
+  "method": "Piecewise linear interpolation between adjacent observed score/game-clock checkpoints. This estimates time to reach a score on this trajectory, not observed terminal duration for novice players.",
+  "assumptions": {
+    "slowerTimeFactors": [
+      1,
+      1.5,
+      2,
+      3
+    ],
+    "adDurationsSeconds": [
+      20,
+      30
+    ],
+    "adsShownForConditionalTotals": 2,
+    "boostEffectsModeled": false,
+    "placementDelayModeled": false,
+    "fillAvailabilityModeled": false
+  },
+  "projected": [
+    {
+      "score": 50000,
+      "recordedPaceSeconds": 102.31504537125247,
+      "scenarios": [
+        {
+          "timeFactor": 1,
+          "gameplaySeconds": 102.31504537125247,
+          "withTwo20SecondAds": 142.31504537125247,
+          "withTwo30SecondAds": 162.31504537125247,
+          "two20SecondAdShare": 0.2810665583224412,
+          "two30SecondAdShare": 0.36965150003664765,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 1
+        },
+        {
+          "timeFactor": 1.5,
+          "gameplaySeconds": 153.47256805687869,
+          "withTwo20SecondAds": 193.47256805687869,
+          "withTwo30SecondAds": 213.47256805687869,
+          "two20SecondAdShare": 0.2067476562787985,
+          "two30SecondAdShare": 0.28106655832244126,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        },
+        {
+          "timeFactor": 2,
+          "gameplaySeconds": 204.63009074250493,
+          "withTwo20SecondAds": 244.63009074250493,
+          "withTwo30SecondAds": 264.63009074250493,
+          "two20SecondAdShare": 0.16351218232634995,
+          "two30SecondAdShare": 0.22673158532973586,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        },
+        {
+          "timeFactor": 3,
+          "gameplaySeconds": 306.94513611375737,
+          "withTwo20SecondAds": 346.94513611375737,
+          "withTwo30SecondAds": 366.94513611375737,
+          "two20SecondAdShare": 0.11529200394060196,
+          "two30SecondAdShare": 0.16351218232634995,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        }
+      ]
+    },
+    {
+      "score": 60000,
+      "recordedPaceSeconds": 116.80867880695016,
+      "scenarios": [
+        {
+          "timeFactor": 1,
+          "gameplaySeconds": 116.80867880695016,
+          "withTwo20SecondAds": 156.80867880695016,
+          "withTwo30SecondAds": 176.80867880695016,
+          "two20SecondAdShare": 0.255087921818694,
+          "two30SecondAdShare": 0.3393498577381003,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 1
+        },
+        {
+          "timeFactor": 1.5,
+          "gameplaySeconds": 175.21301821042522,
+          "withTwo20SecondAds": 215.21301821042522,
+          "withTwo30SecondAds": 235.21301821042522,
+          "two20SecondAdShare": 0.18586236247516344,
+          "two30SecondAdShare": 0.255087921818694,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        },
+        {
+          "timeFactor": 2,
+          "gameplaySeconds": 233.6173576139003,
+          "withTwo20SecondAds": 273.6173576139003,
+          "withTwo30SecondAds": 293.6173576139003,
+          "two20SecondAdShare": 0.1461895559142258,
+          "two30SecondAdShare": 0.20434759200748118,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        },
+        {
+          "timeFactor": 3,
+          "gameplaySeconds": 350.42603642085044,
+          "withTwo20SecondAds": 390.42603642085044,
+          "withTwo30SecondAds": 410.42603642085044,
+          "two20SecondAdShare": 0.10245218368808517,
+          "two30SecondAdShare": 0.14618955591422583,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        }
+      ]
+    },
+    {
+      "score": 70000,
+      "recordedPaceSeconds": 135.42480306757292,
+      "scenarios": [
+        {
+          "timeFactor": 1,
+          "gameplaySeconds": 135.42480306757292,
+          "withTwo20SecondAds": 175.42480306757292,
+          "withTwo30SecondAds": 195.42480306757292,
+          "two20SecondAdShare": 0.22801792734287502,
+          "two30SecondAdShare": 0.3070234640546294,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        },
+        {
+          "timeFactor": 1.5,
+          "gameplaySeconds": 203.13720460135937,
+          "withTwo20SecondAds": 243.13720460135937,
+          "withTwo30SecondAds": 263.1372046013594,
+          "two20SecondAdShare": 0.1645161630676096,
+          "two30SecondAdShare": 0.22801792734287502,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        },
+        {
+          "timeFactor": 2,
+          "gameplaySeconds": 270.84960613514585,
+          "withTwo20SecondAds": 310.84960613514585,
+          "withTwo30SecondAds": 330.84960613514585,
+          "two20SecondAdShare": 0.12867959042100086,
+          "two30SecondAdShare": 0.18135128132959338,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        },
+        {
+          "timeFactor": 3,
+          "gameplaySeconds": 406.27440920271874,
+          "withTwo20SecondAds": 446.27440920271874,
+          "withTwo30SecondAds": 466.27440920271874,
+          "two20SecondAdShare": 0.08963095166371085,
+          "two30SecondAdShare": 0.12867959042100086,
+          "timerOnlyOpportunitiesFirst60Cooldown60": 2
+        }
+      ]
+    }
+  ],
+  "proposal": "For the requested two-opportunity target, test first eligibility60 game-clock seconds and60 seconds of additional gameplay after any displayed ad, cap2 opportunities/run, no reset/catch-up across restarts, signposted settled breaks. At recorded fast50k/60k only1 fits;45+45 seconds would mathematically allow2 but is more aggressive. Do not guarantee two impressions or assume Meta numerical limits verified. Prefer level-up when nearby, but exclusive level-up placement can miss the second slot.",
+  "canvas": "local-inputs/.cursor/projects/c-FB-Instant-Games-rowshift/canvases/interstitial-session-projection.canvas.tsx",
+  "verification": "All interpolation targets bracketed by observed points; monotonic time estimates; canvas TypeScript check passes; rendering not verified."
+}

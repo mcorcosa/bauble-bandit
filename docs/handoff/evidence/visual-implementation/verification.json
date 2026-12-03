@@ -1,0 +1,147 @@
+{
+  "url": "[historical review origin]",
+  "browser": "158.0.4370.45",
+  "positionsChecked": 36,
+  "moves": [
+    {
+      "axis": "row",
+      "index": 2,
+      "offset": 1,
+      "previewCopies": 42,
+      "scoreBefore": 0,
+      "scoreAfter": 3976
+    },
+    {
+      "axis": "column",
+      "index": 1,
+      "offset": 1,
+      "previewCopies": 42,
+      "scoreBefore": 3976,
+      "scoreAfter": 4726
+    }
+  ],
+  "menuStatePreserved": true,
+  "hint": true,
+  "sound": true,
+  "lateColorFixture": {
+    "colors": [
+      "blue",
+      "cyan",
+      "gray",
+      "green",
+      "orange",
+      "pink",
+      "purple",
+      "red",
+      "yellow"
+    ],
+    "locks": 3,
+    "level": "Level 8"
+  },
+  "narrowViewport": {
+    "width": 320,
+    "height": 568,
+    "scale": 0.8205128205128205,
+    "left": 0,
+    "top": 5.02564102564105,
+    "hitAreas": {
+      "board-input": {
+        "left": 12.307692307692307,
+        "right": 307.6923076923077,
+        "top": 188.00000000000003,
+        "bottom": 483.38461538461536
+      },
+      "control:Menu": {
+        "left": 13.128205128205128,
+        "right": 75.48717948717949,
+        "top": 506.35897435897436,
+        "bottom": 542.4615384615385
+      },
+      "control:Sound off": {
+        "left": 224.82051282051282,
+        "right": 306.87179487179486,
+        "top": 506.35897435897436,
+        "bottom": 542.4615384615385
+      },
+      "control:Hint: Watch ad": {
+        "left": 17.23076923076923,
+        "right": 59.8974358974359,
+        "top": 128.10256410256412,
+        "bottom": 172.4102564102564
+      }
+    }
+  },
+  "transparency": [
+    {
+      "name": "cat.webp",
+      "width": 680,
+      "height": 554,
+      "clear": 129482,
+      "opaque": 1985
+    },
+    {
+      "name": "tree.webp",
+      "width": 240,
+      "height": 338,
+      "clear": 37094,
+      "opaque": 731
+    },
+    {
+      "name": "stacked.png",
+      "width": 467,
+      "height": 227,
+      "clear": 31943,
+      "opaque": 52293
+    },
+    {
+      "name": "horizontal.png",
+      "width": 969,
+      "height": 114,
+      "clear": 36400,
+      "opaque": 52293
+    }
+  ],
+  "loadedAssets": [
+    "/assets/bauble-bandit/cat.webp",
+    "/assets/bauble-bandit/favicon.png",
+    "/assets/bauble-bandit/horizontal.png",
+    "/assets/bauble-bandit/stacked.png",
+    "/assets/bauble-bandit/tree.webp"
+  ],
+  "errors": [],
+  "lanPreview": {
+    "url": "[historical review origin]",
+    "title": "Bauble Bandit",
+    "catAssetStatus": 200
+  },
+  "artProvenance": {
+    "generator": "Built-in ImageGen, transparent-background mode",
+    "reference": "docs/art/references/approved-cream-board.png",
+    "sprites": [
+      {
+        "name": "cat",
+        "prompt": "Make one new isolated game sprite, using the supplied Bauble Bandit mockup strictly as art direction. Match the cozy, mischievous coral #FF6845 full-body striped kitten on the upper right, in a low asymmetric crouch looking down-left at a single spare brick-coral satin ceramic ornament with bold cream concentric rings. The leftmost small cream paw visibly rests on top of that ornament, near the ground. Keep the raised curled tail on the right, big sculpted expressive eyes with one tilted brow, cream muzzle and paws, pink ears, whiskers and one little cheek fang. Tight 5:4 framing with complete silhouette and small transparent margins. Warm upper-left lighting and soft 3D sculpted matte finish. Real transparent background. No text, tree, floor plane, background, or other objects.",
+        "source": "docs/art/sources/cat-original.png",
+        "runtime": "public/assets/bauble-bandit/cat.webp"
+      },
+      {
+        "name": "tree",
+        "prompt": "Make one new isolated game background decor sprite using the supplied Bauble Bandit mockup strictly as art direction. Match the small teal #17645F stylized Christmas tree in the top-right of the reference. Simple softly rounded layers like matte painted ceramic with soft upper-left lighting, a small ivory star on top and just three small warm ivory baubles. Upright complete silhouette, simple cozy soft-focus detail, tight tall framing, a genuine transparent background. No cat, floor, text, interface, border, or other objects.",
+        "source": "docs/art/sources/tree-original.png",
+        "runtime": "public/assets/bauble-bandit/tree.webp"
+      }
+    ],
+    "processing": "Cropped transparent margins, resized and encoded as WebP with alpha. Wordmarks rendered from Bookman Old Style Bold. Favicon cropped from the generated cat. Tiles and locks painted deterministically at preload."
+  },
+  "hudContrastRatios": {
+    "Cream on teal": 6.32,
+    "Dark teal on cream": 8.14
+  },
+  "checks": {
+    "npm run build": "passed (includes TypeScript typecheck)",
+    "targeted Vitest": "92 passed across 14 files",
+    "supplemental Vitest, 90 second test timeout": "69 passed across six files; three cases that timed out under full-suite load passed",
+    "npm test": "526 passed, 12 failed under the default five-second timeout",
+    "read-only baseline comparison": "All five Classic terminal and Polar presentation failures reproduced when the relevant presentation modules were loaded from Penguins."
+  }
+}

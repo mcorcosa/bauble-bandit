@@ -1,0 +1,54 @@
+{
+  "source": "user-supplied dragon-studio-pop-402324.mp3",
+  "sourceSha256": "bb343a49535045ee3350f30fe01848ce8f933b1394710a71069c96435116af54",
+  "previewRoot": "art/audio/frosted-bubble-party-preview/v3-reference-pop",
+  "authority": "User approved V3 per-color pops on 2026-11-09; rejected all combo-specific sounds.",
+  "license": "Production license unverified; derived from user-supplied recording.",
+  "files": [
+    {
+      "name": "pop-blue.wav",
+      "bytes": 42548,
+      "sha256": "38a89c676be4c7134a54d4ba467fe2fbcddc304f84385e7d9aee5027103746e5"
+    },
+    {
+      "name": "pop-cyan.wav",
+      "bytes": 35788,
+      "sha256": "b8807f2251b8f10402059b72a82e85e612d24f301dd96b4095d040b8bed01880"
+    },
+    {
+      "name": "pop-gray.wav",
+      "bytes": 43796,
+      "sha256": "1a6cbca415481cf2648614c216e71f3a67bdfd14f0890657acaac465d2797960"
+    },
+    {
+      "name": "pop-green.wav",
+      "bytes": 40164,
+      "sha256": "f8d0b4a63e7d60e9385794c2e38a870eec784c30686c8111e0e885f091d97145"
+    },
+    {
+      "name": "pop-orange.wav",
+      "bytes": 37476,
+      "sha256": "47d77c9c59fca79f12654bae40ee972af65adedfaa2bc24fcc55d98e8f642d7c"
+    },
+    {
+      "name": "pop-pink.wav",
+      "bytes": 36836,
+      "sha256": "7cdf8c40d79079a9a5cb5e8a75c3881e3079dbf9bf48ffe8fbd14b2bab855952"
+    },
+    {
+      "name": "pop-purple.wav",
+      "bytes": 41340,
+      "sha256": "b5363916e88b96b82e39c2cec03569e5acf3432c62d3437042138c20f018d761"
+    },
+    {
+      "name": "pop-red.wav",
+      "bytes": 39020,
+      "sha256": "2687f38a409a2a5128a4f9b31b62298eb004561661962e0e63355b6eed5a4db8"
+    },
+    {
+      "name": "pop-yellow.wav",
+      "bytes": 34768,
+      "sha256": "ac9789df685449d412e6c3307bf28c610881c14b428bf3412793d4f0db2c2ace"
+    }
+  ]
+}

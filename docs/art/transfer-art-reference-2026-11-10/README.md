@@ -1,0 +1,11 @@
+# Portable Art Director concept archive
+
+Copied 10 November 2026 from built-in ImageGen previews in the local generated-images store. All five copies were checked SHA-256-identical to their originals. No new generation or runtime asset changes. These are mockup/reference images, NOT game textures, screenshots, exact layout proofs or human acceptance of implementations.
+
+- `hint-concepts-b-palette-selected-circle-supersedes.png`: original `exec-cd94029b-131b-412d-be0d-2c35de911f92.png`, generator chat `01a1c59a-dee1-7ac1-807e-f640bdf24dc0`. User selected center B palette, then explicitly changed square to circle. Current game uses circular procedural blue/yellow bulb with separate caption; image context is illustrative.
+- `level-directions-b-family-selected.png`: original `exec-d974660e-1c6e-4bfa-b099-e64759f33146.png`, generator chat `01a1c5ab-2185-7e60-8d48-277efe244e84`. B circular Pearl Medallion family selected; illustrated glossy maturation is superseded by rejection below.
+- `rejected-glossy-ten-level-medallions.png`: original `exec-c4afea45-10d6-46e1-bd58-902c63515e50.png`, same chat. REJECTED: badge changes construction too much; too3D for flatter softer overall game.
+- `soft-rim-dash-proposal-not-current-fill.png`: original `exec-8c42121b-2be1-4dab-bd1c-627bfc9f3da8.png`, same chat. Softer stable circle proposed with cumulative rim dashes. Do not infer approval/integration of dashes. Actual source now uses stable ivory circle with rising soft color field. Historical MAX10/sample thresholds in sheets are superseded by endless progression.
+- `checkpoint-trails-abc-unselected-proposals.png`: original `exec-350e13f4-76dc-48f2-9e70-a4cc429126ba.png`, same chat. All A/B/C UNSELECTED PROPOSALS. Art Director recommends A, not a user choice. Counts/requirements illustrative; mobile fit/large-number format unverified; no map/trail/rewards integration. End-game popup deferred separately.
+
+See `docs/handoffs/2026-11-10-transfer-art.md` for current source, ownership, approvals/rejections, limitations and next-machine instructions. Built-in generation originals may remain machine-local; these copies are sufficient portable continuation references for this chat. Retained rejected/superseded concepts are archival provenance, not alternative runtime targets.

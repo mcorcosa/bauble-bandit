@@ -1,0 +1,163 @@
+{
+  "sampleRate": 44100,
+  "channels": 1,
+  "seed": 19029,
+  "timeline": [
+    [
+      "pop-red",
+      0.7
+    ],
+    [
+      "pop-orange",
+      1.5499999999999998
+    ],
+    [
+      "pop-yellow",
+      2.4
+    ],
+    [
+      "pop-green",
+      3.25
+    ],
+    [
+      "pop-blue",
+      4.1
+    ],
+    [
+      "pop-purple",
+      4.95
+    ],
+    [
+      "pop-cyan",
+      5.8
+    ],
+    [
+      "pop-pink",
+      6.65
+    ],
+    [
+      "pop-gray",
+      7.5
+    ],
+    [
+      "pop-red",
+      9
+    ],
+    [
+      "pop-yellow",
+      9.75
+    ],
+    [
+      "pop-blue",
+      10.5
+    ],
+    [
+      "pop-gray",
+      11.25
+    ],
+    [
+      "combo-2",
+      13
+    ],
+    [
+      "combo-3",
+      14
+    ],
+    [
+      "combo-4plus",
+      15
+    ],
+    [
+      "combo-2",
+      16.4
+    ],
+    [
+      "combo-3",
+      17.2
+    ],
+    [
+      "combo-4plus",
+      18
+    ]
+  ],
+  "clips": {
+    "pop-red": {
+      "seconds": 0.06,
+      "peakDbFS": -4.436974992327127,
+      "first": 0,
+      "last": 0
+    },
+    "pop-orange": {
+      "seconds": 0.05199546485260771,
+      "peakDbFS": -4.436974992327127,
+      "first": 0,
+      "last": 0
+    },
+    "pop-yellow": {
+      "seconds": 0.039002267573696146,
+      "peakDbFS": -4.436974992327127,
+      "first": 0,
+      "last": 0
+    },
+    "pop-green": {
+      "seconds": 0.055011337868480725,
+      "peakDbFS": -4.436974992327127,
+      "first": 0,
+      "last": 0
+    },
+    "pop-blue": {
+      "seconds": 0.06700680272108843,
+      "peakDbFS": -4.436974992327127,
+      "first": 0,
+      "last": 0
+    },
+    "pop-purple": {
+      "seconds": 0.06399092970521542,
+      "peakDbFS": -4.436974992327127,
+      "first": 0,
+      "last": 0
+    },
+    "pop-cyan": {
+      "seconds": 0.040997732426303855,
+      "peakDbFS": -4.436974992327127,
+      "first": 0,
+      "last": 0
+    },
+    "pop-pink": {
+      "seconds": 0.04600907029478458,
+      "peakDbFS": -4.436974992327127,
+      "first": 0,
+      "last": 0
+    },
+    "pop-gray": {
+      "seconds": 0.07299319727891157,
+      "peakDbFS": -4.436974992327127,
+      "first": 0,
+      "last": 0
+    },
+    "combo-2": {
+      "seconds": 0.08099773242630386,
+      "peakDbFS": -2.158107946190392,
+      "first": 0,
+      "last": 0
+    },
+    "combo-3": {
+      "seconds": 0.10199546485260771,
+      "peakDbFS": -2.158107946190392,
+      "first": 0,
+      "last": 0
+    },
+    "combo-4plus": {
+      "seconds": 0.11800453514739229,
+      "peakDbFS": -2.158107946190392,
+      "first": 0,
+      "last": 0
+    },
+    "punchy-color-pops-v2-audition": {
+      "seconds": 20,
+      "peakDbFS": -2.158107946190392,
+      "first": 0,
+      "last": 0
+    }
+  }
+}

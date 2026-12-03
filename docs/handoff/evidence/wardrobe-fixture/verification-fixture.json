@@ -1,0 +1,244 @@
+{
+  "origin": "[historical review origin]",
+  "product": "Edg/158.0.4370.45",
+  "preUnlock": [
+    "wardrobe-locked",
+    "wardrobe-locked"
+  ],
+  "balances": [
+    20,
+    40,
+    60,
+    80,
+    100
+  ],
+  "desktop": {
+    "innerWidth": 480,
+    "innerHeight": 880,
+    "scrollWidth": 480,
+    "elements": [
+      {
+        "id": "wardrobe",
+        "x": 31.535897435897436,
+        "y": 14.535888671875,
+        "width": 416.9282051282051,
+        "height": 479.08447265625
+      },
+      {
+        "id": "companion_bandit",
+        "x": 104.95384615384616,
+        "y": 94.75527056525735,
+        "width": 270.09230769230766,
+        "height": 220.04219324448528
+      },
+      {
+        "id": "wardrobe-bow-tie",
+        "x": 189.55628959276018,
+        "y": 246.48111500459558,
+        "width": 59.57918552036197,
+        "height": 32.5694221047794
+      },
+      {
+        "id": "coin-balance",
+        "x": 337.62499096210183,
+        "y": 38.114990234375,
+        "width": 74.84232576810396,
+        "height": 22.50732421875
+      },
+      {
+        "id": "ownership",
+        "x": 340.2257240491036,
+        "y": 345.715087890625,
+        "width": 88.41017338679387,
+        "height": 22.50732421875
+      },
+      {
+        "id": "preview",
+        "x": 50.29230769230769,
+        "y": 382.69140625,
+        "width": 182.2051282051282,
+        "height": 62.1630859375
+      },
+      {
+        "id": "primary",
+        "x": 247.5025641025641,
+        "y": 382.69140625,
+        "width": 182.2051282051282,
+        "height": 62.1630859375
+      }
+    ]
+  },
+  "narrow": {
+    "innerWidth": 320,
+    "innerHeight": 700,
+    "scrollWidth": 320,
+    "elements": [
+      {
+        "id": "wardrobe",
+        "x": 10.384615384615385,
+        "y": 14.384608677455358,
+        "width": 299.2307692307692,
+        "height": 343.8401576450893
+      },
+      {
+        "id": "companion_bandit",
+        "x": 63.07692307692308,
+        "y": 71.95826528853729,
+        "width": 193.84615384615387,
+        "height": 157.9248477711397
+      },
+      {
+        "id": "wardrobe-bow-tie",
+        "x": 123.79638009049775,
+        "y": 180.85229389607406,
+        "width": 42.760180995475096,
+        "height": 23.37515797334558
+      },
+      {
+        "id": "coin-balance",
+        "x": 230.06578298715445,
+        "y": 31.307390485491073,
+        "width": 53.714587871844955,
+        "height": 16.153564453125
+      },
+      {
+        "id": "ownership",
+        "x": 231.93233783428488,
+        "y": 252.07277134486608,
+        "width": 63.452277550330535,
+        "height": 16.153564453125
+      },
+      {
+        "id": "preview",
+        "x": 23.846153846153847,
+        "y": 278.6107700892857,
+        "width": 130.76923076923077,
+        "height": 44.61460658482143
+      },
+      {
+        "id": "primary",
+        "x": 165.3846153846154,
+        "y": 278.6107700892857,
+        "width": 130.76923076923077,
+        "height": 44.61460658482143
+      }
+    ]
+  },
+  "narrowRetry": {
+    "innerWidth": 320,
+    "innerHeight": 700,
+    "scrollWidth": 320,
+    "elements": [
+      {
+        "id": "wardrobe",
+        "x": 10.384615384615385,
+        "y": 14.384608677455358,
+        "width": 299.2307692307692,
+        "height": 343.8401576450893
+      },
+      {
+        "id": "companion_bandit",
+        "x": 63.07692307692308,
+        "y": 71.95826528853729,
+        "width": 193.84615384615387,
+        "height": 157.9248477711397
+      },
+      {
+        "id": "wardrobe-bow-tie",
+        "x": 123.79638009049775,
+        "y": 180.85229389607406,
+        "width": 42.760180995475096,
+        "height": 23.37515797334558
+      },
+      {
+        "id": "coin-balance",
+        "x": 230.06578298715445,
+        "y": 31.307390485491073,
+        "width": 53.714587871844955,
+        "height": 16.153564453125
+      },
+      {
+        "id": "ownership",
+        "x": 231.93233783428488,
+        "y": 252.07277134486608,
+        "width": 63.452277550330535,
+        "height": 16.153564453125
+      },
+      {
+        "id": "preview",
+        "x": 23.846153846153847,
+        "y": 278.6107700892857,
+        "width": 130.76923076923077,
+        "height": 44.61460658482143
+      },
+      {
+        "id": "retry",
+        "x": 165.3846153846154,
+        "y": 278.6107700892857,
+        "width": 130.76923076923077,
+        "height": 44.61460658482143
+      },
+      {
+        "id": "save-status",
+        "x": 23.846153846153847,
+        "y": 323.9945940290179,
+        "width": 266.7627892127404,
+        "height": 30.768694196428573
+      }
+    ]
+  },
+  "legacy": {
+    "v1WinReadOnly": true,
+    "exactWin": true,
+    "advance": "saved",
+    "v1RouteReadOnly": true,
+    "routeBeforePurchase": {
+      "kind": "route",
+      "level": 6
+    },
+    "buy": "saved",
+    "versionAfterPurchase": 2,
+    "routeAfterPurchase": {
+      "kind": "route",
+      "level": 6
+    },
+    "balance": 0
+  },
+  "liveResize": {
+    "sameDocument": true,
+    "resizeEventObserved": true,
+    "previewPreserved": true
+  },
+  "previewIsolation": true,
+  "recovery": {
+    "status": "Campaign storage is unavailable. Retry to check the save.",
+    "debit": 100,
+    "ownership": "Owned · Unequipped",
+    "revisionIncrease": 1,
+    "sameAttempt": true
+  },
+  "equip": {
+    "balanceAfterEquip": "0 coins",
+    "menuTieVisible": true,
+    "persistedAcrossReload": true
+  },
+  "unequip": {
+    "balanceAfterUnequip": "0 coins",
+    "menuTieVisible": false,
+    "persistedAcrossReload": true
+  },
+  "race": {
+    "outcomes": [
+      "saved",
+      "stale"
+    ],
+    "debit": 100,
+    "ownership": "Owned · Unequipped",
+    "revisionIncrease": 1,
+    "sameAttempt": true
+  },
+  "normalGame": {
+    "skipped": true
+  },
+  "errors": []
+}

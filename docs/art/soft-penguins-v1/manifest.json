@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "source": "source-sheet.png",
+  "packing": "3x3 chroma key; fit within110x116; baseline122; 128px transparent canvases",
+  "assets": [
+    {
+      "color": "red",
+      "file": "piece_red.png",
+      "runtime": true,
+      "width": 128,
+      "height": 128,
+      "sourceBounds": [
+        95,
+        81,
+        284,
+        296
+      ],
+      "sha256": "7a55b77fe05c2330eca5e0b7684c40915525495ebacda2cd865be3d7f62b8a94"
+    },
+    {
+      "color": "blue",
+      "file": "piece_blue.png",
+      "runtime": true,
+      "width": 128,
+      "height": 128,
+      "sourceBounds": [
+        485,
+        80,
+        284,
+        297
+      ],
+      "sha256": "147077cf610b3a160004e708f01f54ef383142dd9641748c5fb7b0de45f9e8df"
+    },
+    {
+      "color": "yellow",
+      "file": "piece_yellow.png",
+      "runtime": true,
+      "width": 128,
+      "height": 128,
+      "sourceBounds": [
+        875,
+        81,
+        293,
+        296
+      ],
+      "sha256": "5c2fd6dcb21ee5968778f3c2e22074a7e13b384f26e99fbc6d509149706deb69"
+    },
+    {
+      "color": "green",
+      "file": "piece_green.png",
+      "runtime": true,
+      "width": 128,
+      "height": 128,
+      "sourceBounds": [
+        95,
+        490,
+        278,
+        271
+      ],
+      "sha256": "777cc69ee3e0cc2966b6b0ed11f779207bf38c718a9fe7e1b25c4599fc2b4604"
+    },
+    {
+      "color": "purple",
+      "file": "piece_purple.png",
+      "runtime": true,
+      "width": 128,
+      "height": 128,
+      "sourceBounds": [
+        481,
+        488,
+        293,
+        273
+      ],
+      "sha256": "4416acc326f54a69415cfda8906b769775e3b3fb689afd81f79858723548edb8"
+    },
+    {
+      "color": "orange",
+      "file": "piece_orange.png",
+      "runtime": true,
+      "width": 128,
+      "height": 128,
+      "sourceBounds": [
+        871,
+        475,
+        296,
+        286
+      ],
+      "sha256": "db082ab8896692680fbf0e6503cfd8c80a021a9d9999923cde730a75a0fae466"
+    },
+    {
+      "color": "cyan",
+      "file": "piece_cyan.png",
+      "runtime": true,
+      "width": 128,
+      "height": 128,
+      "sourceBounds": [
+        85,
+        870,
+        297,
+        277
+      ],
+      "sha256": "c732fa5d63786641e6f4a412a626e40fa4820d8a46b019252a4f8a0dbcb0f013"
+    },
+    {
+      "color": "pink",
+      "file": "piece_pink.png",
+      "runtime": true,
+      "width": 128,
+      "height": 128,
+      "sourceBounds": [
+        475,
+        895,
+        303,
+        251
+      ],
+      "sha256": "b7cdba1d24d337105dfe607bd080eb112428f0753da5a01b5092c5ad1b547b42"
+    },
+    {
+      "color": "grey",
+      "file": "piece_grey.png",
+      "runtime": true,
+      "width": 128,
+      "height": 128,
+      "sourceBounds": [
+        868,
+        878,
+        309,
+        269
+      ],
+      "sha256": "7ebef51a6812d0884b1f9242ca34f7b616a1141acd02519f43cb95b95eaa243d"
+    }
+  ]
+}

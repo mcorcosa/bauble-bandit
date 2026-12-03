@@ -1,0 +1,282 @@
+{
+  "sourceSha256": "bb343a49535045ee3350f30fe01848ce8f933b1394710a71069c96435116af54",
+  "decodedSourceFrames": 34560,
+  "trimStart": 0.172,
+  "trimEnd": 0.375,
+  "sharedGain": 0.6171492390793459,
+  "mapping": [
+    [
+      "red",
+      0,
+      1
+    ],
+    [
+      "orange",
+      0.7,
+      0.98
+    ],
+    [
+      "yellow",
+      2,
+      0.94
+    ],
+    [
+      "green",
+      -0.5,
+      1
+    ],
+    [
+      "blue",
+      -1.5,
+      1.02
+    ],
+    [
+      "purple",
+      -1,
+      1
+    ],
+    [
+      "cyan",
+      1.5,
+      0.95
+    ],
+    [
+      "pink",
+      1,
+      0.97
+    ],
+    [
+      "gray",
+      -2,
+      1.03
+    ]
+  ],
+  "timeline": [
+    [
+      "reference-trimmed",
+      0.5
+    ],
+    [
+      "pop-red",
+      2
+    ],
+    [
+      "pop-orange",
+      3.25
+    ],
+    [
+      "pop-yellow",
+      4.5
+    ],
+    [
+      "pop-green",
+      5.75
+    ],
+    [
+      "pop-blue",
+      7
+    ],
+    [
+      "pop-purple",
+      8.25
+    ],
+    [
+      "pop-cyan",
+      9.5
+    ],
+    [
+      "pop-pink",
+      10.75
+    ],
+    [
+      "pop-gray",
+      12
+    ],
+    [
+      "combo-2",
+      14.5
+    ],
+    [
+      "combo-3",
+      16
+    ],
+    [
+      "combo-4plus",
+      17.5
+    ],
+    [
+      "reference-trimmed",
+      20
+    ]
+  ],
+  "clips": {
+    "reference-trimmed": {
+      "duration": 0.203,
+      "peakDbFS": -4.152166210034922,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "pop-red": {
+      "duration": 0.203,
+      "peakDbFS": -4.152166210034922,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "pop-orange": {
+      "duration": 0.19495833333333334,
+      "peakDbFS": -4.331041882133959,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "pop-yellow": {
+      "duration": 0.18085416666666668,
+      "peakDbFS": -4.695825706878258,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "pop-green": {
+      "duration": 0.20895833333333333,
+      "peakDbFS": -4.1549110185273115,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "pop-blue": {
+      "duration": 0.221375,
+      "peakDbFS": -3.9846657920374016,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "pop-purple": {
+      "duration": 0.21508333333333332,
+      "peakDbFS": -4.154325147506969,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "pop-cyan": {
+      "duration": 0.18616666666666667,
+      "peakDbFS": -4.6037018622162575,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "pop-pink": {
+      "duration": 0.191625,
+      "peakDbFS": -4.424371190750377,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "pop-gray": {
+      "duration": 0.227875,
+      "peakDbFS": -3.8957297324316684,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "combo-2": {
+      "duration": 0.23452083333333335,
+      "peakDbFS": -5.879174885228694,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "combo-3": {
+      "duration": 0.2622291666666667,
+      "peakDbFS": -6.0948449031999115,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "combo-4plus": {
+      "duration": 0.2838333333333333,
+      "peakDbFS": -5.769413891398615,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    },
+    "reference-pop-v3-audition": {
+      "duration": 22,
+      "peakDbFS": -3.8957297324316684,
+      "first": [
+        0,
+        0
+      ],
+      "last": [
+        0,
+        0
+      ]
+    }
+  }
+}

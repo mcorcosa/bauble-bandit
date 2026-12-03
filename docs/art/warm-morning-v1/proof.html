@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rowshift — Warm Morning HUD proof</title>
+<style>html,body{margin:0;height:100%;background:#fff3e9}body{display:grid;place-items:center}canvas{max-width:100vw;max-height:100vh}</style>
+</head><body><canvas id="proof"></canvas><script type="module">
+// Development-only synthetic HUD/feedback state. Real Pixi components; no HTML game UI.
+import { Application } from 'pixi.js';
+import { createGame, collectStars, legalMoves, attemptShift } from '/src/domain/index.ts';
+import { PlaySession } from '/src/application/PlaySession.ts';
+import { PixiBoard } from '/src/presentation/PixiBoard.ts';
+import { loadWarmMorningArt } from '/src/presentation/WarmMorningArt.ts';
+import { WarmMorningHud, warmBackground } from '/src/presentation/WarmMorningHud.ts';
+import { preloadScoreFont } from '/src/presentation/MatchScores.ts';
+import { GameSound } from '/src/presentation/GameSound.ts';
+const app=new Application();await app.init({canvas:document.querySelector('#proof'),width:390,height:680,resolution:2,autoDensity:true,antialias:true,background:'#fff3e9'});
+await preloadScoreFont();const art=await loadWarmMorningArt(),game=createGame(1);
+const session=new PlaySession({...game,score:12480,director:collectStars(game.director,15)});
+app.stage.addChild(warmBackground());
+const hud=new WarmMorningHud(session,art,new GameSound(),()=>{});app.stage.addChild(hud.root);
+new PixiBoard(app,app.stage,session,()=>hud.update(),art);
+const event=attemptShift(game,legalMoves(game.board)[0]).events.find(e=>e.type==='clear');
+hud.clear(game.board,{...event,cascade:2});hud.advance(190);session.pause();
+</script></body></html>

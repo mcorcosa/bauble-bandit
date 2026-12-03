@@ -1,0 +1,37 @@
+{
+  "sourceGlassSha256": "67727ff80246f231d99ee883f2ef409da0fee62e1a58dd2148d86305286833d3",
+  "sourceVoiceSha256": "91bc684f566e426bd70dfadf4efd98fa008c1163f0b6cba1ec97744e98ba29bb",
+  "license": "User-supplied recording derivatives; production license unverified.",
+  "glassRegion": [
+    0.27,
+    0.57
+  ],
+  "voiceRegion": [
+    8.14,
+    8.65
+  ],
+  "voicePitchSemitones": 0.9998805158254643,
+  "voiceOffsetSeconds": 0.1,
+  "sampleRate": 24000,
+  "channels": 2,
+  "outputs": {
+    "ice-crack": {
+      "duration": 0.3,
+      "bytes": 28844,
+      "peakDbFS": -9.118639112994488,
+      "sha256": "8b7e52af8c5f88939c6189285e68271cf85e9a2da00c1f04ea3731b70ff74b2f"
+    },
+    "happy-single-honk": {
+      "duration": 0.481375,
+      "bytes": 46256,
+      "peakDbFS": -5.036239459875991,
+      "sha256": "81a6613a85a339e60c431fe7979e54cdac1c55445b6ee66e8dd67d870e018f9c"
+    },
+    "ice-break-penguin": {
+      "duration": 0.62,
+      "bytes": 59564,
+      "peakDbFS": -5.0351101315952,
+      "sha256": "d5f7e1c2947b71fba25e23fdca1ab1ba0ec1014a21fb5ce7116cfd106cb7462d"
+    }
+  }
+}

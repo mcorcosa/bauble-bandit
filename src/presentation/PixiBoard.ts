@@ -1,0 +1,318 @@
+import { BlockerBreakFx } from './BlockerBreakFx';
+import { CollectibleStarArt } from './CollectibleStarArt';
+import { BLOCKER_STRESS_MS } from '../application/BlockerBreakPlayback';
+import { FrozenBubble } from './FrozenBubble';
+import { blockedLinePose } from '../application/BlockedLinePlayback';
+import { TerminalHeadline } from './TerminalHeadline';
+import { LevelUpCelebration } from './LevelUpCelebration';
+import { END_GAME_FALL_MS } from '../application/TerminalPlayback';
+import { lockPose } from './lockFeedback';
+import { MatchScores } from './MatchScores';
+import { MatchBurstFx } from './MatchBurstFx';
+import { Application, ColorMatrixFilter, Container, FederatedPointerEvent, Graphics, Rectangle, Sprite, Text, Texture, type GraphicsContext, type Ticker } from 'pixi.js';
+import type { PlaySession } from '../application/PlaySession';
+import { BOARD_CELL, GAME_LAYOUT, type LayoutRect } from './layout';
+import { WARM_LAYOUT } from './WarmLayout';
+import { projectTiles, type TileProjection } from './playProjection';
+import type { PolarArt } from './PolarArt';
+import type { SkinId } from './skinPreference';
+import { BAUBLE_COLORS } from './BaubleBanditArt';
+import { BANDIT_INK, BANDIT_LAYOUT } from './BaubleBanditLayout';
+
+type BoardPlayback = Pick<PlaySession, 'begin' | 'move' | 'end' | 'cancel' | 'interact' | 'update' | 'frame' | 'observePlayback' | 'boardImpact' | 'blockerBreaks'>;
+
+const CELL = BOARD_CELL, EDGE = GAME_LAYOUT.board.width;
+const PERF_HUD_ENABLED = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('perf');
+export const TILE_CANVAS = BOARD_CELL;
+export const TILE_POOL_SIZE = 42; // 36 identities plus six clipped circular copies.
+export const LOCKED_SATURATION = 0.97;
+export const LOCK_ICE_CANVAS = 64;
+// Representative body tones sampled from the supplied PNGs; Bubbles uses its painter palette.
+const WING_COLORS: Readonly<Record<SkinId, Readonly<Record<string, number>>>> = {
+  penguins: { red:0xf71828, orange:0xff7808, yellow:0xffc808, green:0x58a808, cyan:0x08a8f8, blue:0x0858e8, purple:0x9808e8, pink:0xff3888, gray:0xa8b8d8 },
+  'soft-penguins': { red:0xf75348, orange:0xfda64a, yellow:0xfdce11, green:0xa1d444, cyan:0x34cac6, blue:0x4097fa, purple:0xba77dd, pink:0xfc96a1, gray:0xa1a1a3 },
+  bubbles: { red:0xef3e48, orange:0xff861b, yellow:0xf6d62b, green:0x32c96a, cyan:0x2ce2d5, blue:0x3049c8, purple:0x9c50ec, pink:0xf454ae, gray:0x84929d },
+  'bauble-bandit': BAUBLE_COLORS,
+};
+export function potentialWingColor(skin: SkinId, color: string): number {
+  const value = WING_COLORS[skin][color];
+  if (value === undefined) throw new Error('Missing wing body color: ' + skin + '/' + color);
+  return value;
+}
+interface TileView { edgeContext: GraphicsContext; view: Container; shadow: Sprite; body: Sprite; lock: Sprite; star: Graphics; flash: Graphics; flecks: Graphics[]; wings: Graphics[]; potentialFrame: Graphics; grade: number }
+/** Projection only; textures are preloaded and display objects are bounded for the view lifetime. */
+export class PixiBoard {
+  private readonly starArt=new CollectibleStarArt();
+  private readonly root = new Container();
+  private readonly tiles = new Container();
+  private readonly matchBursts = new MatchBurstFx();
+  private scoresDetached = false;
+  private flapTime = 0;
+  private readonly scores: MatchScores;
+  private readonly unobserve: () => void;
+  private readonly pool: TileView[] = [];
+  private readonly breakFx: BlockerBreakFx;
+  private readonly headline: TerminalHeadline;
+  private readonly levelUp: LevelUpCelebration;
+  private readonly hintArrow = new Container();
+  private readonly hintShaftHalo = new Graphics().moveTo(0, 0).lineTo(1, 0).stroke({ color: 0xffffff, width: 7 });
+  private readonly hintHeadHalo = new Graphics().moveTo(-9, -7).lineTo(0, 0).lineTo(-9, 7).stroke({ color: 0xffffff, width: 7 });
+  private readonly hintShaft = new Graphics().moveTo(0, 0).lineTo(1, 0).stroke({ color: 0xffffff, width: 3.5 });
+  private readonly hintHead = new Graphics().moveTo(-9, -7).lineTo(0, 0).lineTo(-9, 7).stroke({ color: 0xffffff, width: 3.5 });
+  private readonly hintDestination = new Container();
+  private readonly hintRingHalo = new Graphics().circle(0, 0, 22).stroke({ color: 0xffffff, width: 7 });
+  private readonly hintRing = new Graphics().circle(0, 0, 22).stroke({ color: 0xffffff, width: 3.5 });
+  private readonly interaction = () => { this.session.interact(); this.draw(); };
+  private readonly pointerMotion = (event: FederatedPointerEvent) => { if (event.buttons) this.interaction(); };
+  private readonly frozenBubble = new FrozenBubble();
+  private readonly reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  // Immutable grades/arrays shared by pool slots; no per-tick filter creation.
+  private readonly lockGrades = Array.from({length:16},(_,i) => {
+    if (!i) return null;
+    const filter = new ColorMatrixFilter();
+    filter.saturate((LOCKED_SATURATION-1)*i/15,false);
+    return [filter];
+  });
+  private readonly mask = new Graphics().rect(0, 0, EDGE, EDGE).fill(0xffffff);
+  // Each stencil pass needs distinct batch vertices. Reusing the tile mask for
+  // effects leaves earlier mask vertices at the old transform after resize.
+  private readonly burstMask = new Graphics().rect(0, 0, EDGE, EDGE).fill(0xffffff);
+  private readonly blockerMask = new Graphics().rect(0, 0, EDGE, EDGE).fill(0xffffff);
+  // Rupture heroes may cross the frame, but never the header/controls or screen sides.
+  private readonly breakMask = new Graphics().rect(-15, -24, EDGE + 30, EDGE + 78).fill(0xffffff);
+  private readonly boardLayout;
+  private readonly bandit: boolean;
+  private readonly perfText?: Text;
+  private perfElapsed = 0;
+  private perfFrames = 0;
+  private perfDrawMs = 0;
+  private perfTiles = 0;
+  private readonly tick = (ticker: Ticker) => {
+    const started = this.perfText ? performance.now() : 0;
+    this.session.update(ticker.deltaMS); this.flapTime = (this.flapTime + ticker.deltaMS) % 520; this.draw();
+    if (this.perfText) { this.perfFrames++; this.perfDrawMs += performance.now() - started; this.perfElapsed += ticker.deltaMS; this.updatePerf(); }
+  };
+  constructor(private readonly app: Application, private readonly parent: Container, private readonly session: BoardPlayback, private readonly onFrame: () => void = () => {}, private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect) {
+    this.bandit = art?.skin === 'bauble-bandit';
+    this.boardLayout = layout ?? (this.bandit ? BANDIT_LAYOUT.board : art?.skin === 'soft-penguins' ? WARM_LAYOUT.board : GAME_LAYOUT.board);
+    this.root.position.set(this.boardLayout.x, this.boardLayout.y);
+    this.root.eventMode = 'static'; this.root.hitArea = new Rectangle(0, 0, EDGE, EDGE);
+    this.root.cursor = 'grab';
+    this.root.label = 'board-input'; this.tiles.label = 'tile-pool';
+    // Keep foreground ownership explicit even if children are later reordered.
+    this.root.sortableChildren = true;
+    this.tiles.zIndex = 0; this.mask.zIndex = 1;
+    if (!this.bandit) {
+      const glass = art?.sprite('board_glass_ice', GAME_LAYOUT.frame.width) ?? new Sprite(Texture.EMPTY);
+      glass.label = 'board_glass_ice'; glass.anchor.set(0.5); glass.width = glass.height = GAME_LAYOUT.frame.width;
+      glass.position.set(EDGE / 2, EDGE / 2); glass.zIndex = -1; glass.eventMode = 'none';
+      this.root.addChild(glass);
+    }
+    this.mask.label = 'board-clip';
+    this.root.addChild(this.tiles, this.mask); this.tiles.mask = this.mask;
+    this.matchBursts.root.zIndex = .5;
+    this.matchBursts.root.mask = this.burstMask;
+    this.root.addChild(this.burstMask, this.matchBursts.root);
+    this.breakFx = new BlockerBreakFx(session.blockerBreaks, art?.skin === 'bubbles', this.reduced, art?.texture('lock_overlay_ice'));
+    this.breakMask.label = 'blocker-break-envelope';
+    this.root.addChild(this.blockerMask, this.breakMask, this.breakFx.back, this.breakFx.front);
+    this.breakFx.back.mask = this.blockerMask; this.breakFx.front.mask = this.breakMask;
+    for (let i = 0; i < TILE_POOL_SIZE; i++) {
+      const view = new Container();
+      const shadow = this.layer('tile_shadow_soft'), body = this.layer('piece_red'), lock = this.layer('lock_overlay_ice');
+      const star = this.starArt.create();
+      star.position.set(18,-18); star.label = 'piece-star';
+      const flash = new Graphics();
+      if (this.bandit) flash.ellipse(0, 1.8, 26.5, 26);
+      else if (art?.skin === 'bubbles') flash.circle(0, 0, 30.5);
+      else flash.roundRect(-31, -31, 62, 62, 10);
+      flash.stroke({ color: 0xf0fcff, width: 2.2 });
+      flash.label = 'lock-edge-flash'; flash.eventMode = 'none';
+      const flecks = Array.from({ length: 4 }, () => {
+        const fleck = new Graphics().poly([-2, 0, 0, -4, 2, 0, 0, 4]).fill(0xebfbff).stroke({color:0x91cce3,width:.7});
+        fleck.label = 'lock-fleck'; fleck.eventMode = 'none'; return fleck;
+      });
+      const wings = [-1, 1].map(side => {
+        const wing = new Graphics();
+        const soft = art?.skin === 'soft-penguins', bubbles = art?.skin === 'bubbles';
+        wing.ellipse(side * 5, 0, 8, bubbles ? 3.5 : 4.5)
+          .fill({ color: 0xffffff, alpha: bubbles ? .8 : 1 })
+          .stroke({ color: soft ? 0xc5c5c5 : 0xe0e0e0, width: 1 });
+        wing.position.set(side * 20, 3); wing.label = 'potential-match-wing'; wing.eventMode = 'none';
+        return wing;
+      });
+      const potentialFrame = this.bandit ? new Graphics().ellipse(0, 2, 24.5, 24)
+        .stroke({ color: 0xfff3dc, width: 2.8 }).stroke({ color: BANDIT_INK, width: 1 })
+        : new Graphics().roundRect(-28, -28, 56, 56, 11)
+        .stroke({ color: 0xffffff, width: 1.2 })
+        // Cached inward falloff: no blur/filter or geometry changes during playback.
+        .roundRect(-26, -26, 52, 52, 10).stroke({ color: 0xffffff, width: 3, alpha: .9 })
+        .roundRect(-23.5, -23.5, 47, 47, 8).stroke({ color: 0xffffff, width: 3, alpha: .55 })
+        .roundRect(-21, -21, 42, 42, 6).stroke({ color: 0xffffff, width: 3, alpha: .25 });
+      potentialFrame.label = 'potential-match-frame'; potentialFrame.eventMode = 'none'; potentialFrame.alpha = this.bandit ? .85 : .38; potentialFrame.visible = false;
+      shadow.alpha = 0.6; view.eventMode = 'none'; view.addChild(shadow, body, ...wings, potentialFrame, lock, flash, ...flecks, star);
+      this.tiles.addChild(view); this.pool.push({ edgeContext: flash.context, view, shadow, body, lock, star, flash, flecks, wings, potentialFrame, grade:-1 });
+    }
+    if (!this.bandit) {
+      const frame = art?.sprite('board_frame_ice', GAME_LAYOUT.frame.width) ?? new Sprite(Texture.EMPTY);
+      frame.label = 'board_frame_ice'; frame.anchor.set(0.5); frame.width = frame.height = GAME_LAYOUT.frame.width;
+      frame.zIndex = 2;
+      frame.position.set(EDGE / 2, EDGE / 2); frame.eventMode = 'none'; this.root.addChild(frame);
+    }
+    this.scores=scores ?? new MatchScores(art?.skin);this.root.addChild(this.scores.root);
+    this.unobserve=session.observePlayback(this.scores);
+    this.headline = new TerminalHeadline(this.reduced); this.root.addChild(this.headline.root, this.frozenBubble.root);
+    this.levelUp = new LevelUpCelebration(this.reduced); this.root.addChild(this.levelUp.root);
+    this.hintArrow.label = 'idle-hint-arrow'; this.hintArrow.eventMode = 'none'; this.hintArrow.alpha = .7; this.hintArrow.zIndex = 3;
+    const hintHalo = this.bandit ? BANDIT_INK : art?.skin === 'soft-penguins' ? 0x25333f : 0xfff9e9;
+    this.hintShaftHalo.tint = this.hintHeadHalo.tint = this.hintRingHalo.tint = hintHalo;
+    this.hintShaftHalo.label = 'hint-shaft-halo'; this.hintHeadHalo.label = 'hint-head-halo'; this.hintRingHalo.label = 'hint-ring-halo';
+    this.hintShaft.label = 'hint-shaft-color'; this.hintHead.label = 'hint-head-color'; this.hintRing.label = 'hint-ring-color';
+    this.hintArrow.addChild(this.hintShaftHalo, this.hintHeadHalo, this.hintShaft, this.hintHead);
+    this.hintDestination.addChild(this.hintRingHalo, this.hintRing);
+    this.hintDestination.label = 'idle-hint-destination'; this.hintDestination.eventMode = 'none'; this.hintDestination.zIndex = 3;
+    this.root.addChild(this.hintArrow, this.hintDestination);
+    if (PERF_HUD_ENABLED && !layout) {
+      const text = new Text({ text: '', style: { fontFamily: 'monospace', fontSize: 10, fill: 0xffffff, stroke: { color: 0x13202c, width: 3 } } });
+      text.position.set(3, 3); text.eventMode = 'none'; text.zIndex = 20; text.label = 'development-performance-hud';
+      this.perfText = text; this.root.addChild(text);
+    }
+    parent.addChild(this.root);
+    parent.on('pointerdowncapture', this.interaction); parent.on('pointerupcapture', this.interaction);
+    parent.on('globalpointermove', this.pointerMotion);
+    this.root.on('pointerdown', this.down);
+    this.root.on('globalpointermove', this.move);
+    this.root.on('pointerup', this.up);
+    this.root.on('pointerupoutside', this.up);
+    this.root.on('pointercancel', this.cancel);
+    this.app.ticker.add(this.tick); this.draw();
+  }
+  private point(e: FederatedPointerEvent) { const p = this.root.toLocal(e.global); return { x: p.x / CELL, y: p.y / CELL }; }
+  private readonly down = (e: FederatedPointerEvent) => { const p = this.point(e); this.session.begin(e.pointerId, p.x, p.y); };
+  private readonly move = (e: FederatedPointerEvent) => { const p = this.point(e); this.session.move(e.pointerId, p.x, p.y); };
+  private readonly up = (e: FederatedPointerEvent) => {
+    const p = this.point(e); this.session.move(e.pointerId, p.x, p.y);
+    this.session.end(e.pointerId);
+  };
+  private readonly cancel = (e: FederatedPointerEvent) => this.session.cancel(e.pointerId);
+  private layer(id: string): Sprite {
+    const sprite = this.art?.sprite(id, TILE_CANVAS) ?? new Sprite(Texture.EMPTY);
+    sprite.label = id; sprite.anchor.set(0.5); sprite.width = sprite.height = TILE_CANVAS;
+    return sprite;
+  }
+  private tile(slot: TileView, { id, color, locked, starred, x, y, alpha, scale, stretchX, stretchY, lockAlpha, rotation, blockedAge }: TileProjection, potential: boolean): void {
+    const previewColor = potentialWingColor(this.art?.skin ?? 'penguins', color);
+    slot.potentialFrame.visible = potential; slot.potentialFrame.tint = this.bandit ? 0xffffff : previewColor;
+    for (let i = 0; i < slot.wings.length; i++) {
+      const wing = slot.wings[i]; wing.visible = potential && !this.bandit;
+      wing.tint = previewColor;
+      wing.rotation = (i ? 1 : -1) * (this.reduced ? -.35 : -.35 + .55 * Math.sin(this.flapTime / 520 * Math.PI * 2));
+    }
+    slot.view.visible = true; slot.view.label = id;
+    slot.view.position.set((x + 0.5) * CELL, (y + 0.5) * CELL);
+    slot.view.scale.set(scale * stretchX, scale * stretchY); slot.view.alpha = alpha; slot.view.rotation = rotation;
+    const texture = this.art?.penguin(color) ?? Texture.EMPTY;
+    if (slot.body.texture !== texture) slot.body.texture = texture;
+    slot.body.width = slot.body.height = slot.shadow.width = slot.shadow.height = TILE_CANVAS;
+    slot.body.y = slot.shadow.y = 0;
+    const progress = locked ? lockAlpha : 0;
+    const grade = this.art?.skin === 'bubbles' ? 0 : Math.round((this.reduced && locked ? 1 : progress)*15);
+    if (grade !== slot.grade) {
+      slot.body.filters = this.lockGrades[grade]; slot.grade = grade;
+    }
+    slot.star.visible = starred;
+    const pose = lockPose(progress, this.reduced, this.art?.skin === 'bubbles');
+    slot.lock.visible = locked; slot.lock.alpha = pose.alpha;
+    const breaking = this.session.blockerBreaks?.forId(id);
+    const shell = breaking && breaking.age >= BLOCKER_STRESS_MS ? 0 : 1;
+    slot.lock.alpha *= shell;
+    slot.lock.width = slot.lock.height = LOCK_ICE_CANVAS * pose.scale * (breaking && breaking.age < BLOCKER_STRESS_MS && !this.reduced ? 1 - .025 * Math.sin(breaking.age / BLOCKER_STRESS_MS * Math.PI * 3) : 1);
+    const impact = blockedAge === undefined ? undefined : blockedLinePose(blockedAge, this.reduced);
+    const rim = this.bandit || this.art?.skin === 'bubbles' || progress < 1 ? 0 : .6;
+    const flash = impact?.flash ?? Math.max(pose.flash, rim);
+    slot.flash.visible = locked && flash > 0; slot.flash.alpha = flash;
+    slot.flash.tint = impact ? 0x2bc8f4 : rim > pose.flash ? this.art?.skin === 'soft-penguins' ? 0x78bbda : 0xb0e2f7 : 0xffffff;
+    slot.flash.scale.set(impact ? 1.04 : pose.scale);
+    const stressing = breaking && breaking.age < BLOCKER_STRESS_MS;
+    const context = stressing ? this.breakFx.crackStages[Math.min(2,Math.floor(breaking.age / BLOCKER_STRESS_MS * 3))] : slot.edgeContext;
+    if (slot.flash.context !== context) slot.flash.context = context;
+    if (stressing) {
+      slot.flash.visible = true; slot.flash.alpha = .3 + .7 * breaking.age / BLOCKER_STRESS_MS;
+      slot.flash.tint = 0xffffff; slot.flash.scale.set(1);
+    } else slot.flash.alpha *= shell;
+    for (let i = 0; i < slot.flecks.length; i++) {
+      const fleck = slot.flecks[i];
+      const alpha = impact?.flakes ?? pose.flecks;
+      fleck.visible = locked && alpha > 0; fleck.alpha = alpha;
+      fleck.tint = impact ? 0x81ddff : 0xffffff;
+      if (impact) fleck.position.set((i % 2 ? 1 : -1) * impact.spread, impact.drop + (i < 2 ? -9 : 9));
+      else fleck.position.set((i % 2 ? 1 : -1) * pose.spread / Math.SQRT2, (i < 2 ? -1 : 1) * pose.spread / Math.SQRT2);
+      fleck.rotation = (i % 2 ? 1 : -1) * Math.PI / 4;
+    }
+  }
+  private draw(): void {
+    const frame = this.session.frame;
+    const impact = this.session.boardImpact.pose(this.reduced);
+    const layout = this.boardLayout;
+    const half = EDGE / 2, cosine = Math.cos(impact.rotation), sine = Math.sin(impact.rotation);
+    // Recoil around the board center, keeping all tile/effect masks together.
+    this.root.scale.set(impact.scaleX, impact.scaleY); this.root.rotation = impact.rotation;
+    this.root.position.set(layout.x + half - half * (impact.scaleX * cosine - impact.scaleY * sine) + impact.x,
+      layout.y + half - half * (impact.scaleX * sine + impact.scaleY * cosine) + impact.y);
+    this.matchBursts.update(frame, this.reduced);
+    const tiles = projectTiles(frame, this.reduced);
+    this.perfTiles = tiles.length;
+    const hint = frame.hint;
+    this.hintArrow.visible = this.hintDestination.visible = !!hint;
+    if (hint) {
+      const row = hint.shift.axis === 'row';
+      this.hintArrow.position.set((hint.source % 6 + .5) * CELL, (Math.floor(hint.source / 6) + .5) * CELL);
+      this.hintDestination.position.set((hint.destination % 6 + .5) * CELL, (Math.floor(hint.destination / 6) + .5) * CELL);
+      const distance = Math.abs(hint.shift.offset) * CELL;
+      this.hintShaft.scale.x = this.hintShaftHalo.scale.x = distance; this.hintHead.x = this.hintHeadHalo.x = distance;
+      this.hintArrow.rotation = (row ? 0 : Math.PI / 2) + (hint.shift.offset < 0 ? Math.PI : 0);
+      const hintColor = this.bandit ? 0xffe7a5 : potentialWingColor(this.art?.skin ?? 'penguins', frame.board.pieces[hint.piece].color);
+      this.hintShaft.tint = this.hintHead.tint = this.hintRing.tint = hintColor;
+      this.hintArrow.alpha = this.reduced ? 1 : .6 + .4 * (.5 - .5 * Math.cos(hint.elapsed / 850 * Math.PI * 2));
+      this.hintDestination.alpha = this.hintArrow.alpha;
+    }
+    const potential = frame.potentialMatches;
+    const mask = frame.terminal && frame.terminal.elapsed >= END_GAME_FALL_MS && !this.reduced ? null : this.mask;
+    if ((this.tiles.mask ?? null) !== mask) this.tiles.mask = mask;
+    this.mask.visible = this.burstMask.visible = this.blockerMask.visible = mask !== null;
+    this.breakFx.update();
+    this.headline.update(frame.terminal?.elapsed);
+    this.levelUp.update(frame.levelUp);
+    this.frozenBubble.update(frame);
+    if (tiles.length > TILE_POOL_SIZE) throw new Error('Board projection exceeded its bounded tile pool');
+    for (let i = 0; i < this.pool.length; i++) {
+      if (i < tiles.length) this.tile(this.pool[i], tiles[i], potential?.includes(tiles[i].id) === true); else this.pool[i].view.visible = false;
+    }
+    this.onFrame();
+  }
+  private updatePerf(): void {
+    if (!this.perfText || this.perfElapsed < 500) return;
+    const count = (node: Container): number => node.children.reduce((total, child) => total + 1 + (child instanceof Container ? count(child) : 0), 0);
+    const fps = this.perfFrames * 1000 / this.perfElapsed;
+    const draw = this.perfDrawMs / Math.max(1, this.perfFrames);
+    const effects = [this.breakFx.front, this.levelUp.root, this.hintArrow, this.hintDestination].filter(node => node.visible).length;
+    this.perfText.text = `DEV PERF\n${fps.toFixed(1)} fps  draw ${draw.toFixed(2)}ms\ntiles ${this.perfTiles}/${TILE_POOL_SIZE}  objects ${count(this.root)}\neffects ${effects}`;
+    this.perfElapsed = 0; this.perfFrames = 0; this.perfDrawMs = 0;
+  }
+  cancelInput(): void { this.session.cancel(); }
+
+  detachScores(): MatchScores {
+    this.scoresDetached = true; this.unobserve(); this.scores.root.removeFromParent(); return this.scores;
+  }
+  destroy(): void {
+    this.unobserve(); if (!this.scoresDetached) this.scores.destroy();
+    this.parent.off('pointerdowncapture', this.interaction); this.parent.off('pointerupcapture', this.interaction);
+    this.parent.off('globalpointermove', this.pointerMotion);
+    this.session.cancel(); this.app.ticker.remove(this.tick);
+    for (const slot of this.pool) if (slot.flash.context !== slot.edgeContext) slot.flash.context = slot.edgeContext;
+    this.breakFx.destroy();
+    this.root.removeAllListeners(); this.tiles.mask = null; this.matchBursts.root.mask = null; this.root.destroy({ children: true }); this.pool.length = 0;
+    this.starArt.destroy();
+    for (const grade of this.lockGrades) grade?.[0].destroy();
+  }
+}

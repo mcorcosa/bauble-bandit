@@ -1,0 +1,43 @@
+{
+  "cadence": [
+    3,
+    3,
+    4,
+    4,
+    5,
+    5,
+    6,
+    6,
+    6,
+    null
+  ],
+  "starCap": 2,
+  "allocation": "Newly created refill identities only",
+  "seedSource": 1919907699,
+  "chooserSalt": 1128812361,
+  "maxColors": 9,
+  "seedCount": 20,
+  "maxMoves": 200,
+  "acceptedMoves": 2327,
+  "locks": 346,
+  "spawned": 513,
+  "collected": 475,
+  "levelUps": 91,
+  "terminalGames": 18,
+  "combos": 563,
+  "locksPer100Moves": 14.868929952728836,
+  "starsPer100Moves": 22.04555221314998,
+  "comboRate": 0.24194241512677267,
+  "finalLevels": {
+    "4": 2,
+    "5": 10,
+    "6": 4,
+    "7": 3,
+    "8": 1
+  },
+  "firstLevelUp": {
+    "min": 9,
+    "median": 13,
+    "max": 20
+  }
+}

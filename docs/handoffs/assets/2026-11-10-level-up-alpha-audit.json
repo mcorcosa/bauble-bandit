@@ -1,0 +1,1151 @@
+[
+  {
+    "path": "public/assets/warm-morning-v1/companion.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "84016959f2ae8bf6ad9fa7d19e7fa7570e7fcb467685ea69a5b7d6466a676424",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 41984,
+    "partial": 22969,
+    "opaque": 583,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 4,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "1": 1241,
+      "252": 103,
+      "253": 423
+    },
+    "dark_alpha_positive": 1767,
+    "dark_alpha_positive_edge": 4,
+    "dark_alpha_at_least_16": 526,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 1,
+    "transparent_rgb_zero": 41984,
+    "near_opaque_dark": 526,
+    "largest_dark_components": [
+      {
+        "pixels": 241,
+        "bbox": [
+          107,
+          110,
+          124,
+          129
+        ]
+      },
+      {
+        "pixels": 188,
+        "bbox": [
+          151,
+          102,
+          166,
+          119
+        ]
+      },
+      {
+        "pixels": 48,
+        "bbox": [
+          92,
+          103,
+          113,
+          125
+        ]
+      },
+      {
+        "pixels": 37,
+        "bbox": [
+          154,
+          92,
+          174,
+          99
+        ]
+      },
+      {
+        "pixels": 2,
+        "bbox": [
+          114,
+          104,
+          115,
+          104
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/soft-penguins-v1/piece_blue.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "147077cf610b3a160004e708f01f54ef383142dd9641748c5fb7b0de45f9e8df",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 6429,
+    "partial": 471,
+    "opaque": 9484,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 247
+    },
+    "dark_alpha_positive": 247,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 247,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 6429,
+    "near_opaque_dark": 247,
+    "largest_dark_components": [
+      {
+        "pixels": 88,
+        "bbox": [
+          75,
+          57,
+          85,
+          68
+        ]
+      },
+      {
+        "pixels": 87,
+        "bbox": [
+          45,
+          57,
+          55,
+          68
+        ]
+      },
+      {
+        "pixels": 13,
+        "bbox": [
+          38,
+          51,
+          48,
+          53
+        ]
+      },
+      {
+        "pixels": 9,
+        "bbox": [
+          83,
+          51,
+          90,
+          52
+        ]
+      },
+      {
+        "pixels": 9,
+        "bbox": [
+          44,
+          41,
+          51,
+          42
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/soft-penguins-v1/piece_cyan.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "c732fa5d63786641e6f4a412a626e40fa4820d8a46b019252a4f8a0dbcb0f013",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 8477,
+    "partial": 397,
+    "opaque": 7510,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 203
+    },
+    "dark_alpha_positive": 203,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 203,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 8477,
+    "near_opaque_dark": 203,
+    "largest_dark_components": [
+      {
+        "pixels": 75,
+        "bbox": [
+          74,
+          62,
+          83,
+          72
+        ]
+      },
+      {
+        "pixels": 75,
+        "bbox": [
+          46,
+          62,
+          55,
+          72
+        ]
+      },
+      {
+        "pixels": 9,
+        "bbox": [
+          37,
+          57,
+          41,
+          61
+        ]
+      },
+      {
+        "pixels": 8,
+        "bbox": [
+          79,
+          56,
+          86,
+          56
+        ]
+      },
+      {
+        "pixels": 4,
+        "bbox": [
+          42,
+          56,
+          45,
+          56
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/soft-penguins-v1/piece_green.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "777cc69ee3e0cc2966b6b0ed11f779207bf38c718a9fe7e1b25c4599fc2b4604",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 7164,
+    "partial": 423,
+    "opaque": 8797,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 335
+    },
+    "dark_alpha_positive": 335,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 335,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 7164,
+    "near_opaque_dark": 335,
+    "largest_dark_components": [
+      {
+        "pixels": 86,
+        "bbox": [
+          76,
+          59,
+          86,
+          70
+        ]
+      },
+      {
+        "pixels": 83,
+        "bbox": [
+          44,
+          60,
+          55,
+          70
+        ]
+      },
+      {
+        "pixels": 16,
+        "bbox": [
+          72,
+          57,
+          75,
+          69
+        ]
+      },
+      {
+        "pixels": 14,
+        "bbox": [
+          27,
+          60,
+          30,
+          69
+        ]
+      },
+      {
+        "pixels": 11,
+        "bbox": [
+          100,
+          61,
+          102,
+          68
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/soft-penguins-v1/piece_grey.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "7ebef51a6812d0884b1f9242ca34f7b616a1141acd02519f43cb95b95eaa243d",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 8717,
+    "partial": 396,
+    "opaque": 7271,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 166
+    },
+    "dark_alpha_positive": 166,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 166,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 8717,
+    "near_opaque_dark": 166,
+    "largest_dark_components": [
+      {
+        "pixels": 67,
+        "bbox": [
+          74,
+          68,
+          87,
+          75
+        ]
+      },
+      {
+        "pixels": 64,
+        "bbox": [
+          42,
+          68,
+          56,
+          75
+        ]
+      },
+      {
+        "pixels": 13,
+        "bbox": [
+          77,
+          55,
+          88,
+          56
+        ]
+      },
+      {
+        "pixels": 9,
+        "bbox": [
+          44,
+          55,
+          52,
+          55
+        ]
+      },
+      {
+        "pixels": 2,
+        "bbox": [
+          42,
+          56,
+          43,
+          56
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/soft-penguins-v1/piece_orange.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "db082ab8896692680fbf0e6503cfd8c80a021a9d9999923cde730a75a0fae466",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 8599,
+    "partial": 401,
+    "opaque": 7384,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 200
+    },
+    "dark_alpha_positive": 200,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 200,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 8599,
+    "near_opaque_dark": 200,
+    "largest_dark_components": [
+      {
+        "pixels": 79,
+        "bbox": [
+          74,
+          61,
+          83,
+          71
+        ]
+      },
+      {
+        "pixels": 78,
+        "bbox": [
+          45,
+          61,
+          54,
+          71
+        ]
+      },
+      {
+        "pixels": 7,
+        "bbox": [
+          89,
+          57,
+          92,
+          60
+        ]
+      },
+      {
+        "pixels": 7,
+        "bbox": [
+          42,
+          55,
+          48,
+          55
+        ]
+      },
+      {
+        "pixels": 7,
+        "bbox": [
+          80,
+          55,
+          86,
+          55
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/soft-penguins-v1/piece_pink.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "b7cdba1d24d337105dfe607bd080eb112428f0753da5a01b5092c5ad1b547b42",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 8344,
+    "partial": 408,
+    "opaque": 7632,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 229
+    },
+    "dark_alpha_positive": 229,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 229,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 8344,
+    "near_opaque_dark": 229,
+    "largest_dark_components": [
+      {
+        "pixels": 78,
+        "bbox": [
+          73,
+          62,
+          83,
+          72
+        ]
+      },
+      {
+        "pixels": 78,
+        "bbox": [
+          46,
+          62,
+          55,
+          72
+        ]
+      },
+      {
+        "pixels": 36,
+        "bbox": [
+          31,
+          56,
+          49,
+          64
+        ]
+      },
+      {
+        "pixels": 21,
+        "bbox": [
+          88,
+          57,
+          96,
+          63
+        ]
+      },
+      {
+        "pixels": 8,
+        "bbox": [
+          80,
+          56,
+          87,
+          56
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/soft-penguins-v1/piece_purple.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "4416acc326f54a69415cfda8906b769775e3b3fb689afd81f79858723548edb8",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 8659,
+    "partial": 389,
+    "opaque": 7336,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 211
+    },
+    "dark_alpha_positive": 211,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 211,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 8659,
+    "near_opaque_dark": 211,
+    "largest_dark_components": [
+      {
+        "pixels": 74,
+        "bbox": [
+          74,
+          64,
+          83,
+          74
+        ]
+      },
+      {
+        "pixels": 67,
+        "bbox": [
+          47,
+          64,
+          56,
+          74
+        ]
+      },
+      {
+        "pixels": 24,
+        "bbox": [
+          37,
+          60,
+          51,
+          65
+        ]
+      },
+      {
+        "pixels": 19,
+        "bbox": [
+          81,
+          60,
+          92,
+          65
+        ]
+      },
+      {
+        "pixels": 6,
+        "bbox": [
+          49,
+          54,
+          53,
+          55
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/soft-penguins-v1/piece_red.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "7a55b77fe05c2330eca5e0b7684c40915525495ebacda2cd865be3d7f62b8a94",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 6839,
+    "partial": 450,
+    "opaque": 9095,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 248
+    },
+    "dark_alpha_positive": 248,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 248,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 6839,
+    "near_opaque_dark": 248,
+    "largest_dark_components": [
+      {
+        "pixels": 92,
+        "bbox": [
+          76,
+          57,
+          86,
+          68
+        ]
+      },
+      {
+        "pixels": 91,
+        "bbox": [
+          44,
+          57,
+          54,
+          68
+        ]
+      },
+      {
+        "pixels": 10,
+        "bbox": [
+          39,
+          50,
+          47,
+          51
+        ]
+      },
+      {
+        "pixels": 8,
+        "bbox": [
+          84,
+          50,
+          90,
+          51
+        ]
+      },
+      {
+        "pixels": 4,
+        "bbox": [
+          36,
+          52,
+          38,
+          53
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/soft-penguins-v1/piece_yellow.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "5c2fd6dcb21ee5968778f3c2e22074a7e13b384f26e99fbc6d509149706deb69",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 7727,
+    "partial": 490,
+    "opaque": 8167,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 208
+    },
+    "dark_alpha_positive": 208,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 208,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 7727,
+    "near_opaque_dark": 208,
+    "largest_dark_components": [
+      {
+        "pixels": 84,
+        "bbox": [
+          74,
+          58,
+          84,
+          69
+        ]
+      },
+      {
+        "pixels": 75,
+        "bbox": [
+          45,
+          58,
+          54,
+          68
+        ]
+      },
+      {
+        "pixels": 7,
+        "bbox": [
+          36,
+          54,
+          39,
+          57
+        ]
+      },
+      {
+        "pixels": 7,
+        "bbox": [
+          42,
+          52,
+          48,
+          52
+        ]
+      },
+      {
+        "pixels": 7,
+        "bbox": [
+          80,
+          52,
+          86,
+          52
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/brand-pearl-ice-v1/penguin-pop-party-horizontal-compact.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      2057,
+      764
+    ],
+    "sha256": "b11dce27fe2b712382b934f6834d2d181bb2d7f80e78cd8af5739b82b3a3ba48",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 532201,
+    "partial": 1038943,
+    "opaque": 404,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 247,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "1": 38210,
+      "2": 294,
+      "3": 29,
+      "252": 307,
+      "253": 1163,
+      "254": 10
+    },
+    "dark_alpha_positive": 40013,
+    "dark_alpha_positive_edge": 158,
+    "dark_alpha_at_least_16": 1480,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 2,
+    "transparent_rgb_zero": 532045,
+    "near_opaque_dark": 1480,
+    "largest_dark_components": [
+      {
+        "pixels": 604,
+        "bbox": [
+          468,
+          422,
+          501,
+          449
+        ]
+      },
+      {
+        "pixels": 488,
+        "bbox": [
+          555,
+          409,
+          584,
+          434
+        ]
+      },
+      {
+        "pixels": 212,
+        "bbox": [
+          437,
+          399,
+          491,
+          446
+        ]
+      },
+      {
+        "pixels": 139,
+        "bbox": [
+          559,
+          384,
+          607,
+          416
+        ]
+      },
+      {
+        "pixels": 6,
+        "bbox": [
+          608,
+          417,
+          608,
+          422
+        ]
+      }
+    ]
+  },
+  {
+    "path": "public/assets/brand-pearl-ice-v1/penguin-pop-party-stacked.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      1419,
+      1109
+    ],
+    "sha256": "2ca3353603d159427b25b445b5a479437bc6ff8d8ca78e7161c00e64f7e62bdb",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 556339,
+    "partial": 1015341,
+    "opaque": 1991,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 46,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "1": 9710,
+      "2": 282,
+      "3": 14,
+      "253": 3490,
+      "254": 1
+    },
+    "dark_alpha_positive": 13497,
+    "dark_alpha_positive_edge": 46,
+    "dark_alpha_at_least_16": 3491,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 1,
+    "transparent_rgb_zero": 555284,
+    "near_opaque_dark": 3491,
+    "largest_dark_components": [
+      {
+        "pixels": 1263,
+        "bbox": [
+          632,
+          465,
+          679,
+          503
+        ]
+      },
+      {
+        "pixels": 1086,
+        "bbox": [
+          751,
+          439,
+          792,
+          481
+        ]
+      },
+      {
+        "pixels": 587,
+        "bbox": [
+          593,
+          431,
+          674,
+          510
+        ]
+      },
+      {
+        "pixels": 442,
+        "bbox": [
+          749,
+          409,
+          822,
+          473
+        ]
+      },
+      {
+        "pixels": 32,
+        "bbox": [
+          664,
+          456,
+          673,
+          469
+        ]
+      }
+    ]
+  },
+  {
+    "path": "docs/art/warm-morning-v1/companion-source.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      1254,
+      1254
+    ],
+    "sha256": "31bbacfab85bbb8a079d6c6c00b7e545c2cfa3570378de64413a2fe9cf90edcb",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 1002626,
+    "partial": 569149,
+    "opaque": 741,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 114,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "1": 31779,
+      "2": 30,
+      "252": 2560,
+      "253": 12547,
+      "254": 9
+    },
+    "dark_alpha_positive": 46925,
+    "dark_alpha_positive_edge": 114,
+    "dark_alpha_at_least_16": 15116,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 1,
+    "transparent_rgb_zero": 1002340,
+    "near_opaque_dark": 15116,
+    "largest_dark_components": [
+      {
+        "pixels": 6340,
+        "bbox": [
+          523,
+          539,
+          611,
+          636
+        ]
+      },
+      {
+        "pixels": 4991,
+        "bbox": [
+          741,
+          500,
+          818,
+          589
+        ]
+      },
+      {
+        "pixels": 2026,
+        "bbox": [
+          448,
+          502,
+          607,
+          648
+        ]
+      },
+      {
+        "pixels": 1739,
+        "bbox": [
+          732,
+          448,
+          877,
+          564
+        ]
+      },
+      {
+        "pixels": 4,
+        "bbox": [
+          468,
+          649,
+          469,
+          651
+        ]
+      }
+    ]
+  },
+  {
+    "path": "docs/art/soft-penguins-v1/reserve/piece_grey.png",
+    "format": "PNG RGBA8 noninterlaced",
+    "size": [
+      128,
+      128
+    ],
+    "sha256": "7ebef51a6812d0884b1f9242ca34f7b616a1141acd02519f43cb95b95eaa243d",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "transparent": 8717,
+    "partial": 396,
+    "opaque": 7271,
+    "corners_alpha": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "edge_visible": 0,
+    "edge_near_opaque_dark": 0,
+    "dark_alpha_histogram": {
+      "255": 166
+    },
+    "dark_alpha_positive": 166,
+    "dark_alpha_positive_edge": 0,
+    "dark_alpha_at_least_16": 166,
+    "dark_alpha_at_least_16_edge": 0,
+    "max_edge_alpha": 0,
+    "transparent_rgb_zero": 8717,
+    "near_opaque_dark": 166,
+    "largest_dark_components": [
+      {
+        "pixels": 67,
+        "bbox": [
+          74,
+          68,
+          87,
+          75
+        ]
+      },
+      {
+        "pixels": 64,
+        "bbox": [
+          42,
+          68,
+          56,
+          75
+        ]
+      },
+      {
+        "pixels": 13,
+        "bbox": [
+          77,
+          55,
+          88,
+          56
+        ]
+      },
+      {
+        "pixels": 9,
+        "bbox": [
+          44,
+          55,
+          52,
+          55
+        ]
+      },
+      {
+        "pixels": 2,
+        "bbox": [
+          42,
+          56,
+          43,
+          56
+        ]
+      }
+    ]
+  }
+]

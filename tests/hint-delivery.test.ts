@@ -1,0 +1,50 @@
+import './pixi-filter-context';
+import { readFileSync } from 'node:fs';
+import { Application, Container, Text, Texture, TextureSource, type FederatedPointerEvent } from 'pixi.js';
+import { expect, it, vi } from 'vitest';
+import { Boot } from '../src/application/Boot';
+import type { PlaySession } from '../src/application/PlaySession';
+import { PixiShell } from '../src/presentation/PixiShell';
+import { PolarArt, type PolarManifest } from '../src/presentation/PolarArt';
+import type { Platform } from '../src/platform/Platform';
+
+const all = (parent: Container): Container[] => parent.children.flatMap(c => [c, ...all(c)]);
+it('keeps Pixi recovery above the current scene, blocks hidden return and audio unlock until explicit return', () => {
+  const stage = new Container(), ticker = { add: vi.fn(), remove: vi.fn(), start: vi.fn(), stop: vi.fn() };
+  const app = { stage, ticker, screen: { width: 390, height: 680 }, renderer: { resolution: 1, on: vi.fn(), off: vi.fn() } } as unknown as Application;
+  const shell = new PixiShell(app);
+  const sound = (shell as unknown as { sound: { unlock(): void } }).sound;
+  const unlock = vi.spyOn(sound, 'unlock');
+  const returning = vi.fn(); shell.fullscreenAd(true); shell.adRecovery(returning);
+  const overlay = all(stage).find(c => c.label === 'ad-recovery')!;
+  const button = all(overlay).find(c => c.label === 'control:Return to game')!;
+  const content = overlay.parent!;
+  const event = {} as FederatedPointerEvent;
+  content.emit('pointerdowncapture', event); expect(unlock).not.toHaveBeenCalled();
+  shell.background(true); button.emit('pointertap', event); expect(returning).not.toHaveBeenCalled();
+  shell.background(false); expect(returning).not.toHaveBeenCalled(); expect(overlay.destroyed).toBe(false);
+  button.emit('pointertap', event); expect(returning).toHaveBeenCalledOnce();
+  shell.adRecovery(); shell.fullscreenAd(false); expect(overlay.destroyed).toBe(true);
+  content.emit('pointerdowncapture', event); expect(unlock).toHaveBeenCalledOnce(); shell.destroy();
+});
+it.each(['unavailable', 'cancelled', 'failed'] as const)('delivers actual default Warm tap through Boot and PixiBoard for %s', async result => {
+  const manifest = JSON.parse(readFileSync('public/assets/good-v1/manifest.json', 'utf8')) as PolarManifest;
+  const art = new PolarArt(manifest, Object.fromEntries(manifest.assets.map(s => [s.id, new Texture({ source: new TextureSource({ width: s.width, height: s.height }) })])), 'soft-penguins');
+  const stage = new Container(), ticker = { add: vi.fn(), remove: vi.fn() };
+  const app = { stage, ticker, screen: { width: 390, height: 680 }, renderer: { resolution: 1, on: vi.fn(), off: vi.fn() } } as unknown as Application;
+  const shell = new PixiShell(app, art); let active!: PlaySession, pause!: () => void;
+  const board = shell.board.bind(shell); vi.spyOn(shell, 'board').mockImplementation((session, ...rest) => { active = session; board(session, ...rest); });
+  const platform: Platform = { initialize: async () => {}, start: async () => {}, load: async () => ({ version: 1, analyticsConsent: false }), save: async () => {}, flush: async () => {}, setAnalyticsConsent: () => {}, track: () => {}, onPause: callback => { pause = callback; return () => {}; }, rewardedHint: vi.fn(async () => { pause(); return result; }) };
+  const boot = new Boot(platform, shell); await boot.run(); Object.assign(active.state.director, { level: 3 });
+  const before = active.state, control = all(stage).find(c => c.label?.startsWith('control:Hint'))!;
+  const content = control.parent!.parent!, event = {} as FederatedPointerEvent;
+  content.emit('pointerdowncapture', event); content.emit('pointerupcapture', event); control.emit('pointertap', event);
+  await vi.waitFor(() => expect(active.hintPending).toBe(false)); ticker.add.mock.calls.at(-1)![0]({ deltaMS: .01 });
+  expect(platform.rewardedHint).toHaveBeenCalledOnce(); expect(active.hintPending).toBe(false); expect(active.locked).toBe(false);
+  const arrow = all(stage).find(c => c.label === 'idle-hint-arrow')!, ring = all(stage).find(c => c.label === 'idle-hint-destination')!;
+  expect(arrow.visible).toBe(result === 'unavailable'); expect(ring.visible).toBe(result === 'unavailable');
+  if (result === 'unavailable') {
+    expect(active.frame.hint).toBeDefined(); expect((all(stage).find(c => c.label === 'companion-feedback') as Text).text).toBe('No ad available.\nHere’s a hint!');
+  } else expect(active.frame.hint).toBeUndefined();
+  expect(active.state).toBe(before); boot.destroy();
+});

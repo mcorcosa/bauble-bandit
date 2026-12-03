@@ -1,0 +1,16 @@
+{
+  "title": "Ice Lobby — synthesized draft",
+  "bpm": 84,
+  "bars": 32,
+  "frames": 4032000,
+  "sampleRate": 44100,
+  "channels": 2,
+  "durationSeconds": 91.42857142857143,
+  "peakDbFS": -2.047458174191171,
+  "rmsDbFS": -18.410654497147732,
+  "seamDelta": [
+    0.0037119196700265067,
+    0.002241669259632251
+  ],
+  "seed": 841109
+}

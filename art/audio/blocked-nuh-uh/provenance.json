@@ -1,0 +1,28 @@
+{
+  "source": "Actual user-supplied penguin honk recording; same source/character as level-up.",
+  "sourceSha256": "91bc684f566e426bd70dfadf4efd98fa008c1163f0b6cba1ec97744e98ba29bb",
+  "method": "Two short voiced nasal penguin accents conveying refusal; nonverbal, no claim of intelligible human words; NO human TTS.",
+  "sourceRegions": [
+    [
+      6.45,
+      6.6
+    ],
+    [
+      6.62,
+      6.79
+    ]
+  ],
+  "pitchSemitones": [
+    0.9998805158254643,
+    1.9997984329134155
+  ],
+  "gapSeconds": 0.06,
+  "durationSeconds": 0.36504166666666665,
+  "sampleRate": 24000,
+  "channels": 1,
+  "bytes": 17566,
+  "peakDbFS": -5.514482607984219,
+  "runtimeSha256": "83f58789078395e83f4e052dbce3012b4e25abda417ad1ecc11af997b69c3659",
+  "license": "User-supplied recording derivative; production license unverified.",
+  "acceptance": "Human-Zira version explicitly rejected; replacement penguin character/refusal feel awaits user listening."
+}

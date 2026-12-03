@@ -1,0 +1,979 @@
+{
+  "version": 1,
+  "nominalDensity": 2,
+  "baseScene": [
+    390,
+    680
+  ],
+  "extraction": "scripts/extract-good-art.py",
+  "sources": [
+    {
+      "file": "1000098291(1).png",
+      "sha256": "23cf5baba625ffdd870308dc613923a7e6ceafd97b003cdbcdf64a84a4293e7d",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "1000098291.png",
+      "sha256": "23cf5baba625ffdd870308dc613923a7e6ceafd97b003cdbcdf64a84a4293e7d",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "1000098292(1).png",
+      "sha256": "91735e1531c17b8c17eae31f8271a59b7ebd7e37309429ed2e6480a03c6bf52a",
+      "size": [
+        1312,
+        1199
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "1000098294.png",
+      "sha256": "74465393cf1aceabae780822fa2a58da09c3b48d82033bc0244c39ef46a9b415",
+      "size": [
+        1536,
+        1024
+      ],
+      "mode": "RGBA"
+    },
+    {
+      "file": "1000098295.png",
+      "sha256": "da40e618d481b318a8afcdac32e5e451e19707b4221c6f55984a1f35c41dc9d5",
+      "size": [
+        1536,
+        1024
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "1000098296.png",
+      "sha256": "f6185b3757b289cd534ee253b6c66d2c4af401b75af2662b3e4748940502edbc",
+      "size": [
+        1086,
+        1448
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "1000098299.png",
+      "sha256": "ef61d4461efe94ec8857d94d611d70829fa575e64f77184b77852fb123850615",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA"
+    }
+  ],
+  "duplicate": "1000098291(1).png is byte-identical to 1000098291.png",
+  "assets": [
+    {
+      "id": "piece_red",
+      "file": "piece_red.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "docs/art/rounded-shapes-v1/assets/piece_red.png",
+      "sourceRect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "059ecf739cf8bc9d95b4c992301d6238f99527e7d8fbadfb11739d392aa20559",
+      "visibleBounds": [
+        6,
+        6,
+        122,
+        122
+      ],
+      "alphaPixels": {
+        "transparent": 5976,
+        "partial": 10047,
+        "opaque": 361
+      },
+      "sourceRoot": "project",
+      "displaySize": 60,
+      "baseline": 122,
+      "runtime": true,
+      "approvedSet": "rounded-shapes-v1",
+      "sourceKind": "approved generative sprite",
+      "shape": "round",
+      "historicalSheetCrop": {
+        "source": "1000098292(1).png",
+        "sourceRect": [
+          40,
+          0,
+          443,
+          412
+        ],
+        "sha256": "f373ad8272ba599d168e6d5be26b47a3a30ebcf36e0330dcd1eee6f2539ed26d"
+      }
+    },
+    {
+      "id": "piece_blue",
+      "file": "piece_blue.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "docs/art/rounded-shapes-v1/assets/piece_blue.png",
+      "sourceRect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "f0dda8dce6164005096a6d0754d168ce6b1f6b2f00e015ecfe9eb3051b66733d",
+      "visibleBounds": [
+        10,
+        6,
+        118,
+        122
+      ],
+      "alphaPixels": {
+        "transparent": 6195,
+        "partial": 9827,
+        "opaque": 362
+      },
+      "sourceRoot": "project",
+      "displaySize": 60,
+      "baseline": 122,
+      "runtime": true,
+      "approvedSet": "rounded-shapes-v1",
+      "sourceKind": "approved generative sprite",
+      "shape": "square",
+      "historicalSheetCrop": {
+        "source": "1000098292(1).png",
+        "sourceRect": [
+          450,
+          0,
+          850,
+          412
+        ],
+        "sha256": "66e8c1cde10484137fbf503926288819ab97954fa3320a7e980565b83bfc4f01"
+      }
+    },
+    {
+      "id": "piece_yellow",
+      "file": "piece_yellow.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "docs/art/rounded-shapes-v1/assets/piece_yellow.png",
+      "sourceRect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "6cb00b40dcfadcdf5cdee46e2449ce3db5dfed759d807558543328a7d02fcd5b",
+      "visibleBounds": [
+        10,
+        6,
+        117,
+        122
+      ],
+      "alphaPixels": {
+        "transparent": 7150,
+        "partial": 8868,
+        "opaque": 366
+      },
+      "sourceRoot": "project",
+      "displaySize": 60,
+      "baseline": 122,
+      "runtime": true,
+      "approvedSet": "rounded-shapes-v1",
+      "sourceKind": "approved generative sprite",
+      "shape": "hexagon",
+      "historicalSheetCrop": {
+        "source": "1000098292(1).png",
+        "sourceRect": [
+          850,
+          0,
+          1270,
+          412
+        ],
+        "sha256": "d321d7fb889e24ad57ece3bd4083132392729af68e808f700ff92a545815d350"
+      }
+    },
+    {
+      "id": "piece_green",
+      "file": "piece_green.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "docs/art/rounded-shapes-v1/assets/piece_green.png",
+      "sourceRect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "93948b8738407543cfff3b549a6393dbdb2915bc2a0e7837e48fc76acce31dc7",
+      "visibleBounds": [
+        6,
+        10,
+        122,
+        122
+      ],
+      "alphaPixels": {
+        "transparent": 6417,
+        "partial": 9606,
+        "opaque": 361
+      },
+      "sourceRoot": "project",
+      "displaySize": 60,
+      "baseline": 122,
+      "runtime": true,
+      "approvedSet": "rounded-shapes-v1",
+      "sourceKind": "approved generative sprite",
+      "shape": "jar",
+      "historicalSheetCrop": {
+        "source": "1000098292(1).png",
+        "sourceRect": [
+          40,
+          412,
+          443,
+          785
+        ],
+        "sha256": "da00d73a349199e005d92d96508b5e9af295b0dc9dd89152445fea5a4cb5d9ba"
+      }
+    },
+    {
+      "id": "piece_purple",
+      "file": "piece_purple.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "docs/art/rounded-shapes-v1/assets/piece_purple.png",
+      "sourceRect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "e1380fc49867be420fc7056fed6fc0e4263fb677278e7b1f1b33a030b9ae6f18",
+      "visibleBounds": [
+        6,
+        14,
+        122,
+        122
+      ],
+      "alphaPixels": {
+        "transparent": 7431,
+        "partial": 8642,
+        "opaque": 311
+      },
+      "sourceRoot": "project",
+      "displaySize": 60,
+      "baseline": 122,
+      "runtime": true,
+      "approvedSet": "rounded-shapes-v1",
+      "sourceKind": "approved generative sprite",
+      "shape": "triangle",
+      "historicalSheetCrop": {
+        "source": "1000098292(1).png",
+        "sourceRect": [
+          443,
+          412,
+          855,
+          785
+        ],
+        "sha256": "feafe1fd05fa2036fba3c5771b0c0c1de5d1f8a276a64a0f834c1f5bc8266db5"
+      }
+    },
+    {
+      "id": "piece_orange",
+      "file": "piece_orange.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "docs/art/rounded-shapes-v1/assets/piece_orange.png",
+      "sourceRect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "4b68f6ba6c8de17acb488b0d650f85085ff982c62e679fc5c0be52c3e810e557",
+      "visibleBounds": [
+        8,
+        6,
+        121,
+        122
+      ],
+      "alphaPixels": {
+        "transparent": 6778,
+        "partial": 9248,
+        "opaque": 358
+      },
+      "sourceRoot": "project",
+      "displaySize": 60,
+      "baseline": 122,
+      "runtime": true,
+      "approvedSet": "rounded-shapes-v1",
+      "sourceKind": "approved generative sprite",
+      "shape": "diamond",
+      "historicalSheetCrop": {
+        "source": "1000098292(1).png",
+        "sourceRect": [
+          855,
+          412,
+          1270,
+          785
+        ],
+        "sha256": "09d2059e2f159b6190e243b0c624f27d101178893dca73db3c7927e0178d9525"
+      }
+    },
+    {
+      "id": "piece_cyan",
+      "file": "piece_cyan.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "docs/art/rounded-shapes-v1/assets/piece_cyan.png",
+      "sourceRect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "9c51153f338702c096a951046f8e4dffd55c67efcb2ec9f71a94aa3087e3d401",
+      "visibleBounds": [
+        6,
+        12,
+        122,
+        122
+      ],
+      "alphaPixels": {
+        "transparent": 6980,
+        "partial": 9053,
+        "opaque": 351
+      },
+      "sourceRoot": "project",
+      "displaySize": 60,
+      "baseline": 122,
+      "runtime": true,
+      "approvedSet": "rounded-shapes-v1",
+      "sourceKind": "approved generative sprite",
+      "shape": "star",
+      "historicalSheetCrop": {
+        "source": "1000098292(1).png",
+        "sourceRect": [
+          35,
+          785,
+          443,
+          1150
+        ],
+        "sha256": "88f754ba39bc2c2466c1efca1a53ceaa3408ae06b5d265eb8887aa53e2b6110f"
+      }
+    },
+    {
+      "id": "piece_pink",
+      "file": "piece_pink.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "docs/art/rounded-shapes-v1/assets/piece_pink.png",
+      "sourceRect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "dc0292a7077020a49d09d3144496e08b3f2c1ef6b17ef3c5d27979f499906815",
+      "visibleBounds": [
+        6,
+        23,
+        122,
+        122
+      ],
+      "alphaPixels": {
+        "transparent": 6907,
+        "partial": 9124,
+        "opaque": 353
+      },
+      "sourceRoot": "project",
+      "displaySize": 60,
+      "baseline": 122,
+      "runtime": true,
+      "approvedSet": "rounded-shapes-v1",
+      "sourceKind": "approved generative sprite",
+      "shape": "heart",
+      "historicalSheetCrop": {
+        "source": "1000098292(1).png",
+        "sourceRect": [
+          443,
+          785,
+          855,
+          1150
+        ],
+        "sha256": "4d508aa0841e482d2938754a27c5db16f7765c2f236971361b2514beea92969c"
+      }
+    },
+    {
+      "id": "piece_grey",
+      "file": "piece_grey.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098292(1).png",
+      "sourceRect": [
+        855,
+        785,
+        1270,
+        1150
+      ],
+      "sha256": "8163981700b22496ec86dd131597a3aad9231f029cb52b96bd27fdf3fa62c74d",
+      "visibleBounds": [
+        6,
+        18,
+        122,
+        122
+      ],
+      "alphaPixels": {
+        "transparent": 6334,
+        "partial": 9761,
+        "opaque": 289
+      },
+      "displaySize": 60,
+      "baseline": 122,
+      "sourceAlphaBounds": [
+        1,
+        0,
+        395,
+        352
+      ],
+      "runtime": true
+    },
+    {
+      "id": "bg_polar_night_portrait",
+      "file": "bg_polar_night_portrait.avif",
+      "width": 780,
+      "height": 1360,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098296.png",
+      "sourceRect": [
+        128,
+        0,
+        958,
+        1448
+      ],
+      "sha256": "e6eac8d64e2e2806f1192fd0a68995a6d9c423c854ed6c2ff10eb5055dfaaa85",
+      "visibleBounds": [
+        0,
+        0,
+        780,
+        1360
+      ],
+      "alphaPixels": {
+        "transparent": 0,
+        "partial": 0,
+        "opaque": 1060800
+      },
+      "colorTreatment": {
+        "saturation": 0.78,
+        "paleBlend": 0.12,
+        "paleColor": [
+          226,
+          235,
+          237
+        ]
+      }
+    },
+    {
+      "id": "board_frame_ice",
+      "file": "board_frame_ice.png",
+      "width": 780,
+      "height": 780,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098291.png",
+      "sourceRect": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "sha256": "08cdc7b03de2f712ef5acf8a1b5497a8f23474f883608e8e1a353f98940aec13",
+      "visibleBounds": [
+        3,
+        1,
+        776,
+        776
+      ],
+      "alphaPixels": {
+        "transparent": 559357,
+        "partial": 45884,
+        "opaque": 3159
+      },
+      "displaySize": 390,
+      "regionMap": {
+        "source": [
+          0,
+          300,
+          954,
+          1254
+        ],
+        "output": [
+          0,
+          30,
+          750,
+          780
+        ]
+      },
+      "nominalInnerOpening": 720
+    },
+    {
+      "id": "board_glass_ice",
+      "file": "board_glass_ice.png",
+      "width": 780,
+      "height": 780,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "public/assets/good-v1/bg_polar_night_portrait.png",
+      "sourceRect": [
+        0,
+        440,
+        780,
+        1220
+      ],
+      "sha256": "f90f11211851e3c94276cb0394d0cc6147b1ab47157251694c20baf1fe552628",
+      "visibleBounds": [
+        15,
+        21,
+        764,
+        765
+      ],
+      "alphaPixels": {
+        "transparent": 60303,
+        "partial": 548097,
+        "opaque": 0
+      },
+      "sourceRoot": "project",
+      "sourceSha256": "e6eac8d64e2e2806f1192fd0a68995a6d9c423c854ed6c2ff10eb5055dfaaa85",
+      "displaySize": 390,
+      "logicalBounds": [
+        0,
+        220,
+        390,
+        610
+      ],
+      "treatment": {
+        "blurRadius": 10,
+        "saturation": 0.45,
+        "navyBlend": 0.78,
+        "navyColor": [
+          32,
+          49,
+          105
+        ]
+      },
+      "referenceSample": {
+        "file": "codex-clipboard-1ae90fce-e047-4216-85f8-828d78a2e297.png",
+        "sha256": "2a077ecfbaa4dc77fc38bad884100097f0e9c39c1397880b4877548fd4c62ae4",
+        "size": [
+          37,
+          50
+        ],
+        "method": "whole-image per-channel RGB median",
+        "rgb": [
+          32,
+          49,
+          105
+        ]
+      },
+      "maskSource": "public/assets/good-v1/board_frame_ice.png",
+      "maskSourceSha256": "08cdc7b03de2f712ef5acf8a1b5497a8f23474f883608e8e1a353f98940aec13",
+      "maskTreatment": {
+        "component": "center-connected interior",
+        "barrierAlpha": 24,
+        "inwardFeather": 0.8,
+        "alphaScale": 0.92,
+        "rounding": "nearest integer"
+      },
+      "baseMaskSha256": "2983b7255d34182a04a798393ee7194c007a953fbdfd24a4e485184120594f48",
+      "maskSha256": "8e2bc57f8425b5305c802ea9dc69f4dcee3cd4509112e72f39d888b291d55ccd"
+    },
+    {
+      "id": "panel_frosted_9s",
+      "file": "panel_frosted_9s.png",
+      "width": 256,
+      "height": 256,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098299.png",
+      "sourceRect": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "sha256": "1b90ba92c19d326a82b6d5c542f95ddb8120e277288679b536cfc2697b9711df",
+      "visibleBounds": [
+        1,
+        1,
+        255,
+        254
+      ],
+      "alphaPixels": {
+        "transparent": 48946,
+        "partial": 14977,
+        "opaque": 1613
+      },
+      "nineSlice": {
+        "left": 48,
+        "top": 48,
+        "right": 48,
+        "bottom": 48
+      }
+    },
+    {
+      "id": "button_ice_square",
+      "file": "button_ice_square.png",
+      "width": 160,
+      "height": 160,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098294.png",
+      "sourceRect": [
+        354,
+        300,
+        550,
+        486
+      ],
+      "sha256": "3064c41b29f446c374909b4bdea9fc79ffa1963e830f88a3a1a4e44452574d49",
+      "visibleBounds": [
+        4,
+        6,
+        156,
+        154
+      ],
+      "alphaPixels": {
+        "transparent": 6443,
+        "partial": 19114,
+        "opaque": 43
+      }
+    },
+    {
+      "id": "button_home",
+      "file": "button_home.png",
+      "width": 160,
+      "height": 160,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098294.png",
+      "sourceRect": [
+        940,
+        300,
+        1135,
+        486
+      ],
+      "sha256": "041149da8cb2cd402adef0cf6d59efc7891a62277094cbdd681f19f1fa4dfd58",
+      "visibleBounds": [
+        4,
+        6,
+        156,
+        154
+      ],
+      "alphaPixels": {
+        "transparent": 6494,
+        "partial": 19056,
+        "opaque": 50
+      }
+    },
+    {
+      "id": "button_retry",
+      "file": "button_retry.png",
+      "width": 160,
+      "height": 160,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098294.png",
+      "sourceRect": [
+        550,
+        300,
+        745,
+        486
+      ],
+      "sha256": "70c3de4361a946e6e828a0148229f799fcdad8d9aee79a4dd610351b6ca0759e",
+      "visibleBounds": [
+        4,
+        6,
+        156,
+        154
+      ],
+      "alphaPixels": {
+        "transparent": 6405,
+        "partial": 19142,
+        "opaque": 53
+      }
+    },
+    {
+      "id": "button_ice_wide_9s",
+      "file": "button_ice_wide_9s.png",
+      "width": 384,
+      "height": 160,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098294.png",
+      "sourceRect": [
+        20,
+        16,
+        670,
+        288
+      ],
+      "sha256": "3c9572af18a36946e4fe76970a6052809ff21085317d7a594d645db1697cfc3f",
+      "visibleBounds": [
+        6,
+        2,
+        381,
+        158
+      ],
+      "alphaPixels": {
+        "transparent": 17648,
+        "partial": 43532,
+        "opaque": 260
+      },
+      "nineSlice": {
+        "left": 80,
+        "top": 40,
+        "right": 80,
+        "bottom": 40
+      }
+    },
+    {
+      "id": "score_panel_frosted_9s",
+      "file": "score_panel_frosted_9s.png",
+      "width": 384,
+      "height": 160,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098294.png",
+      "sourceRect": [
+        20,
+        16,
+        670,
+        288
+      ],
+      "sha256": "3c9572af18a36946e4fe76970a6052809ff21085317d7a594d645db1697cfc3f",
+      "visibleBounds": [
+        6,
+        2,
+        381,
+        158
+      ],
+      "alphaPixels": {
+        "transparent": 17648,
+        "partial": 43532,
+        "opaque": 260
+      },
+      "nineSlice": {
+        "left": 80,
+        "top": 40,
+        "right": 80,
+        "bottom": 40
+      }
+    },
+    {
+      "id": "toast_frosted_9s",
+      "file": "toast_frosted_9s.png",
+      "width": 384,
+      "height": 160,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098294.png",
+      "sourceRect": [
+        20,
+        16,
+        670,
+        288
+      ],
+      "sha256": "3c9572af18a36946e4fe76970a6052809ff21085317d7a594d645db1697cfc3f",
+      "visibleBounds": [
+        6,
+        2,
+        381,
+        158
+      ],
+      "alphaPixels": {
+        "transparent": 17648,
+        "partial": 43532,
+        "opaque": 260
+      },
+      "nineSlice": {
+        "left": 80,
+        "top": 40,
+        "right": 80,
+        "bottom": 40
+      }
+    },
+    {
+      "id": "lock_overlay_ice",
+      "file": "lock_overlay_ice.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "1000098291.png",
+      "sourceRect": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "sha256": "c6b5d652af1f680b9b6d52e26b028db37538988902be0ddc2d1586062fec5410",
+      "visibleBounds": [
+        0,
+        0,
+        124,
+        126
+      ],
+      "alphaPixels": {
+        "transparent": 9113,
+        "partial": 6873,
+        "opaque": 398
+      },
+      "displaySize": 64,
+      "sourceSha256": "23cf5baba625ffdd870308dc613923a7e6ceafd97b003cdbcdf64a84a4293e7d",
+      "suppliedAlpha": true,
+      "bodyRegistration": {
+        "scale": 1,
+        "offsetY": 0
+      },
+      "presentation": {
+        "saturation": 0.97,
+        "iceCanvas": 64,
+        "applicationMs": 400
+      },
+      "note": "Complete original 1000098291, direct resize only; supplied interior alpha preserved."
+    },
+    {
+      "id": "board_well_polar",
+      "file": "board_well_polar.avif",
+      "width": 660,
+      "height": 660,
+      "anchor": [
+        0,
+        0
+      ],
+      "source": "../public/assets/polar-v1/board_well_polar.png",
+      "sourceRect": [
+        0,
+        0,
+        660,
+        660
+      ],
+      "sha256": "d26effaf7cc03725de6aaa59fcd688da3953e99d772bb8bc50f18cc035e412ed",
+      "visibleBounds": [
+        0,
+        0,
+        660,
+        660
+      ],
+      "alphaPixels": {
+        "transparent": 0,
+        "partial": 0,
+        "opaque": 435600
+      },
+      "retainedPolar": true,
+      "runtime": false
+    },
+    {
+      "id": "tile_shadow_soft",
+      "file": "tile_shadow_soft.png",
+      "width": 128,
+      "height": 128,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "source": "../public/assets/polar-v1/tile_shadow_soft.png",
+      "sourceRect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "8284037b405e3421ac4a7e1afad087933b824ebde404f8416dd5bba314b842ee",
+      "visibleBounds": [
+        18,
+        106,
+        110,
+        126
+      ],
+      "alphaPixels": {
+        "transparent": 14634,
+        "partial": 1750,
+        "opaque": 0
+      },
+      "retainedPolar": true,
+      "runtime": true
+    }
+  ],
+  "characterOverride": {
+    "set": "rounded-shapes-v1",
+    "authority": "CHZ-018",
+    "stage": "required approved byte-copy; no sheet fallback",
+    "manifest": "docs/art/rounded-shapes-v1/manifest.json",
+    "manifestSha256": "0ceff4e6b6ed30a02ba84274dc026f411eb38ed96700f90203e66bd8520d7382",
+    "archive": "docs/art/rounded-shapes-v1/rounded-shapes-v1-approved.zip",
+    "archiveSha256": "21b0f2d1e7d78fddbd1cb6b0bf3ccbc3c6dbe8306572b00069b4009b967a9932"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "sourceGlassSha256": "67727ff80246f231d99ee883f2ef409da0fee62e1a58dd2148d86305286833d3",
+  "sourceVoiceSha256": "91bc684f566e426bd70dfadf4efd98fa008c1163f0b6cba1ec97744e98ba29bb",
+  "license": "User-supplied recording derivatives; production license unverified.",
+  "glassRegion": [
+    0.27,
+    0.57
+  ],
+  "voiceRegion": [
+    6.425,
+    6.825
+  ],
+  "voicePitchContourSemitones": [
+    0.5,
+    3
+  ],
+  "voiceContour": "Monotone upward rate contour, fraction exponent0.8; different full source call, not reversed/chopped honk.",
+  "voiceOffsetSeconds": 0.1,
+  "sampleRate": 24000,
+  "channels": 2,
+  "acceptance": "User rejected earlier voice as sad. Rising revised delivery awaits human listening.",
+  "outputs": {
+    "ice-crack": {
+      "duration": 0.3,
+      "bytes": 28844,
+      "peakDbFS": -9.118639112994488,
+      "sha256": "8b7e52af8c5f88939c6189285e68271cf85e9a2da00c1f04ea3731b70ff74b2f"
+    },
+    "happy-single-honk": {
+      "duration": 0.35891666666666666,
+      "bytes": 34500,
+      "peakDbFS": -5.036239459875991,
+      "sha256": "e3bde366121e3c4061a10fa12b54e3574ff950aaeab6dfdf0a320de71242edad"
+    },
+    "ice-break-penguin": {
+      "duration": 0.62,
+      "bytes": 59564,
+      "peakDbFS": -4.889924941899414,
+      "sha256": "702d6eb63ddc4767b59fba3ecc51cb87839d9065e5ee2b5aef08278bd6d16171"
+    }
+  }
+}

@@ -1,0 +1,472 @@
+{
+  "version": 1,
+  "date": "2026-11-07",
+  "status": "static assets generated; runtime integration not performed",
+  "baseScene": [
+    390,
+    680
+  ],
+  "nominalDensity": 2,
+  "assets": [
+    {
+      "id": "penguin_red",
+      "file": "penguin_red.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        10,
+        15,
+        108,
+        101
+      ],
+      "bytes": 22278,
+      "alphaPixels": {
+        "transparent": 7970,
+        "partial": 8106,
+        "opaque": 308
+      },
+      "displaySize": 52,
+      "note": "52px canvas gives approximately44px visible body in a55px cell; common foot baseline116/128."
+    },
+    {
+      "id": "bg_polar_night_portrait",
+      "file": "bg_polar_night_portrait.png",
+      "width": 780,
+      "height": 1360,
+      "alpha": false,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        0,
+        0,
+        780,
+        1360
+      ],
+      "bytes": 1258940,
+      "alphaPixels": {
+        "transparent": 0,
+        "partial": 0,
+        "opaque": 1060800
+      }
+    },
+    {
+      "id": "board_well_polar",
+      "file": "board_well_polar.png",
+      "width": 660,
+      "height": 660,
+      "alpha": false,
+      "anchor": [
+        0,
+        0
+      ],
+      "visibleBounds": [
+        0,
+        0,
+        660,
+        660
+      ],
+      "bytes": 515157,
+      "alphaPixels": {
+        "transparent": 0,
+        "partial": 0,
+        "opaque": 435600
+      },
+      "displaySize": 330
+    },
+    {
+      "id": "penguin_orange",
+      "file": "penguin_orange.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        10,
+        15,
+        108,
+        101
+      ],
+      "bytes": 19442,
+      "alphaPixels": {
+        "transparent": 7999,
+        "partial": 8083,
+        "opaque": 302
+      },
+      "displaySize": 52,
+      "note": "52px canvas gives approximately44px visible body in a55px cell; common foot baseline116/128."
+    },
+    {
+      "id": "penguin_yellow",
+      "file": "penguin_yellow.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        10,
+        15,
+        108,
+        101
+      ],
+      "bytes": 18124,
+      "alphaPixels": {
+        "transparent": 7979,
+        "partial": 8105,
+        "opaque": 300
+      },
+      "displaySize": 52,
+      "note": "52px canvas gives approximately44px visible body in a55px cell; common foot baseline116/128."
+    },
+    {
+      "id": "penguin_green",
+      "file": "penguin_green.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        10,
+        15,
+        108,
+        101
+      ],
+      "bytes": 20085,
+      "alphaPixels": {
+        "transparent": 7993,
+        "partial": 8085,
+        "opaque": 306
+      },
+      "displaySize": 52,
+      "note": "52px canvas gives approximately44px visible body in a55px cell; common foot baseline116/128."
+    },
+    {
+      "id": "penguin_blue",
+      "file": "penguin_blue.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        10,
+        15,
+        108,
+        101
+      ],
+      "bytes": 18768,
+      "alphaPixels": {
+        "transparent": 7979,
+        "partial": 8100,
+        "opaque": 305
+      },
+      "displaySize": 52,
+      "note": "52px canvas gives approximately44px visible body in a55px cell; common foot baseline116/128."
+    },
+    {
+      "id": "penguin_purple",
+      "file": "penguin_purple.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        10,
+        15,
+        108,
+        101
+      ],
+      "bytes": 20365,
+      "alphaPixels": {
+        "transparent": 7988,
+        "partial": 8097,
+        "opaque": 299
+      },
+      "displaySize": 52,
+      "note": "52px canvas gives approximately44px visible body in a55px cell; common foot baseline116/128."
+    },
+    {
+      "id": "penguin_cyan",
+      "file": "penguin_cyan.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        10,
+        15,
+        108,
+        101
+      ],
+      "bytes": 18105,
+      "alphaPixels": {
+        "transparent": 7985,
+        "partial": 8095,
+        "opaque": 304
+      },
+      "displaySize": 52,
+      "note": "52px canvas gives approximately44px visible body in a55px cell; common foot baseline116/128."
+    },
+    {
+      "id": "penguin_pink",
+      "file": "penguin_pink.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        10,
+        15,
+        108,
+        101
+      ],
+      "bytes": 18269,
+      "alphaPixels": {
+        "transparent": 7988,
+        "partial": 8087,
+        "opaque": 309
+      },
+      "displaySize": 52,
+      "note": "52px canvas gives approximately44px visible body in a55px cell; common foot baseline116/128."
+    },
+    {
+      "id": "tile_shadow_soft",
+      "file": "tile_shadow_soft.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        18,
+        106,
+        92,
+        20
+      ],
+      "bytes": 3369,
+      "alphaPixels": {
+        "transparent": 14634,
+        "partial": 1750,
+        "opaque": 0
+      }
+    },
+    {
+      "id": "lock_overlay_ice",
+      "file": "lock_overlay_ice.png",
+      "width": 128,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        8,
+        62,
+        112,
+        60
+      ],
+      "bytes": 7504,
+      "alphaPixels": {
+        "transparent": 14266,
+        "partial": 1763,
+        "opaque": 355
+      }
+    },
+    {
+      "id": "board_frame_ice",
+      "file": "board_frame_ice.png",
+      "width": 768,
+      "height": 768,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        22,
+        12,
+        727,
+        736
+      ],
+      "bytes": 265508,
+      "alphaPixels": {
+        "transparent": 504703,
+        "partial": 80097,
+        "opaque": 5024
+      },
+      "displaySize": 384,
+      "nominalInnerOpening": 660,
+      "note": "Center over330px board; see README for measured alpha opening."
+    },
+    {
+      "id": "panel_frosted_9s",
+      "file": "panel_frosted_9s.png",
+      "width": 256,
+      "height": 256,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        2,
+        2,
+        252,
+        252
+      ],
+      "bytes": 37099,
+      "alphaPixels": {
+        "transparent": 54423,
+        "partial": 9351,
+        "opaque": 1762
+      },
+      "nineSlice": {
+        "bottom": 64,
+        "right": 72,
+        "top": 64,
+        "left": 72
+      },
+      "fill": "Draw a flat #082C41 rounded Pixi Graphics panel behind this hollow frame; no raster face."
+    },
+    {
+      "id": "button_ice_wide_9s",
+      "file": "button_ice_wide_9s.png",
+      "width": 256,
+      "height": 128,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        2,
+        2,
+        252,
+        124
+      ],
+      "bytes": 44245,
+      "alphaPixels": {
+        "transparent": 3566,
+        "partial": 28540,
+        "opaque": 662
+      },
+      "nineSlice": {
+        "bottom": 36,
+        "right": 56,
+        "top": 36,
+        "left": 56
+      }
+    },
+    {
+      "id": "button_ice_square",
+      "file": "button_ice_square.png",
+      "width": 160,
+      "height": 160,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        2,
+        2,
+        156,
+        156
+      ],
+      "bytes": 42519,
+      "alphaPixels": {
+        "transparent": 3143,
+        "partial": 21932,
+        "opaque": 525
+      }
+    },
+    {
+      "id": "score_panel_frosted_9s",
+      "file": "score_panel_frosted_9s.png",
+      "width": 384,
+      "height": 160,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        2,
+        2,
+        380,
+        156
+      ],
+      "bytes": 83735,
+      "alphaPixels": {
+        "transparent": 6475,
+        "partial": 53978,
+        "opaque": 987
+      },
+      "nineSlice": {
+        "bottom": 40,
+        "right": 64,
+        "top": 40,
+        "left": 64
+      }
+    },
+    {
+      "id": "toast_frosted_9s",
+      "file": "toast_frosted_9s.png",
+      "width": 256,
+      "height": 96,
+      "alpha": true,
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "visibleBounds": [
+        2,
+        2,
+        252,
+        92
+      ],
+      "bytes": 30922,
+      "alphaPixels": {
+        "transparent": 1628,
+        "partial": 22306,
+        "opaque": 642
+      },
+      "nineSlice": {
+        "bottom": 24,
+        "right": 32,
+        "top": 24,
+        "left": 32
+      }
+    }
+  ],
+  "totalBytes": 2444434.0
+}

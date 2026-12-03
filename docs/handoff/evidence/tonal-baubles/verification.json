@@ -1,0 +1,66 @@
+{
+  "url": "[historical review origin]",
+  "browser": "158.0.4370.45",
+  "positionsChecked": 36,
+  "moves": [
+    {
+      "axis": "row",
+      "index": 0,
+      "offset": 5,
+      "wrapPreviewTiles": 42,
+      "scoreBefore": 0,
+      "scoreAfter": 300
+    },
+    {
+      "axis": "column",
+      "index": 1,
+      "offset": 5,
+      "wrapPreviewTiles": 42,
+      "scoreBefore": 300,
+      "scoreAfter": 1050
+    }
+  ],
+  "menuStatePreserved": true,
+  "hint": true,
+  "sound": true,
+  "level8Fixture": {
+    "colors": [
+      "blue",
+      "cyan",
+      "gray",
+      "green",
+      "orange",
+      "pink",
+      "purple",
+      "red",
+      "yellow"
+    ],
+    "locks": 3,
+    "bonusStars": 1
+  },
+  "lanServesCurrentPainterAndExactCat": true,
+  "screenshotViewports": [
+    [
+      390,
+      680
+    ],
+    [
+      320,
+      568
+    ]
+  ],
+  "assets": [
+    "/assets/bauble-bandit/cat.webp",
+    "/assets/bauble-bandit/favicon.png",
+    "/assets/bauble-bandit/horizontal.png",
+    "/assets/bauble-bandit/stacked.png",
+    "/assets/bauble-bandit/tree.webp"
+  ],
+  "errors": [],
+  "checks": {
+    "npm run build": "passed, including tsc --noEmit",
+    "npx --no-install vitest run --maxWorkers 2 tests/branding.test.ts tests/brand-art.test.ts tests/skin-switch.test.ts tests/layout.test.ts tests/pixi-board.test.ts tests/potential-match.test.ts tests/bubble-lock.test.ts tests/lock-feedback.test.ts tests/star-presentation.test.ts tests/hint-delivery.test.ts tests/rewarded-hint.test.ts tests/pause-leaderboard.test.ts tests/progression-playback.test.ts tests/score-hud.test.ts": "107 passed across 14 files"
+  },
+  "visualReview": "All nine identities, three locks and one bonus star visually distinct in the 320px fixture. Fresh 320px and 390px launches show all 36 pieces.",
+  "liveResizeObservation": "Changing an open Edge viewport from 390x680 to 320x568 left the upper board clipped after 400ms. Reload at 320x568 displayed the full board. See live-resize-clipping.png."
+}

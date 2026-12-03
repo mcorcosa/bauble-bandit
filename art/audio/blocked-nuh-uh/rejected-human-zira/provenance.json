@@ -1,0 +1,20 @@
+{
+  "engine": "Local Windows SAPI.SpVoice",
+  "voice": "Microsoft Zira Desktop (en-US)",
+  "text": "Nuh uh!",
+  "rate": 1,
+  "method": "Installed text-to-speech, not custom AI voice or existing honk recording.",
+  "drySourceSha256": "01325e0d11b084dd007882c65788480810a7441d21b0ec9e6c04c967bf8ae2c7",
+  "trim": [
+    0.065,
+    0.535
+  ],
+  "pitchSemitones": 0.9998805158254643,
+  "durationSeconds": 0.44366666666666665,
+  "channels": 1,
+  "sampleRate": 24000,
+  "bytes": 21340,
+  "peakDbFS": -5.514482607984219,
+  "runtimeSha256": "ce5726542c7ec3903c03ec4f7a40a8833a4b604b7f3282dddad563499ac60009",
+  "license": "Installed voice output usage rights not independently verified."
+}

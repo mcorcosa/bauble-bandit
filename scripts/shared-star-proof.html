@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Penguin Pop Party — shared star proof</title>
+<style>body{margin:0;padding:8px;display:flex;gap:8px;background:#fff3e9}section{width:390px}p{height:24px;margin:0;font:12px Arial;color:#604e47}canvas{display:block}</style></head>
+<body><script type="module">
+// Development-only synthetic starts, actual production sprites/HUD and replay.
+import { Application } from 'pixi.js';
+import { createGame, legalMoves, attemptShift } from '/src/domain/index.ts';
+import { PlaySession } from '/src/application/PlaySession.ts';
+import { PixiShell } from '/src/presentation/PixiShell.ts';
+import { loadWarmMorningArt } from '/src/presentation/WarmMorningArt.ts';
+import { loadBrandArt } from '/src/presentation/BrandArt.ts';
+import { preloadScoreFont } from '/src/presentation/MatchScores.ts';
+await preloadScoreFont();
+for(const mode of ['markers','flight']){
+  const section=document.createElement('section'),caption=document.createElement('p'),canvas=document.createElement('canvas');
+  caption.textContent=mode==='markers'?'BLUE / YELLOW MARKERS · synthetic start':'COLLECTED STAR · real replay, synthetic start';section.append(caption,canvas);document.body.append(section);
+  const app=new Application();await app.init({canvas,width:390,height:680,resolution:2,autoDensity:true,antialias:true,background:'#fff3e9'});
+  let game=createGame(72),move;
+  if(mode==='markers'){
+    const [a,b]=game.board.cells;
+    game={...game,board:{...game.board,pieces:{...game.board.pieces,[a]:{...game.board.pieces[a],color:'blue',starred:true},[b]:{...game.board.pieces[b],color:'yellow',starred:true}}}};
+  }else{
+    move=legalMoves(game.board)[0];const result=attemptShift(game,move),piece=result.events.find(e=>e.type==='clear').removed[0];
+    game={...game,board:{...game.board,pieces:{...game.board.pieces,[piece.id]:{...game.board.pieces[piece.id],starred:true}}}};
+  }
+  const session=new PlaySession({...game,score:12480});
+  if(move){const x=move.axis==='column'?move.index+.5:.5,y=move.axis==='row'?move.index+.5:.5;session.begin(1,x,y);session.move(1,x+(move.axis==='row'?move.offset:0),y+(move.axis==='column'?move.offset:0));session.end(1);session.update(380);}
+  session.pause();const shell=new PixiShell(app,await loadWarmMorningArt(),undefined,undefined,undefined,await loadBrandArt());shell.board(session,()=>{},()=>{},()=>{});
+}
+</script></body></html>

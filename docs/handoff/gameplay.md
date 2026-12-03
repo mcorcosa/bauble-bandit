@@ -1,0 +1,24 @@
+# Gameplay Manager handoff
+
+The Gameplay Manager independently accepted the standalone Levels 1–5 rules, browser saves and rewards, Cat Wardrobe, and integrated HUD and routing. A fresh production profile completed all five boards via real Edge input, including Retry and exact mid-level reload. The PM independently reviewed the integrated result. [Gameplay Manager reports](codex://threads/01a23b57-aa51-7182-b614-182d1e9ac796) · [PM reports](codex://threads/01a23b55-a820-7ef1-b4c4-96a9fa037a5d)
+
+## What plays today
+
+The six-color campaign uses deterministic 6×6 openings, circular row and column slides, orthogonally connected groups of three or more, gravity and cascades. Each accepted slide spends one move, and all target removals from the full cascade count. A rejected slide leaves the move budget and saved state intact. Completing the goal wins on the last move or on a settled dead board. An unmet goal with no moves or valid shifts offers Retry. Retry restores the level’s deterministic opening and refill seed.
+
+A fresh profile enters Level 1 with an authored rightward cue. Level 2 introduces a downward cue. The HUD uses the settled campaign’s move budget and target counts. Before Level 5 the player can pause, resume, retry and advance, with the main menu and Wardrobe gated. Each first clear pays 20 coins once. The Level 5 transaction unlocks both destinations and brings an unspent balance to 100. Buying the red bow tie spends 100 in one transaction. Preview stays inside Wardrobe and equip or unequip is durable and free. The gameplay cat stays bare. After the unlock, the menu offers Continue and Cat Wardrobe, with the saved Level 6 destination as the end of the available sequence.
+
+## Implementation and independent acceptance
+
+- **Level Rules and Boards.** `src/domain/campaignLevels.ts` defines the openings, refill seeds, budgets and goals. `src/domain/index.ts` exposes the campaign attempt, shift and retry operations and reuses the established resolver. The manager replayed all five wins, verified the first two openers and Level 4 setup move, matched 900 legacy shift results against the signed baseline, and passed all 13 campaign tests. [Implementer report](codex://threads/01a23bf2-11e0-79e0-806d-289bbc097c6e)
+- **Saves and Rewards.** `CampaignProgress.ts` and `CampaignSession.ts` under `src/application/` own progress and operations. `src/platform/CampaignSave.ts` implements IndexedDB. The manager verified exact reload and refill continuation, first-clear idempotency, competing Level 5 clients, transaction abort, and lost commit acknowledgement with native Edge IndexedDB. Typecheck and 44 focused tests passed. [Implementer report](codex://threads/01a23c06-a828-7b52-af3b-b1bd31535d98)
+- **Cat Wardrobe.** `src/presentation/BaubleWardrobe.ts` provides the Pixi Wardrobe and a reusable menu-cat renderer with a procedural bow tie. The manager verified the one-debit native race, preview isolation, reload persistence, and 320 px live-resize fit. The component, save, and UI-boundary check passed 22 tests. [Implementer report](codex://threads/01a23c2a-1f86-7750-8180-f741e6262aa4)
+- **Campaign HUD and Routing.** `src/main.ts` wires standalone `CampaignBoot` and `CampaignPlayback`. `BaubleCampaignHud.ts`, `BaubleBanditLayout.ts`, `PixiShell.ts`, and `PixiBoard.ts` wire presentation and input. Giving the tile, match-burst, and blocker passes their own Pixi stencil mask fixed stale bounds on live resize. Resize also cancels an active drag. The manager independently completed the campaign from a fresh production profile and verified the viewport matrix and real swipes. [Implementer report](codex://threads/01a23c34-a7fa-7bc2-850f-be2b197cb937)
+
+## Browser save contract
+
+The production database is `bauble-bandit-campaign` at IndexedDB version 1. Its object store is `campaign`, and the active save key is `current`. The current payload is V2 and the level-definition version is 1. Valid V1 saves normalize in memory and only write V2 on the next successful commit.
+
+Open `CampaignSession` with `IndexedDbCampaignStore`. Read `snapshot` for progress, revision, current attempt or continuation, and wardrobe. Accepted shifts commit the complete settled snapshot before the app plays their events. The saved attempt includes board and piece identities, RNG and next ID, score, budget, targets, and outcome. `retryPendingSave()` reuses the pending operation. Revision checks and receipts handle competing or ambiguously acknowledged writes. Cosmetic writes use the same transaction and preserve the board and RNG. Use `buyBowTie()` and `setBowTieEquipped(boolean)` for the wardrobe. Campaign progress is scoped to the current browser profile and origin.
+
+[Manual replays and build commands](verification.md) · [Accepted evidence](evidence/README.md) · [Remaining work and release decisions](status.md#open-work-and-release-decisions)

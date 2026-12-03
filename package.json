@@ -1,0 +1,17 @@
+{
+  "name": "penguin-pop-party",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "build:facebook": "tsc --noEmit && vite build --mode facebook",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": { "pixi.js": "8.20.0" },
+  "devDependencies": { "typescript": "7.0.2", "vite": "8.2.2", "vitest": "4.1.11", "@types/node": "^25.0.0" }
+}

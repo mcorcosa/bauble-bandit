@@ -1,0 +1,2 @@
+# Shared collectible star — approved reference
+Direct user approval9November2026 in theme chat01a1b46e-75a5-7792-b577-c5df522359c4: “approved. implement”. Mock proposes removing the dark disc and using the same gold/amber/cream star on pieces, in flight and in the bar. This PNG is design provenance only, not a runtime asset. Runtime art is code-native in `src/presentation/CollectibleStarArt.ts`; see CHZ-027 and the shared-star outcome for verification/limits.

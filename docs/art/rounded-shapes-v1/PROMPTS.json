@@ -1,0 +1,80 @@
+{
+  "tool": "built-in image_gen",
+  "date": "2026-11-07",
+  "chat": "01a1b46e-75a5-7792-b577-c5df522359c4",
+  "status": "candidate contour revisions; runtime assets unchanged",
+  "records": [
+    {
+      "id": "piece_red",
+      "color": "red",
+      "ref": "public/assets/good-v1/piece_red.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual static128x128 transparent game character. Input is the EXACT existing character to adjust. Preserve character identity: same color, face, expression, eyes and eyebrows, beak, white belly patch, feet, tiny flippers, hair/accessories, glossy dimensional shading and lighting direction. Change ONLY the OUTER SILHOUETTE GEOMETRY, making it MUCH ROUNDER, plumper and softer while retaining its specific recognizable base shape. This is substantial corner rounding and convex edge shaping, not just antialiasing or blur. Use large flowing circular arcs instead of angular tips and stiff edges. Retain crisp detailed eyes and face; do not blur the image. Keep the character's face as close to input as possible; no expression redesign. Match original body proportions, center registration and foot baseline in final square, keep all appendages visible inside small transparent margins. Single character only, real transparent background, no ground shadow, scene, labels, letters, props, halo, checkerboard or sample sheet. No new art style or new accessories. No outline/background plate. Standard square generation, no4K, final128px sprite.\nSpecific geometry: Preserve the RED ROUND shape and red swept hair tuft. Make the whole body more inflated, wider through its cheeks and lower flanks, with a continuous nearly circular outer silhouette. Make flippers plump round ovals and round their transitions; keep feathers/hair but soften the tips into tiny rounded ends. The red round penguin is already circular, so preserve its established identity rather than making it a different shape. Keep happy open beak and eyes.",
+      "shape": "round",
+      "source": "local-inputs/generated-art/exec-3ce64357-f68c-4893-80e0-52151511eb29.png"
+    },
+    {
+      "id": "piece_blue",
+      "color": "blue",
+      "ref": "public/assets/good-v1/piece_blue.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual static128x128 transparent game character. Input is the EXACT existing character to adjust. Preserve character identity: same color, face, expression, eyes and eyebrows, beak, white belly patch, feet, tiny flippers, hair/accessories, glossy dimensional shading and lighting direction. Change ONLY the OUTER SILHOUETTE GEOMETRY, making it MUCH ROUNDER, plumper and softer while retaining its specific recognizable base geometric shape. This is substantial corner rounding and convex edge shaping, not just antialiasing or blur. Use large flowing circular arcs instead of angular tips and straight stiff edges. Retain crisp detailed eyes and face; do not blur the image. Keep the character's face as close to input as possible; no expression redesign. Match original body proportions, center registration and foot baseline in the final square, keep all appendages visible inside small equal transparent margins. Single character only, real transparent background, no ground shadow, scene, labels, letters, props, halo, checkerboard or sample sheet. No new art style or new accessories. No outline/background plate. Standard square generation, no4K, final128px sprite.\nSpecific geometry: Preserve the BLUE SQUARE silhouette with four readable sides. Increase all four corner radii dramatically to roughly30% of body width, make the top and side edges slightly convex and puffy, yielding a plump squircle rather than a hard rectangular block. Keep enough flat-ish midsides for square identity. Keep blue feather tuft, eyes and face exactly as input.",
+      "shape": "square",
+      "source": "local-inputs/generated-art/exec-2fbaa515-4f04-4a78-8431-c72e4d77d4c5.png"
+    },
+    {
+      "id": "piece_yellow",
+      "color": "yellow",
+      "ref": "public/assets/good-v1/piece_yellow.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual static128x128 transparent game character. Input is the EXACT existing character to adjust. Preserve character identity: same color, face, expression, eyes and eyebrows, beak, white belly patch, feet, tiny flippers, hair/accessories, glossy dimensional shading and lighting direction. Change ONLY the OUTER SILHOUETTE GEOMETRY, making it MUCH ROUNDER, plumper and softer while retaining its specific recognizable base geometric shape. This is substantial corner rounding and convex edge shaping, not just antialiasing or blur. Use large flowing circular arcs instead of angular tips and straight stiff edges. Retain crisp detailed eyes and face; do not blur the image. Keep the character's face as close to input as possible; no expression redesign. Match original body proportions, center registration and foot baseline in the final square, keep all appendages visible inside small equal transparent margins. Single character only, real transparent background, no ground shadow, scene, labels, letters, props, halo, checkerboard or sample sheet. No new art style or new accessories. No outline/background plate. Standard square generation, no4K, final128px sprite.\nSpecific geometry: Preserve the YELLOW HEXAGON silhouette with six readable sides/corner transitions. Inflate it into a very plump rounded hexagonal cushion: all six corners large smooth broad arcs, the six sides gently bulging outward, no sharp left/right points or angular bevels. Most original corner angles disappear into soft curves, but six-sided identity remains. Keep existing amber hair tuft, eyes, face and beak.",
+      "shape": "hexagon",
+      "source": "local-inputs/generated-art/exec-eab5ee26-0dfd-4f15-9743-11b6f08974b8.png"
+    },
+    {
+      "id": "piece_green",
+      "color": "green",
+      "ref": "public/assets/good-v1/piece_green.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual static128x128 transparent game character. Input is the EXACT existing character to adjust. Preserve character identity: same color, face, expression, eyes and eyebrows, beak, white belly patch, feet, tiny flippers, hair/accessories, glossy dimensional shading and lighting direction. Change ONLY the OUTER SILHOUETTE GEOMETRY, making it MUCH ROUNDER, plumper and softer while retaining its specific recognizable base shape. This is substantial corner rounding and convex edge shaping, not just antialiasing or blur. Use large flowing circular arcs instead of angular tips and stiff edges. Retain crisp detailed eyes and face; do not blur the image. Keep the character's face as close to input as possible; no expression redesign. Match original body proportions, center registration and foot baseline in final square, keep all appendages visible inside small transparent margins. Single character only, real transparent background, no ground shadow, scene, labels, letters, props, halo, checkerboard or sample sheet. No new art style or new accessories. No outline/background plate. Standard square generation, no4K, final128px sprite.\nSpecific geometry: Preserve the GREEN JAR/POT shape, its wide open rolled-rim top, short neck, and ROUND BLACK GLASSES. Puff up the body into a chubbier spherical jar with softer rounded shoulders and rounder sides/bottom. Increase rim rounding and eliminate any angular shoulders; keep a clear jar-neck/rim profile so it doesn't become just a round green bird. Keep surprised tiny beak and exact glasses/eye identity.",
+      "shape": "jar",
+      "source": "local-inputs/generated-art/exec-b963a76b-3e94-4703-8127-b345f7036f36.png"
+    },
+    {
+      "id": "piece_purple",
+      "color": "purple",
+      "ref": "public/assets/good-v1/piece_purple.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual static128x128 transparent game character. Input is the EXACT existing character to adjust. Preserve character identity: same color, face, expression, eyes and eyebrows, beak, white belly patch, feet, tiny flippers, hair/accessories, glossy dimensional shading and lighting direction. Change ONLY the OUTER SILHOUETTE GEOMETRY, making it MUCH ROUNDER, plumper and softer while retaining its specific recognizable base geometric shape. This is substantial corner rounding and convex edge shaping, not just antialiasing or blur. Use large flowing circular arcs instead of angular tips and straight stiff edges. Retain crisp detailed eyes and face; do not blur the image. Keep the character's face as close to input as possible; no expression redesign. Match original body proportions, center registration and foot baseline in the final square, keep all appendages visible inside small equal transparent margins. Single character only, real transparent background, no ground shadow, scene, labels, letters, props, halo, checkerboard or sample sheet. No new art style or new accessories. No outline/background plate. Standard square generation, no4K, final128px sprite.\nSpecific geometry: Preserve the PURPLE TRIANGLE silhouette with exactly three broad corners. Inflate it into a very plump rounded triangular pillow: rounded dome-like apex instead of a point, deeply rounded lower corners, all three sides visibly bowed outward, much fuller belly. Big corner radius about20–25% of body width. Still immediately recognizable as a triangle, not a circle or square. Keep its existing confident eyebrows, violet swept feather tuft, eyes and small beak.",
+      "shape": "triangle",
+      "source": "local-inputs/generated-art/exec-8b082a98-bc1f-4218-8cd8-7a9262c41d92.png"
+    },
+    {
+      "id": "piece_orange",
+      "color": "orange",
+      "ref": "public/assets/good-v1/piece_orange.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual static128x128 transparent game character. Input is the EXACT existing character to adjust. Preserve character identity: same color, face, expression, eyes and eyebrows, beak, white belly patch, feet, tiny flippers, hair/accessories, glossy dimensional shading and lighting direction. Change ONLY the OUTER SILHOUETTE GEOMETRY, making it MUCH ROUNDER, plumper and softer while retaining its specific recognizable base geometric shape. This is substantial corner rounding and convex edge shaping, not just antialiasing or blur. Use large flowing circular arcs instead of angular tips and straight stiff edges. Retain crisp detailed eyes and face; do not blur the image. Keep the character's face as close to input as possible; no expression redesign. Match original body proportions, center registration and foot baseline in the final square, keep all appendages visible inside small equal transparent margins. Single character only, real transparent background, no ground shadow, scene, labels, letters, props, halo, checkerboard or sample sheet. No new art style or new accessories. No outline/background plate. Standard square generation, no4K, final128px sprite.\nSpecific geometry: Preserve the ORANGE DIAMOND silhouette, rotated-square identity with four diagonal sides. Round the top, bottom, left and right corners into very broad circular arcs and slightly bow all four diagonal edges outward; make the body a puffy rounded diamond with no sharp points. Still reads as a diamond, not a circle. Keep orange feather tuft and the existing starry-eyed expression and face.",
+      "shape": "diamond",
+      "source": "local-inputs/generated-art/exec-6ede4b88-a51c-4e8a-8ff6-1cc1f7d4c2b0.png"
+    },
+    {
+      "id": "piece_cyan",
+      "color": "cyan",
+      "ref": "public/assets/good-v1/piece_cyan.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual static128x128 transparent game character. Input is the EXACT existing character to adjust. Preserve character identity: same color, face, expression, eyes and eyebrows, beak, white belly patch, feet, tiny flippers, hair/accessories, glossy dimensional shading and lighting direction. Change ONLY the OUTER SILHOUETTE GEOMETRY, making it MUCH ROUNDER, plumper and softer while retaining its specific recognizable base shape. This is substantial corner rounding and convex edge shaping, not just antialiasing or blur. Use large flowing circular arcs instead of angular tips and stiff edges. Retain crisp detailed eyes and face; do not blur the image. Keep the character's face as close to input as possible; no expression redesign. Match original body proportions, center registration and foot baseline in final square, keep all appendages visible inside small transparent margins. Single character only, real transparent background, no ground shadow, scene, labels, letters, props, halo, checkerboard or sample sheet. No new art style or new accessories. No outline/background plate. Standard square generation, no4K, final128px sprite.\nSpecific geometry: Preserve the CYAN FIVE-POINT STAR shape. Make every star point a very broad bulbous rounded lobe, with much deeper-radius flowing rounded valleys between lobes. Make all edges full, smooth and puffy; no pointed triangular tips, no angular notches. Still unmistakably a FIVE-POINT STAR rather than a circle or flower: five outward star directions and five inward valleys remain visible. Preserve its little curled cyan top feather and happy face; keep color distinctly cyan, no shift to royal blue.",
+      "shape": "star",
+      "source": "local-inputs/generated-art/exec-bf3ad416-e219-4f0d-a184-dd9528a65bfb.png"
+    },
+    {
+      "id": "piece_pink",
+      "color": "pink",
+      "ref": "public/assets/good-v1/piece_pink.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual static128x128 transparent game character. Input is the EXACT existing character to adjust. Preserve character identity: same color, face, expression, eyes and eyebrows, beak, white belly patch, feet, tiny flippers, hair/accessories, glossy dimensional shading and lighting direction. Change ONLY the OUTER SILHOUETTE GEOMETRY, making it MUCH ROUNDER, plumper and softer while retaining its specific recognizable base shape. This is substantial corner rounding and convex edge shaping, not just antialiasing or blur. Use large flowing circular arcs instead of angular tips and stiff edges. Retain crisp detailed eyes and face; do not blur the image. Keep the character's face as close to input as possible; no expression redesign. Match original body proportions, center registration and foot baseline in final square, keep all appendages visible inside small transparent margins. Single character only, real transparent background, no ground shadow, scene, labels, letters, props, halo, checkerboard or sample sheet. No new art style or new accessories. No outline/background plate. Standard square generation, no4K, final128px sprite.\nSpecific geometry: Preserve the PINK HEART shape with its two upper lobes and central cleft. Inflate the two lobes into much fuller circular domes, round the cleft into a soft U curve, bow the outside edges outward and give the lower heart tip a wide rounded end instead of a point. Make the whole silhouette plush, pillowy and heart-shaped, keeping two clearly readable lobes and lower taper. Keep the existing pink swept tuft, eyelashes and expression.",
+      "shape": "heart",
+      "source": "local-inputs/generated-art/exec-fc2fb3cf-3b79-4a2e-931d-7b8100785e42.png"
+    }
+  ]
+}

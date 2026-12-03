@@ -1,0 +1,19 @@
+{
+  "source": "User-supplied ElevenLabs male penguin melodic Hoooonk recording",
+  "sourceSha256": "91bc684f566e426bd70dfadf4efd98fa008c1163f0b6cba1ec97744e98ba29bb",
+  "license": "Production license unverified; user-supplied recording derivative.",
+  "sourceRegionSeconds": [
+    8.14,
+    9.42
+  ],
+  "rateRatio": 1.0594557823129251,
+  "pitchSemitones": 0.9998805158254643,
+  "durationSeconds": 1.2081666666666666,
+  "sampleRate": 24000,
+  "channels": 2,
+  "bytes": 116028,
+  "gain": 0.5475498231334129,
+  "peakDbFS": -5.036239459875991,
+  "rmsDbFS": -21.88241910461589,
+  "runtimeSha256": "8f12c44dc76ae715c2acf8ece7b15a458b9950d97681b9f1f3c365d7c59e52e8"
+}

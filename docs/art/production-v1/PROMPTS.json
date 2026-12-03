@@ -1,0 +1,230 @@
+{
+  "tool": "built-in image_gen",
+  "date": "2026-11-07",
+  "chatId": "01a1b46e-75a5-7792-b577-c5df522359c4",
+  "authorization": "User: generate the assets. dont go overboard with the resolution",
+  "records": [
+    {
+      "id": "penguin_red",
+      "ref": "docs/art/concepts/2026-11-07-penguins-approved.png",
+      "alpha": true,
+      "prompt": "Use case: background-extraction. Asset type: individual static 2D game sprite on true transparent background. Input is the approved character reference. Extract/recreate exactly ONE red round penguin from the first row first column of this reference, isolated as a clean front-facing sprite. Preserve approved almost perfectly spherical body, tiny side-hugging flippers, tiny tucked amber feet, low separate ivory oval belly, small shiny oval dark eyes, tiny amber beak, gentle cheerful expression, soft dimensional upper-left lighting and red body. No white facial mask. No redesign or accessories. Single centered full-body penguin only, equally round and as wide as tall. Square canvas, exact bilateral registration, character fits within central 84% of canvas width and height, fully visible feet, generous transparent margins, no contact shadow because shadow is a separate asset. True transparent background, no board, text, sample palettes, grid, border, baked checkerboard, matte or props. Clean antialiased alpha. This will be exported as a small 128x128 mobile sprite; simple clear shapes, no excessive texture detail. Standard small square output, no 4K.",
+      "source": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "bg_polar_night_portrait",
+      "ref": "docs/art/concepts/2026-11-07-polar-ui-proposal-v1.png",
+      "alpha": false,
+      "prompt": "Use case: stylized-concept. Asset type: single standalone opaque portrait 2D mobile game background, no UI. Use input screenshot ONLY as art direction reference for polar-night scenery. Recreate its cozy midnight teal/indigo sky with soft mint aurora, a few tiny stars, softly lit snowy mountain islands at the far left/right horizon near the upper quarter, calm deep blue water filling lower two thirds, and a few small snow-covered ice floes near bottom left/right edges. Keep the broad center very dark, calm and unobstructed for an overlaid game board; no strong reflections in center, no central island. Soft dimensional illustration, smooth gradients, restrained detail matching approved art. Remove every penguin, every board, button, frame, text, number, title, icon and score display; scenery ONLY fills edge to edge. Portrait composition to be exported at 780x1360 pixels. Standard portrait output, no 4K.",
+      "source": "local-inputs/generated-art/exec-a24b07fd-d8a0-41ae-b0eb-4f104a89b791.png",
+      "size": [
+        780,
+        1360
+      ]
+    },
+    {
+      "id": "board_well_polar",
+      "ref": "docs/art/concepts/2026-11-07-polar-ui-proposal-v1.png",
+      "alpha": false,
+      "prompt": "Use case: stylized-concept. Asset type: a standalone square opaque board-well texture for a 2D game, final export 660x660. Input image is material and color reference only. Generate ONLY the flat dark recessed navy-blue interior surface of its penguin board. Exactly square, straight-on orthographic view, fills canvas edge to edge. Very quiet dark desaturated teal/navy color, subtly darker near outer edges and softly illuminated upper-left, no strong gradients. Smooth matte frosted surface. It must let colorful small penguins stand out. No penguins, circles, cell marks, grid, ice rim, snow, border, frame, cast shadows, letters, numbers, UI, icons, background scene or objects. Standard square image, no 4K.",
+      "source": "local-inputs/generated-art/exec-ce3b8fae-dac6-4f69-8cdf-c1ac41eb9054.png",
+      "size": [
+        660,
+        660
+      ]
+    },
+    {
+      "id": "penguin_orange",
+      "ref": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual transparent 2D puzzle sprite. The input image is the master red penguin. Change ONLY its red body and flipper plumage to rich tangerine orange, distinctly orange rather than red or yellow. Preserve exactly the same spherical silhouette, body width/height, tiny flippers, tucked feet, eye/beak positions and sizes, gently cheerful expression, low separate ivory oval belly patch and upper-left soft dimensional lighting. Keep ivory belly, dark eyes, amber beak and amber feet unchanged. No redesign and no facial-mask addition. Single full-body character, identical centered registration, square canvas with transparent margins, body inside central 84%, no shadow (separate asset). Clean alpha edges: remove any disconnected specks around the silhouette. Genuinely transparent background. No background, letters, words, palette swatches, extra characters, props, clothing or checkerboard painted into image. Intended final export 128x128; clear simple detail. Standard square generation, no 4K.",
+      "source": "local-inputs/generated-art/exec-50533228-cbf3-4315-9db8-5fd05d2f617e.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "penguin_yellow",
+      "ref": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual transparent 2D puzzle sprite. The input image is the master red penguin. Change ONLY its red body and flipper plumage to bright golden lemon yellow, distinctly lighter and yellower than orange, keep ivory belly visibly separate. Preserve exactly the same spherical silhouette, body width/height, tiny flippers, tucked feet, eye/beak positions and sizes, gently cheerful expression, low separate ivory oval belly patch and upper-left soft dimensional lighting. Keep ivory belly, dark eyes, amber beak and amber feet unchanged. No redesign and no facial-mask addition. Single full-body character, identical centered registration, square canvas with transparent margins, body inside central 84%, no shadow (separate asset). Clean alpha edges: remove any disconnected specks around the silhouette. Genuinely transparent background. No background, letters, words, palette swatches, extra characters, props, clothing or checkerboard painted into image. Intended final export 128x128; clear simple detail. Standard square generation, no 4K.",
+      "source": "local-inputs/generated-art/exec-c59eb35e-6dae-4127-a493-1cf3273599c3.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "penguin_green",
+      "ref": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual transparent 2D puzzle sprite. The input image is the master red penguin. Change ONLY its red body and flipper plumage to saturated fresh leaf green, distinctly green rather than teal. Preserve exactly the same spherical silhouette, body width/height, tiny flippers, tucked feet, eye/beak positions and sizes, gently cheerful expression, low separate ivory oval belly patch and upper-left soft dimensional lighting. Keep ivory belly, dark eyes, amber beak and amber feet unchanged. No redesign and no facial-mask addition. Single full-body character, identical centered registration, square canvas with transparent margins, body inside central 84%, no shadow (separate asset). Clean alpha edges: remove any disconnected specks around the silhouette. Genuinely transparent background. No background, letters, words, palette swatches, extra characters, props, clothing or checkerboard painted into image. Intended final export 128x128; clear simple detail. Standard square generation, no 4K.",
+      "source": "local-inputs/generated-art/exec-4d599a8f-c8f7-48e2-abc0-c7ffdc67f55a.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "penguin_blue",
+      "ref": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual transparent 2D puzzle sprite. The input image is the master red penguin. Change ONLY its red body and flipper plumage to rich saturated royal blue, distinctly dark blue rather than cyan. Preserve exactly the same spherical silhouette, body width/height, tiny flippers, tucked feet, eye/beak positions and sizes, gently cheerful expression, low separate ivory oval belly patch and upper-left soft dimensional lighting. Keep ivory belly, dark eyes, amber beak and amber feet unchanged. No redesign and no facial-mask addition. Single full-body character, identical centered registration, square canvas with transparent margins, body inside central 84%, no shadow (separate asset). Clean alpha edges: remove any disconnected specks around the silhouette. Genuinely transparent background. No background, letters, words, palette swatches, extra characters, props, clothing or checkerboard painted into image. Intended final export 128x128; clear simple detail. Standard square generation, no 4K.",
+      "source": "local-inputs/generated-art/exec-25d3de5f-c018-4d9a-9449-21b0bd5d25fa.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "penguin_purple",
+      "ref": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual transparent 2D puzzle sprite. The input image is the master red penguin. Change ONLY its red body and flipper plumage to rich saturated violet purple, clearly violet rather than pink or blue. Preserve exactly the same spherical silhouette, body width/height, tiny flippers, tucked feet, eye/beak positions and sizes, gently cheerful expression, low separate ivory oval belly patch and upper-left soft dimensional lighting. Keep ivory belly, dark eyes, amber beak and amber feet unchanged. No redesign and no facial-mask addition. Single full-body character, identical centered registration, square canvas with transparent margins, body inside central 84%, no shadow (separate asset). Clean alpha edges: remove any disconnected specks around the silhouette. Genuinely transparent background. No background, letters, words, palette swatches, extra characters, props, clothing or checkerboard painted into image. Intended final export 128x128; clear simple detail. Standard square generation, no 4K.",
+      "source": "local-inputs/generated-art/exec-9cb7fbf0-0916-41ef-a78f-c4c6730725e7.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "penguin_cyan",
+      "ref": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual transparent 2D puzzle sprite. The input image is the master red penguin. Change ONLY its red body and flipper plumage to bright saturated turquoise CYAN, the blue-green hue around #00BED7; clearly lighter and greener than royal blue, clearly bluer than leaf green. Preserve exactly the same spherical silhouette, body width/height, tiny flippers, tucked feet, eye/beak positions and sizes, gently cheerful expression, low separate ivory oval belly patch and upper-left soft dimensional lighting. Keep ivory belly, dark eyes, amber beak and amber feet unchanged. No redesign and no facial-mask addition. Single full-body character, identical centered registration, square canvas with transparent margins, body inside central 84%, no shadow (separate asset). Clean alpha edges: remove any disconnected specks around the silhouette. Genuinely transparent background. No background, letters, words, palette swatches, extra characters, props, clothing or checkerboard painted into image. Intended final export 128x128; clear simple detail. Standard square generation, no 4K.",
+      "source": "local-inputs/generated-art/exec-03359781-4b6d-479b-99e8-62614ab48048.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "penguin_pink",
+      "ref": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "alpha": true,
+      "prompt": "Use case: precise-object-edit. Asset type: individual transparent 2D puzzle sprite. The input image is the master red penguin. Change ONLY its red body and flipper plumage to bright rose-magenta PINK around #F345A5; clearly pink rather than red, and much warmer and lighter than violet. Preserve exactly the same spherical silhouette, body width/height, tiny flippers, tucked feet, eye/beak positions and sizes, gently cheerful expression, low separate ivory oval belly patch and upper-left soft dimensional lighting. Keep ivory belly, dark eyes, amber beak and amber feet unchanged. No redesign and no facial-mask addition. Single full-body character, identical centered registration, square canvas with transparent margins, body inside central 84%, no shadow (separate asset). Clean alpha edges: remove any disconnected specks around the silhouette. Genuinely transparent background. No background, letters, words, palette swatches, extra characters, props, clothing or checkerboard painted into image. Intended final export 128x128; clear simple detail. Standard square generation, no 4K.",
+      "source": "local-inputs/generated-art/exec-6f2345f4-8e9e-45d1-b5f5-bdf0bb78d7bd.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "tile_shadow_soft",
+      "ref": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "alpha": true,
+      "prompt": "Use case: stylized-concept. Asset type: ONE standalone contact-shadow sprite on TRUE TRANSPARENCY for a small round game penguin. Input is only a scale/registration reference; do NOT draw the penguin. Square transparent canvas. Draw only a very soft, low-opacity neutral deep navy horizontal oval shadow in lower fifth of square, centered x=50%, y=79%, width=70%, height=17%, softly feathered to completely transparent. No hard outlines, no glow, no light source, no pedestal. Pixels outside the oval must have zero alpha, shadow itself is translucent. No visible penguin, feet, letters, words, marks, checkerboard, board or background. This will be exported128x128. Standard small square output, no 4K.",
+      "source": "local-inputs/generated-art/exec-e51d9bf9-59a3-400a-8a5e-0fee32153728.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "lock_overlay_ice",
+      "ref": "local-inputs/generated-art/exec-8a22ed7b-340d-4637-a8e7-d97b733932c4.png",
+      "alpha": true,
+      "prompt": "Use case: stylized-concept. Asset type: ONE standalone transparent lock overlay sprite fitting the input spherical penguin, WITHOUT drawing any part of that penguin. Square canvas. Design an open-center frozen restraint: smooth pale cyan thick icy cuffs curving around the lower left and right of a round body, connected by a slim curved frosted band across the lowest quarter, with one tiny recognizable closed icy clasp/lock at bottom center. Wide upper opening and fully transparent central face/belly area. Overlay fits central84% of canvas, centered and aligned to a spherical character whose feet sit at90% canvas height. Keep face and most belly and body hue completely unobstructed. Material matches cozy softly shaded ice UI, broad upper-left highlights, rounded friendly shapes, a few subtle ice facets only. No penguin, no body fill or silhouette, no eyes, no face, no stand, no text or icon labels, no square backplate, no scene or checkerboard. True transparent background AND open interior. Only frozen restraint as reusable foreground layer. Final export128x128, legible at45 logical pixels. Standard square output, no 4K.",
+      "source": "local-inputs/generated-art/exec-14588e88-7c66-449f-87de-d56274ec612d.png",
+      "size": [
+        128,
+        128
+      ]
+    },
+    {
+      "id": "board_frame_ice",
+      "ref": "docs/art/concepts/2026-11-07-polar-ui-proposal-v1.png",
+      "alpha": true,
+      "prompt": "Use case: background-extraction. Asset type: single square 2D game board ice-frame sprite on TRUE TRANSPARENCY. Input is the approved art/material reference. Isolate/recreate ONLY its large square ice frame: straight-on orthographic view, gently rounded corners, blue translucent carved ice bevel, softly accumulated white snow restricted to outer corners, pale cyan edge catches upper-left light. Center opening is large and truly transparent with no fill whatsoever; outer canvas is transparent too. Square canvas with frame outer art inside central94%; the inner square opening occupies86% of canvas width/height. Thin elegant rim, not a thick fortress. Uniform side thickness, straight stretch-free sides, visually balanced top/bottom; small asymmetrical snow caps confined to corners. No penguins, board surface, circles, grid, objects, numbers, words, buttons, icons, background scenery or checkerboard. Only the hollow icy square frame, no perspective. Final export768x768, inner opening660x660. Standard square output, no4K.",
+      "source": "local-inputs/generated-art/exec-2cc3b41f-580f-44c5-bbfc-1b34e0e455cd.png",
+      "size": [
+        768,
+        768
+      ]
+    },
+    {
+      "id": "panel_frosted_9s",
+      "ref": "docs/art/concepts/2026-11-07-polar-ui-proposal-v1.png",
+      "alpha": true,
+      "prompt": "Use case: stylized-concept. Asset type: ONE isolated static mobile-game UI texture on TRUE TRANSPARENT background. Input screenshot is the approved icy material/style reference ONLY. Orthographic straight-on front view, soft dimensional upper-left lighting, refined cozy polar-night game art, blue ice and soft snow accents, no scenery. Draw a SINGLE empty UI component, fully visible, tightly framed with a small equal transparent margin. No letters, words, numerals, penguins, icons, arrows, symbols, borders around the canvas, checkerboard or multiple samples. No cast shadow beyond component. This is reusable art to be displayed small; broad clear shapes. Standard small output, no4K. A square gently rounded dialog panel: very dark translucent navy frosted glass center, thin softly beveled cyan ice rim, small white snow caps exclusively at its four outer corners. Center must be a perfectly smooth flat uniform dark navy for future readable text. No grain, mottling, cracks, sparkles or highlights crossing the middle. Four CORNER regions contain all decorative detail; straight edges have uniform profile and no unique motifs, so they stretch seamlessly. Upper and lower center edges are straight and uniform too. Square composition. Final export256x256 with48px protected corners, stretchable center160x160. Crisp edge alpha, corners rounded not pill-shaped.",
+      "source": "local-inputs/generated-art/exec-af418a62-3c90-4a5b-99f8-4a0478f3ea6f.png",
+      "size": [
+        256,
+        256
+      ],
+      "nineSlice": [
+        72,
+        64,
+        72,
+        64
+      ]
+    },
+    {
+      "id": "button_ice_wide_9s",
+      "ref": "docs/art/concepts/2026-11-07-polar-ui-proposal-v1.png",
+      "alpha": true,
+      "prompt": "Use case: stylized-concept. Asset type: ONE isolated static mobile-game UI texture on TRUE TRANSPARENT background. Input screenshot is the approved icy material/style reference ONLY. Orthographic straight-on front view, soft dimensional upper-left lighting, refined cozy polar-night game art, blue ice and soft snow accents, no scenery. Draw a SINGLE empty UI component, fully visible, tightly framed with a small equal transparent margin. No letters, words, numerals, penguins, icons, arrows, symbols, borders around the canvas, checkerboard or multiple samples. No cast shadow beyond component. This is reusable art to be displayed small; broad clear shapes. Standard small output, no4K. A single wide rounded-rectangle empty icy-blue primary button background, width exactly twice height, with substantial rounded corners, milky pale cyan blue ice, soft beveled edges and tiny snow confined ONLY to extreme top-left and top-right corners. Button face has a smooth flat uniform pale cyan central fill. All curved highlights/facets sit in CORNERS and border regions ONLY; no diagonal cracks, gradients, flakes, patterns or snow through center. The straight edge portions are uniform along their length and designed for nine-slice stretching. No button label, NO icon, no depressed mark. Wide landscape2:1 composition. Final export256x128, protected left/right36px, top/bottom32px. Genuine transparent canvas around button.",
+      "source": "local-inputs/generated-art/exec-b7837980-fb89-4d27-97a7-3f1e5c6e907e.png",
+      "size": [
+        256,
+        128
+      ],
+      "nineSlice": [
+        56,
+        36,
+        56,
+        36
+      ]
+    },
+    {
+      "id": "button_ice_square",
+      "ref": "docs/art/concepts/2026-11-07-polar-ui-proposal-v1.png",
+      "alpha": true,
+      "prompt": "Use case: stylized-concept. Asset type: ONE isolated static mobile-game UI texture on TRUE TRANSPARENT background. Input screenshot is the approved icy material/style reference ONLY. Orthographic straight-on front view, soft dimensional upper-left lighting, refined cozy polar-night game art, blue ice and soft snow accents, no scenery. Draw a SINGLE empty UI component, fully visible, tightly framed with a small equal transparent margin. No letters, words, numerals, penguins, icons, arrows, symbols, borders around the canvas, checkerboard or multiple samples. No cast shadow beyond component. This is reusable art to be displayed small; broad clear shapes. Standard small output, no4K. A single square icon-button background matching the reference's back/pause buttons but WITHOUT any icon. Rounded-square pale cyan blue softly carved ice cushion, tiny snow cap on top corners, soft bevel, milky softly shaded center with good dark-icon contrast. No glyphs, marks, arrows or pause bars. Small unobtrusive facets at outer edge only. Square composition, final export160x160. Fully transparent outside rounded square. One button only.",
+      "source": "local-inputs/generated-art/exec-d830f51d-b13d-400a-b8ce-ddca017d4161.png",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "score_panel_frosted_9s",
+      "ref": "docs/art/concepts/2026-11-07-polar-ui-proposal-v1.png",
+      "alpha": true,
+      "prompt": "Use case: stylized-concept. Asset type: ONE standalone empty score-display plaque texture on TRUE TRANSPARENT background for a 2D mobile game. Input screenshot is approved style/material reference ONLY. Wide horizontal rounded rectangle of very dark teal/navy frosted glass, subtle cyan beveled ice rim, small soft white snow accents confined ONLY to extreme outer corners. Empty uniformly dark center with strong ivory-text contrast, absolutely NO words, scores, numerals, icons, penguins or marks. Smooth clean surface, no background scene. Straight-on orthographic view, soft upper-left lighting. WIDE LANDSCAPE aspect12:5, final export384x160. Single component tightly centered with small equal transparent padding. Designed for nine-slice: decoration exclusively within left/right64px and top/bottom40px of final output; all center and straight-edge stretch regions are flat, smooth and uniform with no cracks, snow clumps or bright highlights across center. Quiet refined dimensional2D illustration, matches reference ice. No checkerboard baked into image, watermark, multiple samples, perspective or extra objects. Standard landscape output, no4K.",
+      "source": "local-inputs/generated-art/exec-0f528b09-a534-46ec-ac0b-53042b8cc199.png",
+      "size": [
+        384,
+        160
+      ],
+      "nineSlice": [
+        64,
+        40,
+        64,
+        40
+      ]
+    },
+    {
+      "id": "toast_frosted_9s",
+      "ref": "docs/art/concepts/2026-11-07-polar-ui-proposal-v1.png",
+      "alpha": true,
+      "prompt": "Use case: stylized-concept. Asset type: ONE standalone empty small notification-plaque texture on TRUE TRANSPARENT background for a2D mobile game. Reference screenshot is for icy material/color only. Wide horizontal rounded rectangle with dark muted navy frosted-glass face, extremely thin soft cyan-blue beveled border, modest rounded corners. No snow decorations and no cracks or patterns. Empty UNIFORMLY DARK high-contrast center, no words, letters, numbers, symbols, icons, penguins or score. Quiet non-distracting component for small gameplay notices. Straight-on orthographic view, very soft upper-left light. LANDSCAPE aspect8:3, final export256x96. Tightly framed single component with small equal transparent margin. Nine-slice artwork: all decoration in32px left/right and24px top/bottom protected borders; central and straight edge regions must be flat and uniformly stretchable. Genuine transparency outside rounded rectangle, no background, checkerboard, cast shadow, extra objects or watermark. Standard small landscape output, no4K.",
+      "source": "local-inputs/generated-art/exec-fd7fda25-446f-481a-ad13-4cf72557d8eb.png",
+      "size": [
+        256,
+        96
+      ],
+      "nineSlice": [
+        32,
+        24,
+        32,
+        24
+      ]
+    }
+  ]
+}

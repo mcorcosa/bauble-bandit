@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rowshift — Soft Penguins rendering proof</title>
+<style>html,body{margin:0;height:100%;background:#faf7f2}body{display:grid;place-items:center}canvas{max-width:100vw;max-height:100vh}</style>
+</head><body><canvas id="proof"></canvas><script type="module">
+// Development-only fixture: real Pixi rendering, synthetic eight-color/locked board.
+import { Application } from 'pixi.js';
+import { PixiShell } from '/src/presentation/PixiShell.ts';
+import { loadSoftPenguinArt } from '/src/presentation/SoftPenguinArt.ts';
+import { PlaySession } from '/src/application/PlaySession.ts';
+const app = new Application();
+await app.init({canvas:document.querySelector('#proof'),width:390,height:680,antialias:true,resolution:2,autoDensity:true,background:'#faf7f2'});
+const initial = new PlaySession().state, pieces = {...initial.board.pieces};
+const colors = ['red','blue','yellow','green','purple','orange','cyan','pink'];
+for(let index=0;index<36;index++){
+  const id=initial.board.cells[index];pieces[id]={...pieces[id],color:colors[index%8],locked:index<6};
+}
+const session=new PlaySession({...initial,board:{...initial.board,pieces}});session.pause();
+const shell=new PixiShell(app,await loadSoftPenguinArt());shell.board(session,()=>{},()=>{},()=>{});
+</script></body></html>

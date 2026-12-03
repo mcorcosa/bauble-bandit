@@ -1,0 +1,17 @@
+{
+  "previousBytes": 49904,
+  "runtimeBytes": 243398,
+  "sha256": "80111fb7d6be9de08c59a9247d087b58f3486cd1e1f4ea3b8807f122bf17ea8e",
+  "width": 680,
+  "height": 554,
+  "alphaIdentical": true,
+  "changedPixelBoundsExclusive": [
+    0,
+    380,
+    189,
+    554
+  ],
+  "method": "Built-in ImageGen transparent edit; ornament pixels composited into the original, retaining all original alpha and all character pixels outside the ornament region.",
+  "source": "docs/art/sources/cat-tonal-ornament-edit.png",
+  "prompt": "Edit target is the first reference, the isolated transparent cat sprite. The second image is the approved direction for the spare ornament ONLY. Perform an extremely local edit to the round ornament immediately below the kitten's front-left paw. Keep the first image's entire cat pose, expression, whiskers, fur, paw overhang, tail, silhouette, framing, and transparent background exactly as-is. Keep the spare ornament's exact finished silhouette, position, lighting orientation and overlap with the paw. Repaint its body as warm cherry red matte ceramic (body approx #cb3834; soft top left #ef6664) and replace all ivory decoration with one thin light cherry-red ring and a small centered light cherry-red dot (tonal marking #f47773). The ring centerline diameter is about 50% of the body diameter and its stroke is about 6% of body diameter. The central dot diameter is about 14% of body diameter. The marks are matte paint, soft and flat against the sculpted round body. Preserve the existing clear alpha. Return one sprite in the same compact framing, with no background, tree, floor, border, text, or extra objects."
+}

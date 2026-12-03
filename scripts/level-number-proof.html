@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rowshift — growing level number proof</title>
+<style>body{margin:0;padding:8px;display:grid;grid-template-columns:repeat(3,390px);gap:8px;background:#fff3e9}section{width:390px}p{height:16px;margin:0;font:11px Arial;color:#604e47}canvas{display:block;width:390px;height:680px}</style>
+</head><body><script type="module">
+// Development-only synthetic early/middle/MAX comparison; real Pixi shell and textures.
+import { Application } from 'pixi.js';
+import { createGame, collectStars } from '/src/domain/index.ts';
+import { PlaySession } from '/src/application/PlaySession.ts';
+import { PixiShell } from '/src/presentation/PixiShell.ts';
+import { loadWarmMorningArt } from '/src/presentation/WarmMorningArt.ts';
+import { preloadScoreFont } from '/src/presentation/MatchScores.ts';
+import { WARM_LAYOUT } from '/src/presentation/WarmLayout.ts';
+await preloadScoreFont();
+for(const [total,label] of [[0,'START · LEVEL 1 · synthetic'],[21,'MIDDLE · LEVEL 5 · synthetic'],[50,'MAX · LEVEL 10 · synthetic']]){
+  const section=document.createElement('section'),caption=document.createElement('p'),canvas=document.createElement('canvas');caption.textContent=label;section.append(caption,canvas);document.body.append(section);
+  const app=new Application();await app.init({canvas,...WARM_LAYOUT.screen,resolution:2,autoDensity:true,antialias:true,background:'#fff3e9'});
+  const game=createGame(72),session=new PlaySession({...game,score:total===0?0:12480,director:collectStars(game.director,total)});session.progression.celebration=total===0?0:1500;session.progression.celebrationSerial=1;session.progression.newColor=false;session.pause();
+  const shell=new PixiShell(app,await loadWarmMorningArt());shell.board(session,()=>{},()=>{},()=>{});
+}
+</script></body></html>

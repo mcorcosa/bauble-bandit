@@ -1,0 +1,67 @@
+{
+  "sampleRate": 44100,
+  "channels": 1,
+  "seed": 110984,
+  "clips": {
+    "ordinary-3-a": {
+      "duration": 0.11501133786848072,
+      "peakDbFS": -9.52043504742987,
+      "first": 0,
+      "last": -0.0000073005321634774095
+    },
+    "ordinary-3-b": {
+      "duration": 0.12501133786848073,
+      "peakDbFS": -10.028879920663003,
+      "first": 0,
+      "last": -0.000008905190062309195
+    },
+    "ordinary-3-c": {
+      "duration": 0.10501133786848073,
+      "peakDbFS": -11.02811182175551,
+      "first": 0,
+      "last": -0.000007706379490821754
+    },
+    "larger-4": {
+      "duration": 0.1650113378684807,
+      "peakDbFS": -9.732404887560444,
+      "first": 0,
+      "last": -0.000003089513152840289
+    },
+    "larger-5plus": {
+      "duration": 0.19501133786848074,
+      "peakDbFS": -9.656719569197808,
+      "first": 0,
+      "last": -0.0000017381806150230698
+    },
+    "simultaneous-3-groups": {
+      "duration": 0.19,
+      "peakDbFS": -9.450370312311295,
+      "first": 0,
+      "last": 0
+    },
+    "combo-ladder": {
+      "duration": 2,
+      "peakDbFS": -8.70347213908065,
+      "first": 0,
+      "last": 0
+    },
+    "star-collection": {
+      "duration": 0.24,
+      "peakDbFS": -11.74713050333547,
+      "first": 0,
+      "last": 0.000003509736977027806
+    },
+    "ice-break": {
+      "duration": 0.34,
+      "peakDbFS": -10.290186339003158,
+      "first": 0,
+      "last": -0.0000046388217603187365
+    },
+    "frosted-bubble-party-audition": {
+      "duration": 28,
+      "peakDbFS": -8.70347213908065,
+      "first": 0,
+      "last": 0
+    }
+  }
+}

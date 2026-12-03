@@ -1,0 +1,8 @@
+{
+  "tool": "built-in image_gen",
+  "prompt": "Extract the BLUE WAVING COMPANION PENGUIN from the upper-left header of the attached approved Warm Morning game mockup. Produce ONE small production character cutout only, square canvas approximately384x384 with a genuinely transparent background. Preserve its EXACT rounded plump silhouette, same bright-blue color, swooping blue hairstyle, expressive white eyes, smiling open amber beak, cream belly and two tiny amber feet, soft satin3D shading. One flipper is raised in a friendly wave, other flipper slightly outward, as in the reference. No square body: companion is broad rounded oval like the source header. Full character entirely visible, largest dimension about80 percent canvas, centered with padding. No text, no speech bubble, no orange motion marks, no floor shadow, no background glow, no UI, no board penguins. Crisp clean alpha edges; empty background entirely transparent. This single cutout will be given subtle bob/tilt reactions in Pixi. Do not make an animation sheet or add detail.",
+  "approvedMock": "approved-mockup.png",
+  "source": "companion-source.png",
+  "runtime": "public/assets/warm-morning-v1/companion.png",
+  "packing": "Direct high-quality resize to256px; preserve generated alpha."
+}

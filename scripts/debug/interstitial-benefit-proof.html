@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Penguin Pop Party — interstitial benefit fixture</title><style>html,body{margin:0;background:#fff3e9}canvas{display:block}</style></head><body><canvas id="game"></canvas><script type="module">
+// Explicit synthetic state only. No SDK calls, real ad or persistent visit history.
+if (!import.meta.env.DEV || import.meta.env.MODE === 'facebook') throw Error('Local development fixture only');
+import { Application, Text } from 'pixi.js';
+import { PlaySession } from '/src/application/PlaySession.ts';
+import { createGame, collectStars, starsRequired } from '/src/domain/index.ts';
+import { PixiShell } from '/src/presentation/PixiShell.ts';
+import { loadWarmMorningArt } from '/src/presentation/WarmMorningArt.ts';
+import { loadBrandArt } from '/src/presentation/BrandArt.ts';
+import { preloadScoreFont } from '/src/presentation/MatchScores.ts';
+await preloadScoreFont();
+const app = new Application(); await app.init({canvas:document.querySelector('#game'),width:390,height:720,resolution:2,autoDensity:true,antialias:true,background:'#fff3e9'});
+const game = createGame(72);
+const session = new PlaySession({...game,director:collectStars(game.director,starsRequired(1)+starsRequired(2))},async()=> 'unavailable',{freeHintWhenUnavailable:false});
+session.grantReentryHelp();
+const shell = new PixiShell(app,await loadWarmMorningArt(),undefined,undefined,undefined,await loadBrandArt());
+shell.board(session,()=>{},()=>{},()=>{});
+const label = new Text({text:'DEV FIXTURE · simulated re-entry help',style:{fontFamily:'Arial',fontSize:12,fill:0x604e47}});label.position.set(70,2);app.stage.addChild(label);
+</script></body></html>

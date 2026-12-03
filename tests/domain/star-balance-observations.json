@@ -1,0 +1,55 @@
+{
+  "method": "Uniform seeded legal-move chooser; natural game over; historical 8-color control vs star-led 9-color Classic. Observations, not human-quality proof.",
+  "observations": [
+    {
+      "seedSource": 1919907699,
+      "chooserSalt": 1128812361,
+      "maxColors": 8,
+      "seedCount": 50,
+      "maxMoves": 100,
+      "acceptedMoves": 4701,
+      "locks": 479,
+      "spawned": 0,
+      "collected": 0,
+      "levelUps": 0,
+      "terminalGames": 15,
+      "combos": 1151,
+      "locksPer100Moves": 10.189321420974261,
+      "starsPer100Moves": 0,
+      "comboRate": 0.24484152308019572,
+      "finalLevels": {
+        "1": 50
+      },
+      "firstLevelUp": null
+    },
+    {
+      "seedSource": 1919907699,
+      "chooserSalt": 1128812361,
+      "maxColors": 9,
+      "seedCount": 50,
+      "maxMoves": 100,
+      "acceptedMoves": 4204,
+      "locks": 620,
+      "spawned": 1449,
+      "collected": 1299,
+      "levelUps": 247,
+      "terminalGames": 32,
+      "combos": 1042,
+      "locksPer100Moves": 14.747859181731684,
+      "starsPer100Moves": 34.467174119885826,
+      "comboRate": 0.24785918173168411,
+      "finalLevels": {
+        "4": 3,
+        "5": 11,
+        "6": 25,
+        "7": 8,
+        "8": 3
+      },
+      "firstLevelUp": {
+        "min": 8,
+        "median": 11,
+        "max": 27
+      }
+    }
+  ]
+}

@@ -1,0 +1,535 @@
+{
+  "origin": "[historical review origin]",
+  "checkpoints": [
+    {
+      "step": "l1-fresh-320x568",
+      "board": {
+        "x": 12.307692307692307,
+        "y": 177.33333333333334,
+        "edge": 295.38461538461536
+      },
+      "viewport": {
+        "width": 320,
+        "height": 568,
+        "canvasWidth": 320,
+        "canvasHeight": 568,
+        "scrollWidth": 320,
+        "timeOrigin": 1796307742073.8
+      },
+      "painted": 36,
+      "pixels": [
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25
+      ]
+    },
+    {
+      "step": "approved swipe mapped",
+      "input": "touch",
+      "saved": {
+        "version": 2,
+        "levelDefinitionVersion": 1,
+        "revision": 2,
+        "clearedThrough": 1,
+        "attempt": {
+          "id": 1,
+          "state": {
+            "level": 1,
+            "board": {
+              "cells": [
+                "p0",
+                "p1",
+                "p36",
+                "p37",
+                "p4",
+                "p5",
+                "p6",
+                "p7",
+                "p38",
+                "p3",
+                "p10",
+                "p11",
+                "p17",
+                "p12",
+                "p2",
+                "p9",
+                "p15",
+                "p16",
+                "p18",
+                "p19",
+                "p8",
+                "p14",
+                "p22",
+                "p23",
+                "p24",
+                "p25",
+                "p26",
+                "p27",
+                "p28",
+                "p29",
+                "p30",
+                "p31",
+                "p32",
+                "p33",
+                "p34",
+                "p35"
+              ],
+              "pieces": {
+                "p0": {
+                  "id": "p0",
+                  "color": "red",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p1": {
+                  "id": "p1",
+                  "color": "red",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p2": {
+                  "id": "p2",
+                  "color": "purple",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p3": {
+                  "id": "p3",
+                  "color": "blue",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p4": {
+                  "id": "p4",
+                  "color": "green",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p5": {
+                  "id": "p5",
+                  "color": "yellow",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p6": {
+                  "id": "p6",
+                  "color": "orange",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p7": {
+                  "id": "p7",
+                  "color": "orange",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p8": {
+                  "id": "p8",
+                  "color": "yellow",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p9": {
+                  "id": "p9",
+                  "color": "red",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p10": {
+                  "id": "p10",
+                  "color": "purple",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p11": {
+                  "id": "p11",
+                  "color": "red",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p12": {
+                  "id": "p12",
+                  "color": "green",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p14": {
+                  "id": "p14",
+                  "color": "orange",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p15": {
+                  "id": "p15",
+                  "color": "blue",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p16": {
+                  "id": "p16",
+                  "color": "blue",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p17": {
+                  "id": "p17",
+                  "color": "purple",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p18": {
+                  "id": "p18",
+                  "color": "yellow",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p19": {
+                  "id": "p19",
+                  "color": "orange",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p22": {
+                  "id": "p22",
+                  "color": "purple",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p23": {
+                  "id": "p23",
+                  "color": "green",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p24": {
+                  "id": "p24",
+                  "color": "red",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p25": {
+                  "id": "p25",
+                  "color": "green",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p26": {
+                  "id": "p26",
+                  "color": "yellow",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p27": {
+                  "id": "p27",
+                  "color": "blue",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p28": {
+                  "id": "p28",
+                  "color": "orange",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p29": {
+                  "id": "p29",
+                  "color": "yellow",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p30": {
+                  "id": "p30",
+                  "color": "orange",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p31": {
+                  "id": "p31",
+                  "color": "green",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p32": {
+                  "id": "p32",
+                  "color": "purple",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p33": {
+                  "id": "p33",
+                  "color": "blue",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p34": {
+                  "id": "p34",
+                  "color": "red",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p35": {
+                  "id": "p35",
+                  "color": "purple",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p36": {
+                  "id": "p36",
+                  "color": "purple",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p37": {
+                  "id": "p37",
+                  "color": "green",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                },
+                "p38": {
+                  "id": "p38",
+                  "color": "blue",
+                  "kind": "base",
+                  "footprint": [
+                    {
+                      "row": 0,
+                      "column": 0
+                    }
+                  ]
+                }
+              }
+            },
+            "rng": 3029424293,
+            "nextId": 39,
+            "score": 300,
+            "movesRemaining": 3,
+            "goals": [
+              {
+                "color": "red",
+                "target": 3,
+                "collected": 3
+              }
+            ],
+            "outcome": {
+              "status": "won"
+            }
+          }
+        },
+        "wardrobe": {
+          "bowTieOwned": false,
+          "bowTieEquipped": false
+        },
+        "attemptCosmeticWrites": 0
+      }
+    }
+  ],
+  "browser": "Edg/158.0.4370.45",
+  "errors": []
+}

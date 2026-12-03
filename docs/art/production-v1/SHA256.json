@@ -1,0 +1,74 @@
+[
+  {
+    "file": "bg_polar_night_portrait.png",
+    "sha256": "e660536cec728aefc6bcdd8766c5e84c031b6b6714290a9ed9fff315ce73b77b"
+  },
+  {
+    "file": "board_frame_ice.png",
+    "sha256": "60d9b281b29c94857adc3218a2c534fc5853aa9db671cb7ba35f913be2c2c853"
+  },
+  {
+    "file": "board_well_polar.png",
+    "sha256": "e8136d45a76104f73c32f2fe34d2b3c8375cdbc83b7723b1f1a027dd547375a3"
+  },
+  {
+    "file": "button_ice_square.png",
+    "sha256": "9d1ad562fb8cd05c1f5a6b6d65481a4034c1beebd0fe828e955d80b36fa4b10d"
+  },
+  {
+    "file": "button_ice_wide_9s.png",
+    "sha256": "285a50b7b14d897b2e1610d6757518869257da454eb2a643c7a336a7d2585f68"
+  },
+  {
+    "file": "lock_overlay_ice.png",
+    "sha256": "d0bc435fad6678b3374eda7d2ce9eaf357e27c286c3401d4228c5313af667f58"
+  },
+  {
+    "file": "panel_frosted_9s.png",
+    "sha256": "98063f3ea70991a8ce19c89b47d1551002acdca23b8add905ae2ba7811f3a860"
+  },
+  {
+    "file": "penguin_blue.png",
+    "sha256": "018414ade9524a917bf9823d310917e34e7027c4217224c560804b4f606b897a"
+  },
+  {
+    "file": "penguin_cyan.png",
+    "sha256": "658d8b5d97ed8395fe790e3a67d6929d347239d7f29e4f1aafdf6f12995ad504"
+  },
+  {
+    "file": "penguin_green.png",
+    "sha256": "29a2948638209468fed8b3067d8629a8668b8f4600517ce472f7a129bcc67eaa"
+  },
+  {
+    "file": "penguin_orange.png",
+    "sha256": "c4fc885336afd842bf95612874b0e049a7f729239d6a115370f3c5592e6cc01b"
+  },
+  {
+    "file": "penguin_pink.png",
+    "sha256": "a1523fffd4082db2a8e6a011f99420ad68b32a504c533c788fdca71f213694e4"
+  },
+  {
+    "file": "penguin_purple.png",
+    "sha256": "f1b952772876205ec6e768ed63de0fd2950338c800e9b7eb626d4bd508ddac22"
+  },
+  {
+    "file": "penguin_red.png",
+    "sha256": "90d28f138c1d2e44430be310f33cf1c186e93a9178d738e10ff2abf113827480"
+  },
+  {
+    "file": "penguin_yellow.png",
+    "sha256": "42091c5fd80a86ef1ffe215f6a606b507f809b09530e680ca53fa4a0672571e4"
+  },
+  {
+    "file": "score_panel_frosted_9s.png",
+    "sha256": "fbca9ab891f8f02ab1b3f45ebb20a8b48babdd4c8b5a0fe9f270e2f8c757bc7b"
+  },
+  {
+    "file": "tile_shadow_soft.png",
+    "sha256": "11d658d2cb560b3deb3d11d921efbd19af36d339c52962cebb1efe37644f1a8d"
+  },
+  {
+    "file": "toast_frosted_9s.png",
+    "sha256": "20f8362f35882be43fd36a70b51e2b99209d998d82a4664437c320818619abb1"
+  }
+]

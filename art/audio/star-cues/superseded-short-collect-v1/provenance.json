@@ -1,0 +1,34 @@
+{
+  "sourceSha256": "4645c4f92274855c6c93c3165a20c22f33220d6f7b44ed952ccf8e83d37fef69",
+  "license": "User-supplied recording derivatives; production license unverified.",
+  "sampleRate": 24000,
+  "channels": 2,
+  "outputs": {
+    "star-collect": {
+      "sourceRegion": [
+        0.15,
+        0.85
+      ],
+      "attack": 0.008,
+      "fade": 0.1,
+      "durationSeconds": 0.7,
+      "bytes": 67244,
+      "peakDbFS": -7.958800173440752,
+      "sha256": "aee0993fd7a89dc03f0849f1dd234a5bb080ece5a2c385ea1d143e1cb1ef348e",
+      "active": true
+    },
+    "star-entry": {
+      "sourceRegion": [
+        0.15,
+        0.39
+      ],
+      "attack": 0.025,
+      "fade": 0.07,
+      "durationSeconds": 0.24,
+      "bytes": 23084,
+      "peakDbFS": -14.958800173440752,
+      "sha256": "a2367818d3037c4cd44007fdf8a745a21f546d7d1361708811780d4129c9a430",
+      "active": false
+    }
+  }
+}

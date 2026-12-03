@@ -1,0 +1,3 @@
+# Star collection only
+
+Latest direct user instruction drops star-entry sound and requests full collect playback. Only star-collect.wav is active:3.500s stereo24kHz16-bit336,044bytes, peak−7.96dBFS, actual source0.150–3.650s ending in measured near silence. Entry WAV removed; regeneration does not install it. Current uniquely named MP3/source/script/history in art/audio/star-cues. Production license unverified; hashes in provenance.json. Callback still actual visual land; playing collect protected from eviction and gain chopping, legitimate mute/pause/exit/destroy cancellation retained. No other audio assets changed.

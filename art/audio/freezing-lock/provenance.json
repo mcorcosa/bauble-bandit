@@ -1,0 +1,17 @@
+{
+  "source": "user-supplied tanweraman-ice-freezing-445024.mp3",
+  "sourceSha256": "80aad7373286f2515c562a5f56ab2e3b9349ded01e1accd2e0d11e63a9fa4a11",
+  "license": "Production license unverified; derivative of user-supplied recording.",
+  "sourceRegionSeconds": [
+    0.7,
+    1.08
+  ],
+  "durationSeconds": 0.38,
+  "sampleRate": 24000,
+  "channels": 2,
+  "bytes": 36524,
+  "gain": 1.3911064843248173,
+  "peakDbFS": -6.999680950563229,
+  "rmsDbFS": -29.059304872706825,
+  "runtimeSha256": "e2974eddccb8ffd114330d1ec9bbc1f98aac70d68ee088b798b4dbe28e4c9139"
+}

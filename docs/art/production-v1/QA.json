@@ -1,0 +1,22 @@
+{
+  "pngCount": 18,
+  "totalPngBytes": 2444434.0,
+  "frameTransparentCenterCross": [
+    55,
+    54,
+    659,
+    659
+  ],
+  "penguinAlphaSamples": [
+    253,
+    253,
+    253
+  ],
+  "proofs": [
+    "penguin-family-proof.png",
+    "screen-composition-proof.png",
+    "ui-slicing-proof.png"
+  ],
+  "runtimeIntegration": "not performed",
+  "accessibility": "No accessibility glyphs; color-vision/device acceptance remains open."
+}

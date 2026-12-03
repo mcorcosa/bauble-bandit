@@ -1,0 +1,210 @@
+{
+  "date": "2026-11-07",
+  "status": "user-approved revision; planner implementation authorized; integration pending",
+  "canvas": [
+    128,
+    128
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "footBaseline": 122,
+  "maximumVisibleExtent": 116,
+  "assets": [
+    {
+      "id": "piece_red",
+      "color": "red",
+      "shape": "round",
+      "file": "assets/piece_red.png",
+      "size": [
+        128,
+        128
+      ],
+      "visibleBounds": [
+        6,
+        6,
+        122,
+        122
+      ],
+      "bytes": 29801,
+      "alpha": {
+        "opaque": 361,
+        "zero": 5976,
+        "partial": 10047
+      },
+      "sha256": "059ecf739cf8bc9d95b4c992301d6238f99527e7d8fbadfb11739d392aa20559",
+      "originalSha256": "f373ad8272ba599d168e6d5be26b47a3a30ebcf36e0330dcd1eee6f2539ed26d"
+    },
+    {
+      "id": "piece_blue",
+      "color": "blue",
+      "shape": "square",
+      "file": "assets/piece_blue.png",
+      "size": [
+        128,
+        128
+      ],
+      "visibleBounds": [
+        10,
+        6,
+        118,
+        122
+      ],
+      "bytes": 28744,
+      "alpha": {
+        "opaque": 362,
+        "zero": 6195,
+        "partial": 9827
+      },
+      "sha256": "f0dda8dce6164005096a6d0754d168ce6b1f6b2f00e015ecfe9eb3051b66733d",
+      "originalSha256": "66e8c1cde10484137fbf503926288819ab97954fa3320a7e980565b83bfc4f01"
+    },
+    {
+      "id": "piece_yellow",
+      "color": "yellow",
+      "shape": "hexagon",
+      "file": "assets/piece_yellow.png",
+      "size": [
+        128,
+        128
+      ],
+      "visibleBounds": [
+        10,
+        6,
+        117,
+        122
+      ],
+      "bytes": 24963,
+      "alpha": {
+        "opaque": 366,
+        "zero": 7150,
+        "partial": 8868
+      },
+      "sha256": "6cb00b40dcfadcdf5cdee46e2449ce3db5dfed759d807558543328a7d02fcd5b",
+      "originalSha256": "d321d7fb889e24ad57ece3bd4083132392729af68e808f700ff92a545815d350"
+    },
+    {
+      "id": "piece_green",
+      "color": "green",
+      "shape": "jar",
+      "file": "assets/piece_green.png",
+      "size": [
+        128,
+        128
+      ],
+      "visibleBounds": [
+        6,
+        10,
+        122,
+        122
+      ],
+      "bytes": 30449,
+      "alpha": {
+        "opaque": 361,
+        "zero": 6417,
+        "partial": 9606
+      },
+      "sha256": "93948b8738407543cfff3b549a6393dbdb2915bc2a0e7837e48fc76acce31dc7",
+      "originalSha256": "da00d73a349199e005d92d96508b5e9af295b0dc9dd89152445fea5a4cb5d9ba"
+    },
+    {
+      "id": "piece_purple",
+      "color": "purple",
+      "shape": "triangle",
+      "file": "assets/piece_purple.png",
+      "size": [
+        128,
+        128
+      ],
+      "visibleBounds": [
+        6,
+        14,
+        122,
+        122
+      ],
+      "bytes": 27315,
+      "alpha": {
+        "opaque": 311,
+        "zero": 7431,
+        "partial": 8642
+      },
+      "sha256": "e1380fc49867be420fc7056fed6fc0e4263fb677278e7b1f1b33a030b9ae6f18",
+      "originalSha256": "feafe1fd05fa2036fba3c5771b0c0c1de5d1f8a276a64a0f834c1f5bc8266db5"
+    },
+    {
+      "id": "piece_orange",
+      "color": "orange",
+      "shape": "diamond",
+      "file": "assets/piece_orange.png",
+      "size": [
+        128,
+        128
+      ],
+      "visibleBounds": [
+        8,
+        6,
+        121,
+        122
+      ],
+      "bytes": 27168,
+      "alpha": {
+        "opaque": 358,
+        "zero": 6778,
+        "partial": 9248
+      },
+      "sha256": "4b68f6ba6c8de17acb488b0d650f85085ff982c62e679fc5c0be52c3e810e557",
+      "originalSha256": "09d2059e2f159b6190e243b0c624f27d101178893dca73db3c7927e0178d9525"
+    },
+    {
+      "id": "piece_cyan",
+      "color": "cyan",
+      "shape": "star",
+      "file": "assets/piece_cyan.png",
+      "size": [
+        128,
+        128
+      ],
+      "visibleBounds": [
+        6,
+        12,
+        122,
+        122
+      ],
+      "bytes": 25875,
+      "alpha": {
+        "opaque": 351,
+        "zero": 6980,
+        "partial": 9053
+      },
+      "sha256": "9c51153f338702c096a951046f8e4dffd55c67efcb2ec9f71a94aa3087e3d401",
+      "originalSha256": "88f754ba39bc2c2466c1efca1a53ceaa3408ae06b5d265eb8887aa53e2b6110f"
+    },
+    {
+      "id": "piece_pink",
+      "color": "pink",
+      "shape": "heart",
+      "file": "assets/piece_pink.png",
+      "size": [
+        128,
+        128
+      ],
+      "visibleBounds": [
+        6,
+        23,
+        122,
+        122
+      ],
+      "bytes": 27487,
+      "alpha": {
+        "opaque": 353,
+        "zero": 6907,
+        "partial": 9124
+      },
+      "sha256": "dc0292a7077020a49d09d3144496e08b3f2c1ef6b17ef3c5d27979f499906815",
+      "originalSha256": "4d508aa0841e482d2938754a27c5db16f7765c2f236971361b2514beea92969c"
+    }
+  ],
+  "totalPngBytes": 221802.0,
+  "approval": "User in art chat: i like them. report to planner and tell him they can be implemented"
+}

@@ -1,0 +1,128 @@
+import { BLOCKED_LINE_MS, blockedLinePose } from '../application/BlockedLinePlayback';
+import { END_GAME_EMPTY_MS, terminalTile } from '../application/TerminalPlayback';
+import type { PlayFrame, PlaySession } from '../application/PlaySession';
+import { SIZE, levelMultiplier, starsRequired } from '../domain';
+import { tilePopPose } from './TilePopMotion';
+import { tileFallPose } from './TileFallMotion';
+export interface TileProjection {
+  readonly id: string; readonly color: string; readonly locked: boolean; readonly starred: boolean;
+  readonly x: number; readonly y: number; readonly alpha: number; readonly scale: number;
+  readonly stretchX: number; readonly stretchY: number;
+  readonly lockAlpha: number;
+  readonly rotation: number;
+  readonly blockedAge?: number;
+}
+/** One projection per visible identity/circular copy. Metadata replacements never spawn tiles. */
+export function projectTiles({ board, preview, transition, terminal, blocked, hint }: PlayFrame, reduced = false): TileProjection[] {
+  const tiles: TileProjection[] = [];
+  if (terminal && terminal.elapsed >= END_GAME_EMPTY_MS) return tiles;
+  const releaseFade = transition?.event.type === 'clear' && transition.event.removed.some(piece => piece.locked);
+  const matchSizes = transition?.event.type === 'clear'
+    ? new Map(transition.event.score?.groups.flatMap(group => group.ids.map(id => [id, group.ids.length] as const)) ?? [])
+    : undefined;
+  // Settled frames do not need transition target lookups. Avoid allocating a
+  // Map (and the intermediate flatMap array) on every idle ticker frame.
+  const positions = transition
+    ? new Map(transition.after.cells.flatMap((id, i) => id ? [[id, i] as const] : []))
+    : undefined;
+  board.cells.forEach((id, index) => {
+    if (!id) return;
+    let x = index % SIZE, y = Math.floor(index / SIZE), alpha = 1, scale = 1, rotation = 0, stretchX = 1, stretchY = 1;
+    const piece = transition?.event.type === 'lock' ? transition.after.pieces[id] : board.pieces[id];
+    if (terminal) {
+      const exit = terminalTile(index, id, terminal.elapsed, reduced);
+      x += exit.x; y += exit.y; alpha *= exit.alpha; rotation = exit.rotation;
+    }
+    let blockedAge: number | undefined;
+    if (blocked && blocked.elapsed < BLOCKED_LINE_MS && (blocked.axis === 'row' ? Math.floor(index / SIZE) : index % SIZE) === blocked.index) {
+      if (piece.locked) blockedAge = blocked.elapsed;
+      else {
+        const offset = blockedLinePose(blocked.elapsed, reduced).offset * blocked.direction / 60;
+        if (blocked.axis === 'row') x += offset; else y += offset;
+      }
+    }
+    if (hint && !reduced && !preview && !transition && !terminal && !blocked) {
+      const row = hint.shift.axis === 'row', coordinate = row ? index % SIZE : Math.floor(index / SIZE);
+      if ((row ? Math.floor(index / SIZE) : index % SIZE) === hint.shift.index) {
+        // Two short, softly enveloped wiggles. A small ripple leads out from the key mover.
+        const source = row ? hint.source % SIZE : Math.floor(hint.source / SIZE);
+        const lag = Math.abs(coordinate - source) * 18;
+        let age = hint.elapsed - 80 - lag;
+        if (age >= 600) age = hint.elapsed - 1080 - lag;
+        if (age > 0 && age < 600) {
+          const t = age / 600, envelope = Math.sin(Math.PI * t) ** 2;
+          const swing = Math.sin(t * Math.PI * 4) * envelope * Math.sign(hint.shift.offset);
+          const key = id === hint.piece;
+          if (row) x += swing * (key ? .04 : .025); else y += swing * (key ? .04 : .025);
+          rotation = swing * (key ? .045 : .028);
+          scale = 1 + envelope * (key ? .022 : .006);
+          stretchX = 1 + swing * .012; stretchY = 1 / stretchX;
+        }
+      }
+    }
+    const tile = () => ({ id, color: piece.color, locked: piece.locked === true, starred: piece.starred === true, x, y, alpha, scale, stretchX, stretchY, rotation, blockedAge,
+      lockAlpha: transition?.event.type === 'lock' && !board.pieces[id].locked && piece.locked ? transition.progress : 1 });
+    if (preview && (preview.shift.axis === 'row' ? y : x) === preview.shift.index) {
+      if (!reduced) {
+        const pull = Math.abs(preview.offset - Math.round(preview.offset)) * .1;
+        stretchX = preview.shift.axis === 'row' ? 1 + pull : 1 / (1 + pull);
+        stretchY = 1 / stretchX;
+      }
+      if (preview.shift.axis === 'row') x = ((x + preview.offset) % SIZE + SIZE) % SIZE;
+      else y = ((y + preview.offset) % SIZE + SIZE) % SIZE;
+      tiles.push(tile());
+      tiles.push({ ...tile(), x: preview.shift.axis === 'row' ? x - SIZE : x, y: preview.shift.axis === 'column' ? y - SIZE : y });
+    } else {
+      if (transition && !transition.anticipation) {
+        const target = positions!.get(id), t = transition.progress;
+        if (target === undefined) {
+          const frozen = releaseFade && piece.locked;
+          if (reduced) {
+            alpha = frozen ? 1 - Math.max(0, (t - .5) * 2) : 1 - t;
+          } else if (frozen && t <= .5) {
+            // Hold the original body through the ice rupture's hero phase.
+            alpha = 1;
+          } else {
+            const pose = tilePopPose(frozen ? (t - .5) * 2 : t, matchSizes?.get(id) ?? 3,
+              (index % SIZE + Math.floor(index / SIZE)) % 2 ? -1 : 1);
+            scale = pose.scale; stretchX = pose.stretchX; stretchY = pose.stretchY;
+            alpha = pose.alpha; y += pose.y; rotation = pose.rotation;
+          }
+        }
+        else if (transition.event.type === 'gravity' && Math.floor(target / SIZE) > y) {
+          const destination = Math.floor(target / SIZE), pose = tileFallPose(t, destination - y, reduced);
+          y = destination + pose.y;
+          if (!piece.locked) { stretchX = pose.stretchX; stretchY = pose.stretchY; }
+          else y -= (1 - pose.stretchY) * .38;
+        }
+        else { x += (target % SIZE - x) * t; y += (Math.floor(target / SIZE) - y) * t; }
+      }
+      tiles.push(tile());
+    }
+  });
+  if (transition?.event.type === 'refill') {
+    const counts = Array<number>(SIZE).fill(0);
+    for (const piece of transition.event.added) counts[positions!.get(piece.id)! % SIZE]++;
+    for (const piece of transition.event.added) {
+      const i = positions!.get(piece.id)!, pose = tileFallPose(transition.progress, counts[i % SIZE], reduced);
+      tiles.push({ id: piece.id, color: piece.color, locked: piece.locked === true, starred: piece.starred === true, x: i % SIZE,
+        y: Math.floor(i / SIZE) + pose.y, alpha: pose.alpha, scale: 1, stretchX: pose.stretchX, stretchY: pose.stretchY, rotation: 0, lockAlpha: 1 });
+    }
+  }
+  return tiles;
+}
+export function gameplayHud(session: PlaySession) {
+  const d = session.state.director, required = starsRequired(d.level);
+  const priority = session.feedback.some(item => item.kind === 'level' || item.kind === 'color');
+  return {
+    collection: priority ? '' : session.feedback.find(item => item.kind === 'star')?.text ?? '',
+    collectionPulse: priority ? 0 : session.collectionPulse,
+    level: `Level ${d.level}  ×${levelMultiplier(d.level).toFixed(2)}  ★ ${d.stars}/${required}`,
+    progress: required === null ? 1 : d.stars / required,
+    score: `Score ${session.scoreDisplay.displayed}`,
+    scoreFeedback: session.feedback.find(item => item.kind === 'score')?.text ?? '',
+    notice: session.feedback.filter(item => item.kind !== 'score' && item.kind !== 'star').map(item => item.text).join(' · '),
+    gameOver: session.gameOverReady,
+    finalScore: `Final score: ${session.state.score}`,
+  };
+}

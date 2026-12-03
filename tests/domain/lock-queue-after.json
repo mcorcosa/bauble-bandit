@@ -1,0 +1,32 @@
+{
+  "seedSource": 1919907699,
+  "chooserSalt": 1128812361,
+  "maxColors": 9,
+  "seedCount": 20,
+  "maxMoves": 200,
+  "acceptedMoves": 2675,
+  "locks": 372,
+  "spawned": 598,
+  "collected": 566,
+  "levelUps": 106,
+  "terminalGames": 16,
+  "combos": 610,
+  "minPlacementGap": 3,
+  "consecutivePlacements": 0,
+  "terminalRate": 0.8,
+  "locksPer100Moves": 13.906542056074766,
+  "starsPer100Moves": 22.35514018691589,
+  "comboRate": 0.22803738317757008,
+  "finalLevels": {
+    "4": 1,
+    "5": 5,
+    "6": 6,
+    "7": 3,
+    "8": 5
+  },
+  "firstLevelUp": {
+    "min": 9,
+    "median": 13,
+    "max": 20
+  }
+}

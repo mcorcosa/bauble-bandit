@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bauble Bandit Cat Wardrobe demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3eee8; color: #233c38; font: 500 1rem/1.35 "Rowshift Fredoka", system-ui, sans-serif; }
+    main { width: min(100% - 20px, 418px); margin: 14px auto; display: grid; gap: 12px; }
+    .menu { display: grid; justify-items: center; padding: 8px; border: 1px solid #e4cead; border-radius: 20px; background: #fff8eb; }
+    h2 { margin: 0; font-size: 1.15rem; }
+    #vignette { width: min(100%, 300px); }
+    #view canvas, #vignette canvas { display: block; width: 100%; height: auto; }
+    #replay-button { font: inherit; min-height: 44px; color: #fff8eb; background: #245c50; border: 0; border-radius: 12px; }
+    [hidden] { display: none !important; }
+    #fixture-status:empty { display: none; }
+    #fixture-status { margin: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <div id="view"></div>
+    <section class="menu" aria-label="Menu cat fixture">
+      <h2>Main menu cat</h2>
+      <div id="vignette"></div>
+    </section>
+    <button id="replay-button" type="button" disabled>Replay Levels 1–5</button>
+    <p id="fixture-status" role="status"></p>
+  </main>
+  <script type="module" src="./demo.ts"></script>
+</body>
+</html>

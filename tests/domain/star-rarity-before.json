@@ -1,0 +1,32 @@
+{
+  "cadenceAcceptedMoves": 2,
+  "starCap": 3,
+  "allocation": "Post-resolution survivor metadata marking (original milestone)",
+  "seedSource": 1919907699,
+  "chooserSalt": 1128812361,
+  "maxColors": 9,
+  "seedCount": 20,
+  "maxMoves": 100,
+  "acceptedMoves": 1744,
+  "locks": 260,
+  "spawned": 587,
+  "collected": 527,
+  "levelUps": 101,
+  "terminalGames": 11,
+  "combos": 428,
+  "locksPer100Moves": 14.908256880733944,
+  "starsPer100Moves": 33.658256880733944,
+  "comboRate": 0.24541284403669725,
+  "finalLevels": {
+    "4": 1,
+    "5": 4,
+    "6": 10,
+    "7": 3,
+    "8": 2
+  },
+  "firstLevelUp": {
+    "min": 9,
+    "median": 12,
+    "max": 19
+  }
+}

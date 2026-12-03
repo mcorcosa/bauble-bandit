@@ -1,0 +1,99 @@
+{
+  "commands": [
+    {
+      "axis": "row",
+      "index": 0,
+      "offset": 1
+    },
+    {
+      "axis": "row",
+      "index": 1,
+      "offset": 1
+    },
+    {
+      "axis": "row",
+      "index": 0,
+      "offset": 5
+    },
+    {
+      "axis": "column",
+      "index": 4,
+      "offset": 4
+    },
+    {
+      "axis": "row",
+      "index": 1,
+      "offset": 5
+    },
+    {
+      "axis": "row",
+      "index": 2,
+      "offset": 1
+    },
+    {
+      "axis": "column",
+      "index": 2,
+      "offset": 3
+    },
+    {
+      "axis": "row",
+      "index": 2,
+      "offset": 4
+    },
+    {
+      "axis": "row",
+      "index": 0,
+      "offset": 2
+    },
+    {
+      "axis": "column",
+      "index": 2,
+      "offset": 1
+    },
+    {
+      "axis": "row",
+      "index": 1,
+      "offset": 1
+    },
+    {
+      "axis": "column",
+      "index": 3,
+      "offset": 5
+    },
+    {
+      "axis": "row",
+      "index": 0,
+      "offset": 1
+    },
+    {
+      "axis": "row",
+      "index": 0,
+      "offset": 1
+    },
+    {
+      "axis": "column",
+      "index": 2,
+      "offset": 2
+    },
+    {
+      "axis": "row",
+      "index": 1,
+      "offset": 3
+    },
+    {
+      "axis": "row",
+      "index": 0,
+      "offset": 3
+    },
+    {
+      "axis": "row",
+      "index": 0,
+      "offset": 2
+    }
+  ],
+  "target": {
+    "axis": "column",
+    "index": 3,
+    "offset": 3
+  }
+}
