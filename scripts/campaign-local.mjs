@@ -1,0 +1,26 @@
+import { createServer } from 'vite';
+
+export async function withCampaignDomain(run) {
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false }, appType: 'custom' });
+  try {
+    const domain = await server.ssrLoadModule('/src/domain/index.ts');
+    const difficulty = await server.ssrLoadModule('/src/domain/campaignDifficulty.ts');
+    const tuning = await server.ssrLoadModule('/src/domain/campaignTuning.ts');
+    const openings = await server.ssrLoadModule('/src/domain/campaignOpenings.ts');
+    return await run({ ...domain, ...difficulty, ...tuning, ...openings });
+  } finally {
+    await server.close();
+  }
+}
+
+export function randomSource(seed) {
+  return () => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (seed >>> 0) / 0x100000000;
+  };
+}
+
+export const oneCellShifts = ['row', 'column'].flatMap(axis => Array.from({ length: 6 }, (_, index) =>
+  [-1, 1].map(offset => ({ axis, index, offset }))).flat());

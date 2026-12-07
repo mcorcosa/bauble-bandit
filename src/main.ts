@@ -3,6 +3,7 @@ import { PUBLIC_TITLE } from './branding';
 import { Application, Assets } from 'pixi.js';
 import { Boot } from './application/Boot';
 import { CampaignBoot } from './application/CampaignBoot';
+import type { CampaignSaveObserver } from './application/CampaignSession';
 import { IndexedDbCampaignStore } from './platform/CampaignSave';
 import { PixiShell } from './presentation/PixiShell';
 import { BANDIT_PAPER } from './presentation/BaubleBanditLayout';
@@ -44,7 +45,13 @@ async function main(): Promise<void> {
       getItem: key => window.localStorage.getItem(key),
       setItem: (key, value) => window.localStorage.setItem(key, value),
     } as Storage, document);
-    const boot = new CampaignBoot(new IndexedDbCampaignStore(), shell, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    let observePlaytest: CampaignSaveObserver | undefined;
+    if (import.meta.env.DEV && ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname) &&
+        new URLSearchParams(window.location.search).get('campaignPlaytest') === '1') {
+      try { observePlaytest = (await import('../scripts/campaign-playtest')).enableCampaignPlaytest(window); }
+      catch { /* Storage restrictions can disable optional playtest capture. */ }
+    }
+    const boot = new CampaignBoot(new IndexedDbCampaignStore(), shell, window.matchMedia('(prefers-reduced-motion: reduce)').matches, observePlaytest);
     bindBrowserLifecycle(document, window, inactive => { boot.background(inactive); shell.background(inactive); }, () => platform.flush());
     await boot.run();
     return;

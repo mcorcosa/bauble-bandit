@@ -1,9 +1,9 @@
 import { PUBLIC_TITLE } from '../branding';
 import type { Shift } from '../domain';
 import type { CampaignStore } from '../platform/CampaignSave';
-import type { CampaignProgress } from './CampaignProgress';
+import { WARDROBE_UNLOCK_LEVEL, type CampaignProgress } from './CampaignProgress';
 import { CampaignPlayback } from './CampaignPlayback';
-import { CampaignSession, type CampaignAction } from './CampaignSession';
+import { CampaignSession, type CampaignAction, type CampaignSaveObserver } from './CampaignSession';
 
 export interface CampaignBoardControls {
   readonly busy: boolean;
@@ -27,7 +27,7 @@ export interface CampaignShell {
   loading(message: string): void;
   error(message: string, retry: () => void): void;
   campaignBoard(view: CampaignBoardView): void;
-  campaignPause(resume: () => void, retry: () => void): void;
+  campaignPause(resume: () => void, retry: () => void, menu?: () => void): void;
   campaignMenu(progress: CampaignProgress, resume: () => void, wardrobe: () => void): void;
   campaignWardrobe(session: CampaignSession, back: () => void): void;
   campaignEnd(back: () => void): void;
@@ -35,7 +35,7 @@ export interface CampaignShell {
 
 interface Command {
   readonly action: () => Promise<CampaignAction>;
-  readonly gesture?: { readonly shift: Shift; readonly offset: number };
+  readonly shift?: Shift;
 }
 
 type CampaignScreen = 'startup' | 'board' | 'pause' | 'menu' | 'wardrobe' | 'end';
@@ -55,6 +55,7 @@ export class CampaignBoot {
     private readonly store: CampaignStore,
     private readonly shell: CampaignShell,
     private readonly reducedMotion = false,
+    private readonly observeSavedAttempt?: CampaignSaveObserver,
   ) {}
 
   async run(): Promise<void> {
@@ -62,7 +63,7 @@ export class CampaignBoot {
     this.busy = true;
     this.shell.loading('Preparing ' + PUBLIC_TITLE + '…');
     try {
-      this.session = await CampaignSession.open(this.store);
+      this.session = await CampaignSession.open(this.store, this.observeSavedAttempt);
     } catch (error) {
       this.shell.error(error instanceof Error ? error.message : 'Campaign storage is unavailable.', () => { void this.run(); });
       return;
@@ -85,7 +86,7 @@ export class CampaignBoot {
     if (resume.kind === 'level') {
       this.screen = 'startup';
       await this.execute({ action: () => session.start() });
-    } else if (resume.kind === 'route') {
+    } else if (resume.kind === 'complete') {
       this.playback = undefined;
       this.screen = 'end';
       this.shell.campaignEnd(() => { if (this.canAct('end')) this.showMenu(); });
@@ -93,7 +94,7 @@ export class CampaignBoot {
       const playback: CampaignPlayback = new CampaignPlayback(
         resume.attempt.state,
         () => this.playback === playback && this.canAct('board'),
-        (shift, offset) => { void this.execute({ action: () => session.shift(shift), gesture: { shift, offset } }); },
+        shift => { void this.execute({ action: () => session.shift(shift), shift }); },
         this.reducedMotion,
       );
       this.playback = playback;
@@ -126,11 +127,12 @@ export class CampaignBoot {
             this.showBoard();
             void this.execute({ action: () => session.retryAttempt() });
           },
+          this.progress!.unlocks.mainMenu ? () => { if (this.canAct('pause')) this.showMenu(); } : undefined,
         );
       },
       retryAttempt: () => {
         const { outcome, level } = playback.state;
-        if (canAct() && (outcome.status === 'retry' || (outcome.status === 'won' && level < 5))) {
+        if (canAct() && (outcome.status === 'retry' || (outcome.status === 'won' && level < WARDROBE_UNLOCK_LEVEL))) {
           void this.execute({ action: () => session.retryAttempt() });
         }
       },
@@ -208,21 +210,25 @@ export class CampaignBoot {
     }
 
     if (result.status === 'save-failed' || result.status === 'save-pending') {
+      this.playback?.discardReleasedSwipe();
       const error = result.status === 'save-failed' ? result.error.message : 'A campaign save is pending.';
       this.pending = { command, error };
       if (this.screen !== 'board') this.shell.error(error, () => { void this.retrySave(); });
       return;
     }
     this.pending = undefined;
-    if (result.status === 'rejected' && command.gesture) {
-      this.notice = 'No match. No move spent.';
-      this.playback?.reject(command.gesture.shift, command.gesture.offset);
-    } else if (result.status === 'saved' && result.move && command.gesture) {
+    if (result.status === 'rejected' && command.shift) {
+      this.notice = result.move.reason === 'locked' ? 'Frozen line. No move spent.' : 'No match. No move spent.';
+      this.playback?.reject(command.shift, result.move.reason);
+    } else if (result.status === 'saved' && result.move && command.shift) {
       this.progress = result.snapshot.progress;
-      this.playback?.replay(result.move, command.gesture.shift);
-    } else if (result.status === 'saved' || result.status === 'stale' || result.status === 'superseded') {
-      if (result.status !== 'saved') this.notice = 'Campaign updated from another tab.';
-      await this.showResume();
+      this.playback?.replay(result.move, command.shift);
+    } else {
+      this.playback?.discardReleasedSwipe();
+      if (result.status === 'saved' || result.status === 'stale' || result.status === 'superseded') {
+        if (result.status !== 'saved') this.notice = 'Campaign updated from another tab.';
+        await this.showResume();
+      }
     }
   }
 }

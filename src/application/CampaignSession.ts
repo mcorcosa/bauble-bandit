@@ -1,7 +1,8 @@
 import {
-  attemptCampaignShift, createCampaignAttempt, retryCampaignAttempt,
+  attemptCampaignShift, createCampaignAttempt, LAST_CAMPAIGN_LEVEL, retryCampaignAttempt,
   type CampaignAttempt, type CampaignShiftResult, type Shift,
 } from '../domain/index';
+import { campaignAttemptRevision, LEGACY_CAMPAIGN_REVISION } from '../domain/campaignDifficulty';
 import type { CampaignStore } from '../platform/CampaignSave';
 import {
   asCampaignSaveError, BOW_TIE_COST, campaignProgress, campaignResume,
@@ -13,6 +14,7 @@ export interface CampaignSnapshot {
   readonly progress: CampaignProgress;
   readonly resume: CampaignResume;
 }
+export type CampaignSaveObserver = (snapshot: CampaignSnapshot, terminalMove: boolean) => void;
 
 export type CampaignAction =
   | { readonly status: 'saved'; readonly snapshot: CampaignSnapshot; readonly move?: CampaignShiftResult & { accepted: true } }
@@ -33,25 +35,35 @@ export class CampaignSession {
   private pending?: PendingSave;
   private saving = false;
 
-  private constructor(private readonly store: CampaignStore, private save: CampaignSave) {}
+  private constructor(
+    private readonly store: CampaignStore,
+    private save: CampaignSave,
+    private readonly observeSavedAttempt?: CampaignSaveObserver,
+  ) {}
 
-  static async open(store: CampaignStore): Promise<CampaignSession> {
+  static async open(store: CampaignStore, observeSavedAttempt?: CampaignSaveObserver): Promise<CampaignSession> {
     try {
-      return new CampaignSession(store, await store.read());
+      const session = new CampaignSession(store, await store.read(), observeSavedAttempt);
+      session.notifySavedAttempt(session.save, false);
+      return session;
     } catch (error) {
       throw asCampaignSaveError(error);
     }
   }
 
   get snapshot(): CampaignSnapshot {
+    return this.snapshotOf(this.save);
+  }
+
+  private snapshotOf(save: CampaignSave): CampaignSnapshot {
     return {
-      revision: this.save.revision,
-      progress: campaignProgress(this.save),
-      resume: structuredClone(campaignResume(this.save)),
+      revision: save.revision,
+      progress: campaignProgress(save),
+      resume: structuredClone(campaignResume(save)),
     };
   }
 
-  /** Materializes the first attempt for a fresh profile. */
+  /** Materializes the initial board or a legacy continuation. */
   async start(): Promise<CampaignAction> {
     const blocked = this.blockedAction();
     if (blocked) return blocked;
@@ -73,7 +85,10 @@ export class CampaignSession {
     return this.write({
       ...this.save,
       revision: revision + 1,
-      attempt: { ...attempt, state: move.state },
+      attempt: {
+        ...attempt, state: move.state,
+        ...(attempt.shifts ? { shifts: [...attempt.shifts, { axis: shift.axis, index: shift.index, offset: shift.offset }] } : {}),
+      },
       clearedThrough,
     }, move);
   }
@@ -82,17 +97,17 @@ export class CampaignSession {
     const blocked = this.blockedAction();
     if (blocked) return blocked;
     const attempt = this.save.attempt;
-    if (!attempt) return { status: 'not-applicable' };
+    if (!attempt || this.save.clearedThrough === LAST_CAMPAIGN_LEVEL) return { status: 'not-applicable' };
     return this.replaceAttempt(retryCampaignAttempt(attempt.state));
   }
 
-  /** Advances a settled win, exposing Level 6 as a route when the campaign ends. */
+  /** Advances a settled win or exits the final board to the campaign results. */
   async advance(): Promise<CampaignAction> {
     const blocked = this.blockedAction();
     if (blocked) return blocked;
     if (this.save.attempt?.state.outcome.status !== 'won') return { status: 'not-applicable' };
     const level = campaignProgress(this.save).nextLevel;
-    return this.replaceAttempt(level === 6 ? null : createCampaignAttempt(level));
+    return this.replaceAttempt(level === null ? null : createCampaignAttempt(level));
   }
 
   /** Buying spends the reward balance once. The item can be equipped separately. */
@@ -127,6 +142,11 @@ export class CampaignSession {
       const result = await this.store.commit(this.save.revision, pending.operationId, pending.next);
       this.save = result.save;
       this.pending = undefined;
+      if (result.status !== 'stale') {
+        const terminal = !!pending.move && pending.move.state.outcome.status !== 'playing';
+        this.notifySavedAttempt(pending.next, terminal);
+      }
+      if (result.status !== 'committed') this.notifySavedAttempt(result.save, false);
       const snapshot = this.snapshot;
       if (result.status !== 'committed') return { status: result.status, snapshot };
       return { status: 'saved', snapshot, move: structuredClone(pending.move) };
@@ -137,6 +157,10 @@ export class CampaignSession {
     }
   }
 
+  private notifySavedAttempt(save: CampaignSave, terminalMove: boolean): void {
+    try { this.observeSavedAttempt?.(this.snapshotOf(save), terminalMove); } catch { /* Local playtest capture is observational. */ }
+  }
+
   private blockedAction(): CampaignAction | undefined {
     if (this.saving) return { status: 'busy' };
     if (this.pending) return { status: 'save-pending' };
@@ -144,7 +168,11 @@ export class CampaignSession {
 
   private replaceAttempt(state: CampaignAttempt | null): Promise<CampaignAction> {
     const revision = this.save.revision + 1;
-    return this.write({ ...this.save, revision, attempt: state ? { id: revision, state } : null, attemptCosmeticWrites: 0 });
+    const levelDefinitionVersion = state ? campaignAttemptRevision(state) : this.save.levelDefinitionVersion;
+    const attempt = state ? {
+      id: revision, state, ...(levelDefinitionVersion !== LEGACY_CAMPAIGN_REVISION ? { shifts: [] } : {}),
+    } : null;
+    return this.write({ ...this.save, revision, levelDefinitionVersion, attempt, attemptCosmeticWrites: 0 });
   }
 
   private writeWardrobe(wardrobe: CampaignWardrobeState): Promise<CampaignAction> {

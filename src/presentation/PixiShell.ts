@@ -7,8 +7,10 @@ import { preloadScoreFont, type MatchScores } from './MatchScores';
 import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import type { PauseMode, Shell } from '../application/Boot';
 import type { CampaignBoardControls, CampaignBoardView, CampaignShell } from '../application/CampaignBoot';
-import type { CampaignProgress } from '../application/CampaignProgress';
+import { WARDROBE_UNLOCK_LEVEL, type CampaignProgress } from '../application/CampaignProgress';
 import type { CampaignSession } from '../application/CampaignSession';
+import { LAST_CAMPAIGN_LEVEL } from '../domain/campaignLevels';
+import { campaignOpeningCue } from '../domain/campaignDifficulty';
 import { TEMPORARY_UI, type UiFeatures } from '../application/features';
 import type { PlaySession } from '../application/PlaySession';
 import { PixiBoard } from './PixiBoard';
@@ -391,6 +393,7 @@ export class PixiShell implements Shell, CampaignShell {
     this.unobserveSound = playback.observePlayback({
       advance: () => {},
       clear: (_board, event) => this.sound.clear(event, () => playback.frame.transition?.event === event),
+      blocked: (_reaction, current) => this.sound.blocked(current),
     });
     let lastAttempt: typeof playback.state | undefined;
     let lastControls: CampaignBoardControls | undefined;
@@ -410,7 +413,7 @@ export class PixiShell implements Shell, CampaignShell {
 
   private campaignFooter(footer: Container, view: CampaignBoardView, controls: CampaignBoardControls): void {
     for (const child of footer.removeChildren()) child.destroy({ children: true });
-    const { level, outcome, movesRemaining } = view.playback.state;
+    const { level, outcome } = view.playback.state;
     const { statusY, controlsY } = BANDIT_CAMPAIGN_LAYOUT;
     const status = (message: string) => this.label(message, statusY, BANDIT_INK, 16, footer);
     const action = (label: string, x: number, width: number, run: () => void, secondary = false) =>
@@ -421,9 +424,13 @@ export class PixiShell implements Shell, CampaignShell {
       status(controls.error);
       action('Retry save', 35, 320, view.retrySave);
     } else if (outcome.status === 'won') {
-      status(level === 5 && controls.coinBalance > 0 ? 'Level 5 cleared · ' + controls.coinBalance + ' coins' : 'Level ' + level + ' cleared');
-      if (controls.unlocked && level === 5) {
-        action('Continue to Level 6', 16, 207, view.advance);
+      const clearMessage = 'Level ' + level + ' cleared';
+      status(level === WARDROBE_UNLOCK_LEVEL && controls.coinBalance > 0
+        ? clearMessage + ' · ' + controls.coinBalance + ' coins' : clearMessage);
+      if (controls.unlocked) {
+        const label = level === LAST_CAMPAIGN_LEVEL ? 'Campaign Results'
+          : level === WARDROBE_UNLOCK_LEVEL ? 'Continue to Level 6' : 'Next Level';
+        action(label, 16, 207, view.advance);
         action('Cat Wardrobe', 233, 141, view.wardrobe, true);
       } else {
         action('Next Level', 16, 230, view.advance);
@@ -433,9 +440,7 @@ export class PixiShell implements Shell, CampaignShell {
       status(outcome.reason === 'out-of-moves' ? 'Out of moves' : 'No matches available');
       action('Retry', 35, 320, view.retryAttempt);
     } else {
-      status(controls.notice ?? (level === 1 && movesRemaining === 4 ? 'Swipe the third row right one space.'
-        : level === 2 && movesRemaining === 7 ? 'Slide the third column down one space.'
-        : 'Slide a row or column.'));
+      status(controls.notice ?? campaignOpeningCue(view.playback.state)?.message ?? 'Slide a row or column.');
       action('Pause', 16, 85, view.pause, true);
       const soundLabel = () => this.sound.enabled ? 'Sound on' : 'Sound off';
       const sound = action(soundLabel(), 264, 110, () => {
@@ -446,10 +451,11 @@ export class PixiShell implements Shell, CampaignShell {
     }
   }
 
-  campaignPause(resume: () => void, retry: () => void): void {
+  campaignPause(resume: () => void, retry: () => void, menu?: () => void): void {
     this.screen('Paused', '');
     this.button('Resume', 276, resume);
     this.button('Retry attempt', 342, retry, undefined, this.content, undefined, false, true);
+    if (menu) this.button('Back to menu', 408, menu, undefined, this.content, undefined, false, true);
   }
 
   campaignMenu(progress: CampaignProgress, resume: () => void, wardrobe: () => void): void {
@@ -462,7 +468,7 @@ export class PixiShell implements Shell, CampaignShell {
     menuCat.root.position.set(-133.3, 125);
     this.content.addChild(menuCat.root);
     this.label(progress.coinBalance + ' coins', 390, BANDIT_INK, 20);
-    this.button('Continue', 430, resume);
+    this.button(progress.nextLevel === null ? 'Campaign Results' : 'Continue', 430, resume);
     this.button('Cat Wardrobe', 499, wardrobe, undefined, this.content, undefined, false, true);
     this.layout();
   }
@@ -490,7 +496,7 @@ export class PixiShell implements Shell, CampaignShell {
   }
 
   campaignEnd(back: () => void): void {
-    this.screen('Level 6', 'You cleared all five available levels.\nYour place is saved for Level 6.');
+    this.screen('Campaign complete', 'You cleared all ' + LAST_CAMPAIGN_LEVEL + ' levels.');
     this.button('Back to menu', 338, back);
   }
 

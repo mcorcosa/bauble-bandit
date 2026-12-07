@@ -1,0 +1,460 @@
+{
+  "opening49": {
+    "level": 49,
+    "rng": 3063035985,
+    "nextId": 36,
+    "score": 0,
+    "movesRemaining": 20,
+    "goals": [
+      {
+        "color": "green",
+        "target": 30,
+        "collected": 0
+      },
+      {
+        "color": "purple",
+        "target": 35,
+        "collected": 0
+      },
+      {
+        "color": "red",
+        "target": 27,
+        "collected": 0
+      }
+    ],
+    "outcome": {
+      "status": "playing"
+    },
+    "board": [
+      ["p0", "red"],
+      ["p1", "purple"],
+      ["p2", "yellow"],
+      ["p3", "orange"],
+      ["p4", "yellow"],
+      ["p5", "green"],
+      ["p6", "yellow"],
+      ["p7", "blue"],
+      ["p8", "green"],
+      ["p9", "yellow"],
+      ["p10", "purple"],
+      ["p11", "green"],
+      ["p12", "purple"],
+      ["p13", "yellow"],
+      ["p14", "blue"],
+      ["p15", "green"],
+      ["p16", "red"],
+      ["p17", "yellow"],
+      ["p18", "orange"],
+      ["p19", "orange"],
+      ["p20", "red"],
+      ["p21", "orange"],
+      ["p22", "blue"],
+      ["p23", "blue"],
+      ["p24", "yellow"],
+      ["p25", "green"],
+      ["p26", "orange"],
+      ["p27", "yellow"],
+      ["p28", "purple"],
+      ["p29", "yellow"],
+      ["p30", "red"],
+      ["p31", "red"],
+      ["p32", "orange"],
+      ["p33", "green"],
+      ["p34", "red"],
+      ["p35", "purple"]
+    ]
+  },
+  "mid49": {
+    "version": 2,
+    "levelDefinitionVersion": 1,
+    "revision": 4908,
+    "clearedThrough": 48,
+    "wardrobe": {
+      "bowTieOwned": true,
+      "bowTieEquipped": true
+    },
+    "attemptCosmeticWrites": 0,
+    "attempt": {
+      "id": 4900,
+      "state": {
+        "level": 49,
+        "rng": 354092977,
+        "nextId": 108,
+        "score": 13140,
+        "movesRemaining": 12,
+        "goals": [
+          {
+            "color": "green",
+            "target": 30,
+            "collected": 14
+          },
+          {
+            "color": "purple",
+            "target": 35,
+            "collected": 10
+          },
+          {
+            "color": "red",
+            "target": 27,
+            "collected": 13
+          }
+        ],
+        "outcome": {
+          "status": "playing"
+        },
+        "board": [
+          ["p78", "yellow"],
+          ["p98", "yellow"],
+          ["p99", "blue"],
+          ["p104", "green"],
+          ["p105", "orange"],
+          ["p106", "red"],
+          ["p83", "orange"],
+          ["p88", "orange"],
+          ["p89", "purple"],
+          ["p101", "blue"],
+          ["p107", "red"],
+          ["p103", "green"],
+          ["p61", "yellow"],
+          ["p66", "green"],
+          ["p81", "red"],
+          ["p95", "orange"],
+          ["p97", "green"],
+          ["p92", "blue"],
+          ["p55", "blue"],
+          ["p39", "blue"],
+          ["p59", "purple"],
+          ["p86", "green"],
+          ["p91", "blue"],
+          ["p82", "red"],
+          ["p18", "orange"],
+          ["p40", "purple"],
+          ["p14", "blue"],
+          ["p80", "yellow"],
+          ["p94", "green"],
+          ["p4", "yellow"],
+          ["p24", "yellow"],
+          ["p19", "orange"],
+          ["p70", "green"],
+          ["p27", "yellow"],
+          ["p28", "purple"],
+          ["p29", "yellow"]
+        ]
+      }
+    }
+  },
+  "midNext49": {
+    "shift": {
+      "axis": "row",
+      "index": 5,
+      "offset": -1
+    },
+    "state": {
+      "level": 49,
+      "rng": 3871225986,
+      "nextId": 120,
+      "score": 15165,
+      "movesRemaining": 11,
+      "goals": [
+        {
+          "color": "green",
+          "target": 30,
+          "collected": 17
+        },
+        {
+          "color": "purple",
+          "target": 35,
+          "collected": 10
+        },
+        {
+          "color": "red",
+          "target": 27,
+          "collected": 16
+        }
+      ],
+      "outcome": {
+        "status": "playing"
+      },
+      "board": [
+        ["p78", "yellow"],
+        ["p98", "yellow"],
+        ["p99", "blue"],
+        ["p111", "green"],
+        ["p117", "red"],
+        ["p118", "yellow"],
+        ["p83", "orange"],
+        ["p88", "orange"],
+        ["p89", "purple"],
+        ["p104", "green"],
+        ["p112", "red"],
+        ["p119", "purple"],
+        ["p61", "yellow"],
+        ["p66", "green"],
+        ["p81", "red"],
+        ["p101", "blue"],
+        ["p114", "yellow"],
+        ["p113", "yellow"],
+        ["p55", "blue"],
+        ["p39", "blue"],
+        ["p59", "purple"],
+        ["p95", "orange"],
+        ["p108", "blue"],
+        ["p115", "blue"],
+        ["p18", "orange"],
+        ["p40", "purple"],
+        ["p14", "blue"],
+        ["p80", "yellow"],
+        ["p105", "orange"],
+        ["p116", "yellow"],
+        ["p19", "orange"],
+        ["p70", "green"],
+        ["p27", "yellow"],
+        ["p28", "purple"],
+        ["p94", "green"],
+        ["p82", "red"]
+      ]
+    }
+  },
+  "retryFirst49": {
+    "shift": {
+      "axis": "column",
+      "index": 3,
+      "offset": 1
+    },
+    "state": {
+      "level": 49,
+      "rng": 2295641559,
+      "nextId": 55,
+      "score": 3957,
+      "movesRemaining": 19,
+      "goals": [
+        {
+          "color": "green",
+          "target": 30,
+          "collected": 3
+        },
+        {
+          "color": "purple",
+          "target": 35,
+          "collected": 3
+        },
+        {
+          "color": "red",
+          "target": 27,
+          "collected": 3
+        }
+      ],
+      "outcome": {
+        "status": "playing"
+      },
+      "board": [
+        ["p49", "yellow"],
+        ["p50", "red"],
+        ["p52", "yellow"],
+        ["p53", "blue"],
+        ["p4", "yellow"],
+        ["p5", "green"],
+        ["p39", "blue"],
+        ["p46", "red"],
+        ["p54", "green"],
+        ["p48", "green"],
+        ["p10", "purple"],
+        ["p11", "green"],
+        ["p0", "red"],
+        ["p40", "purple"],
+        ["p51", "orange"],
+        ["p42", "orange"],
+        ["p16", "red"],
+        ["p17", "yellow"],
+        ["p6", "yellow"],
+        ["p43", "yellow"],
+        ["p47", "green"],
+        ["p33", "green"],
+        ["p22", "blue"],
+        ["p23", "blue"],
+        ["p18", "orange"],
+        ["p19", "orange"],
+        ["p41", "yellow"],
+        ["p3", "orange"],
+        ["p28", "purple"],
+        ["p29", "yellow"],
+        ["p24", "yellow"],
+        ["p25", "green"],
+        ["p14", "blue"],
+        ["p27", "yellow"],
+        ["p34", "red"],
+        ["p35", "purple"]
+      ]
+    }
+  },
+  "won49": {
+    "version": 2,
+    "levelDefinitionVersion": 1,
+    "revision": 4917,
+    "clearedThrough": 49,
+    "wardrobe": {
+      "bowTieOwned": true,
+      "bowTieEquipped": true
+    },
+    "attemptCosmeticWrites": 0,
+    "attempt": {
+      "id": 4900,
+      "state": {
+        "level": 49,
+        "rng": 4245823732,
+        "nextId": 288,
+        "score": 58373,
+        "movesRemaining": 3,
+        "goals": [
+          {
+            "color": "green",
+            "target": 30,
+            "collected": 42
+          },
+          {
+            "color": "purple",
+            "target": 35,
+            "collected": 36
+          },
+          {
+            "color": "red",
+            "target": 27,
+            "collected": 41
+          }
+        ],
+        "outcome": {
+          "status": "won"
+        },
+        "board": [
+          ["p224", "yellow"],
+          ["p258", "red"],
+          ["p282", "red"],
+          ["p283", "purple"],
+          ["p285", "red"],
+          ["p281", "green"],
+          ["p198", "blue"],
+          ["p255", "green"],
+          ["p264", "blue"],
+          ["p279", "green"],
+          ["p286", "red"],
+          ["p276", "yellow"],
+          ["p191", "blue"],
+          ["p256", "orange"],
+          ["p259", "orange"],
+          ["p265", "yellow"],
+          ["p287", "purple"],
+          ["p277", "yellow"],
+          ["p229", "yellow"],
+          ["p257", "green"],
+          ["p262", "purple"],
+          ["p247", "green"],
+          ["p284", "red"],
+          ["p278", "blue"],
+          ["p233", "yellow"],
+          ["p236", "orange"],
+          ["p246", "yellow"],
+          ["p243", "purple"],
+          ["p271", "red"],
+          ["p275", "green"],
+          ["p164", "red"],
+          ["p235", "red"],
+          ["p222", "blue"],
+          ["p218", "green"],
+          ["p260", "purple"],
+          ["p267", "green"]
+        ]
+      }
+    }
+  },
+  "won50": {
+    "version": 2,
+    "levelDefinitionVersion": 1,
+    "revision": 5016,
+    "clearedThrough": 50,
+    "wardrobe": {
+      "bowTieOwned": true,
+      "bowTieEquipped": true
+    },
+    "attemptCosmeticWrites": 0,
+    "attempt": {
+      "id": 5000,
+      "state": {
+        "level": 50,
+        "rng": 586513662,
+        "nextId": 267,
+        "score": 51999,
+        "movesRemaining": 3,
+        "goals": [
+          {
+            "color": "orange",
+            "target": 26,
+            "collected": 36
+          },
+          {
+            "color": "yellow",
+            "target": 32,
+            "collected": 34
+          },
+          {
+            "color": "blue",
+            "target": 25,
+            "collected": 39
+          }
+        ],
+        "outcome": {
+          "status": "won"
+        },
+        "board": [
+          ["p227", "yellow"],
+          ["p228", "green"],
+          ["p257", "blue"],
+          ["p264", "red"],
+          ["p261", "blue"],
+          ["p262", "purple"],
+          ["p176", "blue"],
+          ["p224", "purple"],
+          ["p240", "red"],
+          ["p265", "purple"],
+          ["p263", "blue"],
+          ["p252", "red"],
+          ["p146", "red"],
+          ["p188", "orange"],
+          ["p233", "green"],
+          ["p266", "red"],
+          ["p259", "green"],
+          ["p254", "purple"],
+          ["p180", "red"],
+          ["p177", "blue"],
+          ["p236", "green"],
+          ["p241", "orange"],
+          ["p251", "blue"],
+          ["p255", "orange"],
+          ["p124", "purple"],
+          ["p149", "yellow"],
+          ["p192", "blue"],
+          ["p197", "green"],
+          ["p253", "yellow"],
+          ["p256", "orange"],
+          ["p102", "orange"],
+          ["p136", "blue"],
+          ["p150", "red"],
+          ["p190", "green"],
+          ["p235", "orange"],
+          ["p242", "yellow"]
+        ]
+      }
+    }
+  },
+  "completed": {
+    "version": 2,
+    "levelDefinitionVersion": 1,
+    "revision": 5017,
+    "clearedThrough": 50,
+    "attempt": null,
+    "wardrobe": {
+      "bowTieOwned": true,
+      "bowTieEquipped": true
+    },
+    "attemptCosmeticWrites": 0
+  }
+}

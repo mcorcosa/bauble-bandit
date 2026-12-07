@@ -1,12 +1,18 @@
+import { CAMPAIGN_EXPANSION } from './campaignExpansion';
 import type { DEFAULT_COLORS } from './index';
 
-export type CampaignLevelId = 1 | 2 | 3 | 4 | 5;
-export type CampaignColor = typeof DEFAULT_COLORS[0 | 1 | 2 | 3 | 4 | 5];
+export const LAST_CAMPAIGN_LEVEL = 50;
+export type CampaignLevelId =
+  | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10
+  | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20
+  | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30
+  | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40
+  | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | typeof LAST_CAMPAIGN_LEVEL;
+export type CampaignColor = typeof DEFAULT_COLORS[number];
 
-export interface CampaignGoal {
-  readonly color: CampaignColor;
-  readonly target: number;
-}
+export type CampaignColorGoal = { readonly color: CampaignColor; readonly kind?: never; readonly target: number };
+export type CampaignGoal = CampaignColorGoal |
+  { readonly kind: 'points' | 'stars'; readonly color?: never; readonly target: number };
 
 export interface CampaignLevelDefinition {
   readonly moveBudget: number;
@@ -16,7 +22,7 @@ export interface CampaignLevelDefinition {
 }
 
 /** Rows are listed top to bottom. Seeds start the refill stream for the first accepted move. */
-export const CAMPAIGN_LEVELS: Readonly<Record<CampaignLevelId, CampaignLevelDefinition>> = {
+export const LEGACY_CAMPAIGN_LEVELS: Readonly<Record<CampaignLevelId, CampaignLevelDefinition>> = {
   1: {
     moveBudget: 4,
     goals: [{ color: 'red', target: 3 }],
@@ -82,4 +88,5 @@ export const CAMPAIGN_LEVELS: Readonly<Record<CampaignLevelId, CampaignLevelDefi
     ],
     refillSeed: 1075601032,
   },
+  ...CAMPAIGN_EXPANSION,
 };

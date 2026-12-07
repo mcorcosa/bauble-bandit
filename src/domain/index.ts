@@ -3,8 +3,13 @@ import { nextRandom } from './random';
 import { advanceDirector, applyPressure, createDirector, DEFAULT_STARTING_COLORS, recordLock, collectStars, starSpawnCadence, levelMultiplier, colorsForLevel, lockCapForLevel, effectiveGameplayLevel, starsRequired, STAR_LEVEL_TUNING, type DirectorState, type StartingColorCount, type MaximumColorCount } from './director';
 import { calculateScore, type ClearScore } from './scoring';
 import { isLockPlacementEligible } from './lock-eligibility';
-import { CAMPAIGN_LEVELS, type CampaignGoal, type CampaignLevelId } from './campaignLevels';
-export { CAMPAIGN_LEVELS } from './campaignLevels';
+import type { CampaignGoal, CampaignLevelId } from './campaignLevels';
+import {
+  campaignAttemptRevision, campaignDefinition, campaignPolicy, currentCampaignRevision, LEGACY_CAMPAIGN_REVISION,
+  type CampaignDefinition, type CampaignDefinitionRevision,
+} from './campaignDifficulty';
+export { CAMPAIGN_LEVELS } from './campaignDifficulty';
+export { LAST_CAMPAIGN_LEVEL } from './campaignLevels';
 export type { CampaignColor, CampaignGoal, CampaignLevelDefinition, CampaignLevelId } from './campaignLevels';
 export { isLockPlacementEligible } from './lock-eligibility';
 export type { ClearGroups } from './lock-eligibility';
@@ -74,9 +79,9 @@ export type ShiftResult =
 
 type BoardState = Pick<GameState, 'board' | 'rng' | 'nextId' | 'score'>;
 
-export interface CampaignGoalProgress extends CampaignGoal {
+export type CampaignGoalProgress = CampaignGoal & {
   readonly collected: number;
-}
+};
 
 export type CampaignOutcome =
   | { readonly status: 'playing' }
@@ -85,6 +90,7 @@ export type CampaignOutcome =
 
 export interface CampaignAttempt extends BoardState {
   readonly level: CampaignLevelId;
+  readonly definitionRevision?: Exclude<CampaignDefinitionRevision, typeof LEGACY_CAMPAIGN_REVISION>;
   readonly movesRemaining: number;
   readonly goals: readonly CampaignGoalProgress[];
   readonly outcome: CampaignOutcome;
@@ -331,18 +337,28 @@ export function refillBoard(board: Board, colors: readonly string[], activeColor
 }
 
 /** Starts an independent attempt with the authored board and refill stream. */
-export function createCampaignAttempt(level: CampaignLevelId): CampaignAttempt {
-  if (!Object.hasOwn(CAMPAIGN_LEVELS, level)) throw new Error('Unknown campaign level');
-  const definition = CAMPAIGN_LEVELS[level];
+export function createCampaignAttempt(level: CampaignLevelId, revision = currentCampaignRevision(level)): CampaignAttempt {
+  return createCampaignOpeningAttempt(level, revision, campaignDefinition(level, revision));
+}
+
+/** Shared opening construction for authored definitions and offline candidate verification. */
+export function createCampaignOpeningAttempt(
+  level: CampaignLevelId, revision: CampaignDefinitionRevision, definition: CampaignDefinition,
+): CampaignAttempt {
   const cells: PieceId[] = [];
   const pieces: Record<PieceId, Piece> = {};
   for (const [index, color] of definition.opening.flat().entries()) {
     const id = `p${index}`;
     cells.push(id);
-    pieces[id] = piece(id, color);
+    pieces[id] = {
+      ...piece(id, color),
+      ...(definition.locked?.includes(index) ? { locked: true } : {}),
+      ...(definition.starred?.includes(index) ? { starred: true } : {}),
+    };
   }
   return {
     level,
+    ...(revision !== LEGACY_CAMPAIGN_REVISION ? { definitionRevision: revision } : {}),
     board: { cells, pieces },
     rng: definition.refillSeed,
     nextId: cells.length,
@@ -354,7 +370,7 @@ export function createCampaignAttempt(level: CampaignLevelId): CampaignAttempt {
 }
 
 export function retryCampaignAttempt(state: CampaignAttempt): CampaignAttempt {
-  return createCampaignAttempt(state.level);
+  return createCampaignAttempt(state.level, campaignAttemptRevision(state));
 }
 
 /** Applies one slide. Counts every target removal before deciding the settled outcome. */
@@ -366,15 +382,22 @@ export function attemptCampaignShift(state: CampaignAttempt, shift: Shift): Camp
     return { accepted: false, state, attempted: state.board, events: [], reason: 'invalid-shift' };
   }
 
-  const resolved = resolveShift(state, shift, { colors: DEFAULT_COLORS, refillRerolls: DEFAULT_REFILL_REROLLS });
+  const policy = campaignPolicy(state.level, campaignAttemptRevision(state));
+  const resolved = resolveShift(state, shift, {
+    colors: DEFAULT_COLORS, activeColors: policy.colors.length, refillRerolls: policy.refillRerolls,
+  });
   if (!resolved.accepted) {
     return { ...resolved, state };
   }
 
-  const cleared = resolved.events.filter(event => event.type === 'clear').flatMap(event => event.removed);
+  const cleared = new Map(resolved.events.filter(event => event.type === 'clear')
+    .flatMap(event => event.removed.map(piece => [piece.id, piece] as const)));
+  const removed = [...cleared.values()];
   const goals = state.goals.map(goal => ({
     ...goal,
-    collected: goal.collected + cleared.filter(piece => piece.color === goal.color).length,
+    collected: goal.kind === 'points' ? resolved.state.score : goal.collected + removed.filter(
+      piece => goal.kind === 'stars' ? piece.starred : piece.color === goal.color,
+    ).length,
   }));
   const movesRemaining = state.movesRemaining - 1;
   let outcome: CampaignOutcome = { status: 'playing' };
@@ -424,6 +447,7 @@ interface ShiftRules {
   readonly colors: readonly string[];
   readonly refillRerolls: RefillRerolls;
   readonly director?: DirectorState;
+  readonly activeColors?: number;
 }
 
 /** Resolves a slide through every clear, gravity, and refill round. */
@@ -438,7 +462,7 @@ function resolveShift(state: BoardState, shift: Shift, rules: ShiftRules) {
 
   const advanced = rules.director && advanceDirector(rules.director);
   let director = advanced?.director;
-  const activeColors = director?.activeColors ?? DEFAULT_STARTING_COLORS;
+  const activeColors = director?.activeColors ?? rules.activeColors ?? DEFAULT_STARTING_COLORS;
   const multiplier = rules.director?.maxColors === 9 ? levelMultiplier(rules.director.level) : 1;
   let rng = state.rng, nextId = state.nextId, cascades = 0, score = state.score, totalCleared = 0, locksCleared = 0, starsCollected = 0, groupCount = 0, starSpawned = false;
   while (matches.length) {

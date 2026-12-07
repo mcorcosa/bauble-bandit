@@ -1,0 +1,229 @@
+[
+  {
+    "level": 16,
+    "budget": 13,
+    "targets": [
+      [
+        "orange",
+        15
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "column",
+        "index": 5,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 0,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      }
+    ],
+    "collected": [
+      15
+    ],
+    "sourceRevision": 2,
+    "continuation": {
+      "prefixLength": 1,
+      "policy": "visible-goal-greedy",
+      "seed": 4106324905
+    },
+    "snapshots": {
+      "opening": "67206624cd85ed3659cb23060fb45ead86ce95542be7e1f62c37d654f8c0885f",
+      "midMoves": 4,
+      "mid": "c6b8217eff3fe9437f9e4d03d5fd01b9b6189ad7232cab0e070f5c3efe1f2166",
+      "next": "fe98732efedb363080ceba1cd91016200d10074ffff125beb443a91324b71530",
+      "first": "14f976d07b28f983d8b859f50fac0e3c3436a80ac2ac076be6fe3798f6dd5d4b",
+      "won": "12c92640ef214fcfad297d26350668afa1c74c531669c34910ace0e4b8ca5ad2"
+    }
+  },
+  {
+    "level": 31,
+    "budget": 14,
+    "targets": [
+      [
+        "blue",
+        16
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 5,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 0,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": 1
+      }
+    ],
+    "collected": [
+      17
+    ],
+    "sourceRevision": 2,
+    "continuation": {
+      "prefixLength": 1,
+      "policy": "visible-goal-greedy",
+      "seed": 457939278
+    },
+    "snapshots": {
+      "opening": "696a07ff1d934664966b4ac2c44add03001ef603539e273dce3e3aa9f2768c24",
+      "midMoves": 5,
+      "mid": "47546be78c721a183e977753320a0830c1b7d35ddfd80be7e89538f082dddecb",
+      "next": "fe7102a8ca20ea4fa6155babe133275c9a9a9b1af27da0d63e878166e4cf6309",
+      "first": "57b553f2a7cfe696e3c93cba8baac07893e70626c3ee1b5e2ef363374cccfd97",
+      "won": "3aabf023050997d565886aa2151bba5182666fa5fda5c5eda44e569a63bd55fb"
+    }
+  },
+  {
+    "level": 41,
+    "budget": 15,
+    "targets": [
+      [
+        "red",
+        18
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 5,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 5,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 1
+      }
+    ],
+    "collected": [
+      20
+    ],
+    "sourceRevision": 2,
+    "continuation": {
+      "prefixLength": 1,
+      "policy": "visible-goal-greedy",
+      "seed": 546346856
+    },
+    "snapshots": {
+      "opening": "7717a0c71e852bc79297185517b4db1df0b335170907615703d8524af57af4b6",
+      "midMoves": 5,
+      "mid": "a4b924c782c3d0851e87f34f41e05147ea1125690e022addae78189f4aac40f7",
+      "next": "d05a0c0ac0e2b298b40d8500a635a3c7363a50c614daaf8d4d14891eca560a1f",
+      "first": "a3fa98f7462a585f03209126cde7c15e11d23236632f737992dbee9b44890b30",
+      "won": "2f51d56b768ad44bc2ee5f46d4062e65cc29273b37526b88a41285af431d8cdf"
+    }
+  }
+]

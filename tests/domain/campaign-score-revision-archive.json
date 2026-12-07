@@ -1,0 +1,353 @@
+[
+  {
+    "level": 24,
+    "budget": 13,
+    "targets": [
+      [
+        "points",
+        3600
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 5,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": -1
+      }
+    ],
+    "collected": [
+      3750
+    ],
+    "sourceRevision": 2,
+    "continuation": {
+      "prefixLength": 4,
+      "policy": "visible-goal-greedy",
+      "seed": 3993726275
+    },
+    "snapshots": {
+      "opening": "6cfe2f14eee28a9765e7b6c39f6d056554301b336dd86ad6249874794e9a79d3",
+      "midMoves": 4,
+      "mid": "d663217ea430a302a158ecb59752d4a290a51adf762b67fa7e2c8caf98d4608c",
+      "next": "3c9a0618b74329d18edeaf36b387a42ec55b460434201abba4d7fcc5cd563c2b",
+      "first": "7618986f4a95f81e66fbb46b4eb711fa06ddf5625416bd00c817a86d56a5c874",
+      "won": "4ae2c61122001cdfd1f29cd8008fdb9cd6e52a964e3adba4641924beac98c9ff"
+    }
+  },
+  {
+    "level": 28,
+    "budget": 15,
+    "targets": [
+      [
+        "points",
+        5200
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 5,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 0,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 0,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 1
+      }
+    ],
+    "collected": [
+      5776
+    ],
+    "sourceRevision": 2,
+    "continuation": {
+      "prefixLength": 5,
+      "policy": "visible-goal-greedy",
+      "seed": 2113511861
+    },
+    "snapshots": {
+      "opening": "8f1941cd37707db4549d76f1373b01ce9522d3e3e620fb435a68ac2ebf2c7b14",
+      "midMoves": 5,
+      "mid": "3d0677ed33520e2105ed9776a669fa7c716c295e9b5e3bed3f8dbaec755e4ff8",
+      "next": "1ee11cab811fc560a5f870b468b2f8b55ab61e4b968d61446deeb5e30de56d6d",
+      "first": "c31d5f5dec40525cce23cd08a1f6984e4ccfbe9b2a39edde0a4578fc93f26e1e",
+      "won": "876e62aa924f37affd384eeedd27cf95b2e4e86cd987249f53a130c13fe2ecac"
+    }
+  },
+  {
+    "level": 45,
+    "budget": 18,
+    "targets": [
+      [
+        "stars",
+        2
+      ],
+      [
+        "points",
+        6800
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "column",
+        "index": 5,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 1
+      }
+    ],
+    "collected": [
+      2,
+      8038
+    ],
+    "sourceRevision": 2,
+    "continuation": {
+      "prefixLength": 7,
+      "policy": "visible-goal-greedy",
+      "seed": 2121019706
+    },
+    "snapshots": {
+      "opening": "413f9ac6586fb6268473edb593fe707a2862fde39f030269d40718c39418b20e",
+      "midMoves": 7,
+      "mid": "aaca0422d2097b34647d40a91e468750fd980598da5871429bb61e64091602c7",
+      "next": "f1e841231e188bf0dc3fb1cb797c223062113c8c4495bb667e863f8b33b2d3d3",
+      "first": "2d449d2bfd7e31c326447bab0f4d707200445a84bba4c945e0afc4d5331fdfc5",
+      "won": "16e219095fb1767ad45fc32a90a002b82f152ba7f6fbfe67088f154f6793b04b"
+    }
+  },
+  {
+    "level": 49,
+    "budget": 19,
+    "targets": [
+      [
+        "stars",
+        2
+      ],
+      [
+        "points",
+        7400
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": -1
+      }
+    ],
+    "collected": [
+      3,
+      7638
+    ],
+    "sourceRevision": 3,
+    "continuation": {
+      "prefixLength": 6,
+      "policy": "visible-goal-greedy",
+      "seed": 262069592
+    },
+    "snapshots": {
+      "opening": "e3ba983ef13513335cee2ab3420815be8d5b7804e0909db1e1b2170cae6be795",
+      "midMoves": 6,
+      "mid": "09fe1258b0d0550ca16bca5684d1326c618b08fce0c232e13a93a0dbe81998d4",
+      "next": "8e4ee5ff4842ad97a043db6e6f2ed71840cace8c38f187d2362f8c1d0474c0ef",
+      "first": "936ca6c430eebf2babdeddc44830709af1d8801571b7a8ce6212489ce9e44e6c",
+      "won": "f8a8e57e247d4a5519792134e0faded2aa86f1b8b6415878965dbebd87eacb93"
+    }
+  }
+]

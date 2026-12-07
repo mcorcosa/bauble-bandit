@@ -1,5 +1,7 @@
-import { findMatches, shiftBoard, SIZE, type Board, type CampaignAttempt, type CampaignShiftResult, type ResolutionEvent, type Shift } from '../domain';
-import { BlockerBreakPlayback } from './BlockerBreakPlayback';
+import { findMatches, isLineLocked, shiftBoard, SIZE, type Board, type CampaignAttempt, type CampaignShiftResult, type ResolutionEvent, type Shift } from '../domain';
+import { campaignOpeningCue } from '../domain/campaignDifficulty';
+import { BlockerBreakPlayback, eventAnticipationMs } from './BlockerBreakPlayback';
+import { FROZEN_BUBBLE_MS, type BlockedLineReaction } from './BlockedLinePlayback';
 import { BoardImpactPlayback } from './BoardImpactPlayback';
 import { applyEvent, eventDuration, type PlayFrame, type PlaybackObserver } from './PlaySession';
 
@@ -8,9 +10,16 @@ interface Drag {
   readonly x: number;
   readonly y: number;
   axis?: Shift['axis'];
+  blocked?: boolean;
   offset: number;
   matchOffset?: number;
   matches?: readonly string[];
+}
+
+interface ReleasedSwipe {
+  readonly shift: Shift;
+  readonly offset: number;
+  readonly matches?: readonly string[];
 }
 
 interface ReplayStep {
@@ -18,7 +27,13 @@ interface ReplayStep {
   readonly after: Board;
   readonly duration: number;
   readonly event?: ResolutionEvent;
-  readonly slide?: { readonly shift: Shift; readonly from: number; readonly to: number };
+  readonly anticipation?: boolean;
+  readonly slide?: {
+    readonly shift: Shift;
+    readonly from: number;
+    readonly to: number;
+    readonly matches?: readonly string[];
+  };
 }
 
 const DRAG_THRESHOLD = .14; // Board-cell units, independent of screen density.
@@ -28,12 +43,18 @@ function dragShift(drag: Drag, axis: Shift['axis'], offset: number): Shift {
   return { axis, index: Math.floor(axis === 'row' ? drag.y : drag.x), offset };
 }
 
+function nearestEquivalent(target: number, from: number): number {
+  return target + SIZE * Math.round((from - target) / SIZE);
+}
+
 /** The live board reads attempt state only after committed event playback settles. */
 export class CampaignPlayback {
   readonly blockerBreaks = new BlockerBreakPlayback();
   readonly boardImpact = new BoardImpactPlayback();
   private readonly observers = new Set<PlaybackObserver>();
   private drag?: Drag;
+  private released?: ReleasedSwipe;
+  private blocked?: BlockedLineReaction;
   private steps: ReplayStep[] = [];
   private elapsed = 0;
   private settled: CampaignAttempt;
@@ -42,7 +63,7 @@ export class CampaignPlayback {
   constructor(
     attempt: CampaignAttempt,
     private readonly canInput: () => boolean,
-    private readonly submit: (shift: Shift, dragOffset: number) => void,
+    private readonly submit: (shift: Shift) => void,
     private readonly reducedMotion = false,
   ) {
     this.settled = attempt;
@@ -52,33 +73,35 @@ export class CampaignPlayback {
   get replaying(): boolean { return this.steps.length > 0; }
   get dragging(): boolean { return this.drag !== undefined; }
   private get locked(): boolean {
-    return this.replaying || this.settled.outcome.status !== 'playing' || !this.canInput();
+    return !!this.released || this.replaying || this.settled.outcome.status !== 'playing' || !this.canInput();
   }
 
   get frame(): PlayFrame {
     const step = this.steps[0];
     if (step) {
       const progress = this.elapsed / step.duration;
+      if (step.anticipation) return { board: step.board };
       if (step.slide) {
-        const { shift, from, to } = step.slide;
-        return { board: step.board, preview: { shift, offset: from + (to - from) * progress } };
+        const { shift, from, to, matches } = step.slide;
+        return { board: step.board, potentialMatches: matches, preview: { shift, offset: from + (to - from) * progress } };
       }
       return { board: step.board, transition: { event: step.event!, after: step.after, progress } };
     }
-    const { board, level, movesRemaining, outcome } = this.settled;
+    const { board } = this.settled;
     const drag = this.drag;
-    if (drag?.axis) {
+    if (drag?.axis && !drag.blocked) {
       return { board, potentialMatches: drag.matches, preview: { shift: dragShift(drag, drag.axis, 1), offset: drag.offset } };
     }
+    if (this.released) {
+      const { shift, offset, matches } = this.released;
+      return { board, potentialMatches: matches, preview: { shift, offset } };
+    }
+    if (this.blocked) return { board, blocked: this.blocked };
 
-    // Authored opening matches. The existing board renders these as static cues.
-    if (!drag && !this.locked && outcome.status === 'playing') {
-      if (level === 1 && movesRemaining === 4) {
-        return { board, hint: { shift: { axis: 'row', index: 2, offset: 1 }, piece: board.cells[13]!, source: 13, destination: 14, elapsed: 0 } };
-      }
-      if (level === 2 && movesRemaining === 7) {
-        return { board, hint: { shift: { axis: 'column', index: 2, offset: 1 }, piece: board.cells[2]!, source: 2, destination: 8, elapsed: 0 } };
-      }
+    const cue = !drag && !this.locked ? campaignOpeningCue(this.settled) : undefined;
+    if (cue) {
+      const { shift, source, destination } = cue;
+      return { board, hint: { shift, piece: board.cells[source]!, source, destination, elapsed: 0 } };
     }
     return { board };
   }
@@ -92,6 +115,7 @@ export class CampaignPlayback {
 
   begin(pointer: number, x: number, y: number): boolean {
     if (this.locked || this.drag || x < 0 || y < 0 || x >= SIZE || y >= SIZE) return false;
+    this.blocked = undefined;
     this.drag = { pointer, x, y, offset: 0 };
     return true;
   }
@@ -102,9 +126,11 @@ export class CampaignPlayback {
     const dx = x - drag.x, dy = y - drag.y;
     if (!drag.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= DRAG_THRESHOLD) {
       drag.axis = Math.abs(dx) >= Math.abs(dy) ? 'row' : 'column';
+      drag.blocked = isLineLocked(this.settled.board, dragShift(drag, drag.axis, 1));
     }
     if (!drag.axis) return;
     drag.offset = Math.max(-SIZE, Math.min(SIZE, drag.axis === 'row' ? dx : dy));
+    if (drag.blocked) return;
     const nearest = Math.round(drag.offset);
     const offset = Math.abs(drag.offset - nearest) <= DRAG_THRESHOLD && nearest % SIZE !== 0 ? nearest : 0;
     if (drag.matchOffset !== offset) {
@@ -119,30 +145,61 @@ export class CampaignPlayback {
     this.drag = undefined;
     if (this.locked || !drag.axis) return;
     const offset = Math.sign(drag.offset || 1) * Math.max(1, Math.round(Math.abs(drag.offset)));
-    this.submit(dragShift(drag, drag.axis, offset), drag.offset);
+    const shift = dragShift(drag, drag.axis, offset);
+    if (!drag.blocked) this.released = { shift, offset: drag.offset, matches: drag.matches };
+    this.submit(shift);
   }
 
   cancel(pointer?: number): void {
     if (pointer === undefined || pointer === this.drag?.pointer) this.drag = undefined;
   }
 
-  reject(shift: Shift, from: number): void {
-    if (this.reducedMotion) return;
+  discardReleasedSwipe(): void {
+    this.released = undefined;
+  }
+
+  reject(shift: Shift, reason: Extract<CampaignShiftResult, { accepted: false }>['reason']): void {
+    const release = this.released;
+    this.discardReleasedSwipe();
+    if (reason === 'locked') {
+      const { board } = this.settled;
+      const lockIds = board.cells.filter((id, index): id is string => !!id && !!board.pieces[id].locked &&
+        (shift.axis === 'row' ? Math.floor(index / SIZE) : index % SIZE) === shift.index);
+      if (lockIds.length) {
+        this.blocked = { axis: shift.axis, index: shift.index, lockIds, nearestId: lockIds[0], direction: Math.sign(shift.offset), elapsed: 0 };
+        const reaction = this.blocked;
+        for (const observer of this.observers) observer.blocked?.(reaction, () => this.blocked === reaction);
+      }
+      return;
+    }
+    if (!release || this.reducedMotion) return;
+    const from = release.offset;
+    const to = nearestEquivalent(0, from);
+    if (from === to) return;
     const board = this.settled.board;
-    this.steps = [{ board, after: board, duration: 200, slide: { shift, from, to: 0 } }];
+    this.steps = [{ board, after: board, duration: 200, slide: { shift, from, to } }];
   }
 
   replay(move: CampaignShiftResult & { accepted: true }, shift: Shift): void {
+    const release = this.released;
+    this.discardReleasedSwipe();
+    const from = release?.offset ?? 0;
+    const to = nearestEquivalent(shift.offset, from);
+    const settle = !this.reducedMotion && from !== to;
     let board = this.settled.board;
-    this.steps = move.events.map(event => {
+    this.steps = move.events.flatMap(event => {
       const after = applyEvent(board, event);
-      const step: ReplayStep = event.type === 'shift'
-        ? { board, after, duration: SETTLE_SLIDE_MS, slide: { shift, from: 0, to: shift.offset } }
-        : { board, after, event, duration: eventDuration(event) };
+      const before = board;
       board = after;
-      return step;
+      if (event.type === 'shift') {
+        return settle ? [{ board: before, after, duration: SETTLE_SLIDE_MS, slide: { shift, from, to, matches: release?.matches } }] : [];
+      }
+      const step: ReplayStep = { board: before, after, event, duration: eventDuration(event) };
+      const anticipation = this.reducedMotion ? 0 : eventAnticipationMs(event);
+      return anticipation ? [{ board: step.board, after: step.board, event, duration: anticipation, anticipation: true }, step] : [step];
     });
     this.committed = move.state;
+    this.startStep(this.steps[0]);
   }
 
   update(milliseconds: number): void {
@@ -154,11 +211,7 @@ export class CampaignPlayback {
       remaining -= consumed;
       this.elapsed = 0;
       this.steps.shift();
-      const next = this.steps[0];
-      if (next?.event?.type === 'clear') {
-        this.boardImpact.clear(next.event);
-        for (const observer of this.observers) observer.clear(next.board, next.event);
-      }
+      this.startStep(this.steps[0]);
     }
     if (this.steps.length) {
       this.elapsed += remaining;
@@ -169,7 +222,21 @@ export class CampaignPlayback {
     this.advanceEffects(remaining);
   }
 
+  private startStep(step: ReplayStep | undefined): void {
+    if (step?.anticipation) {
+      this.blockerBreaks.start(step.board, step.event!);
+    } else if (step?.event?.type === 'clear') {
+      this.boardImpact.clear(step.event);
+      for (const observer of this.observers) observer.clear(step.board, step.event);
+    }
+  }
+
   private advanceEffects(milliseconds: number): void {
+    if (this.blocked) {
+      this.blocked.elapsed += milliseconds;
+      if (this.blocked.elapsed >= FROZEN_BUBBLE_MS) this.blocked = undefined;
+    }
+    this.blockerBreaks.advance(milliseconds);
     this.boardImpact.advance(milliseconds);
     for (const observer of this.observers) observer.advance(milliseconds);
   }

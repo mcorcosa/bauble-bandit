@@ -1,15 +1,18 @@
 import { expect, test, vi } from 'vitest';
 import { CampaignBoot, type CampaignShell } from '../src/application/CampaignBoot';
-import { emptyCampaignSave } from '../src/application/CampaignProgress';
+import { decodeCampaignSave, emptyCampaignSave } from '../src/application/CampaignProgress';
 import { CampaignSession } from '../src/application/CampaignSession';
 import type { CampaignStore } from '../src/platform/CampaignSave';
-import { createCampaignAttempt, type Shift } from '../src/domain';
+import { attemptCampaignShift, createCampaignAttempt, shiftBoard, type Shift } from '../src/domain';
+import { campaignAttemptRevision } from '../src/domain/campaignDifficulty';
+import { projectTiles } from '../src/presentation/playProjection';
+import replays from './domain/campaign-winning-replays.json';
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
 
-function fixture() {
-  let saved = emptyCampaignSave();
+function fixture(initial = emptyCampaignSave()) {
+  let saved = initial;
   const receipts = new Map<number, string>();
   const store = {
     read: vi.fn(async () => structuredClone(saved)),
@@ -20,7 +23,7 @@ function fixture() {
         return { status, save: structuredClone(saved) };
       }
       receipts.set(next.revision, operationId);
-      saved = structuredClone(next);
+      saved = decodeCampaignSave(structuredClone(next));
       return { status: 'committed', save: structuredClone(saved) };
     }),
   };
@@ -51,6 +54,184 @@ async function settle(view: ReturnType<ReturnType<typeof fixture>['board']>, mov
   view.playback.update(20_000);
 }
 
+test('holds the released Level 1 swipe through a delayed save and hands it off to the shifted clear', async () => {
+  const f = fixture();
+  await f.boot.run();
+  const { playback, controls } = f.board();
+  const commit = f.store.commit.getMockImplementation()!;
+  let releaseSave!: () => void;
+  f.store.commit.mockImplementationOnce(async (...args) => {
+    await new Promise<void>(resolve => { releaseSave = resolve; });
+    return commit(...args);
+  });
+  const opening = playback.state.board;
+  expect(playback.begin(1, .2, 2.2)).toBe(true);
+  playback.move(1, 1.15, 2.2);
+  const release = playback.frame.preview!;
+  expect(release.offset).toBeCloseTo(.95);
+  playback.end(1);
+  expect(controls().busy).toBe(true);
+  expect(playback.frame.preview?.offset ?? 0).toBeCloseTo(release.offset);
+  expect(playback.frame.transition).toBeUndefined();
+  expect(playback.begin(2, .5, .5)).toBe(false);
+  expect((await f.store.read()).revision).toBe(1);
+  releaseSave();
+  await vi.waitFor(() => expect(playback.replaying).toBe(true));
+  expect(playback.frame.preview?.offset).toBeCloseTo(release.offset);
+  playback.update(129);
+  expect(playback.frame.preview?.offset).toBeCloseTo(1, 2);
+  playback.update(1);
+  expect(playback.frame.transition?.event.type).toBe('clear');
+  expect(playback.frame.board.cells.slice(12, 18)).toEqual([opening.cells[17], ...opening.cells.slice(12, 17)]);
+});
+
+test.each([
+  { title: 'column overshoot', level: 2, shift: column(2, 1), from: 1.12, x: 2.2, y: 1.2 },
+  { title: 'multi-cell undershoot', level: 47, shift: row(1, -2), from: -1.84, x: 3.2, y: 1.2 },
+  { title: 'equivalent negative wrap', level: 1, shift: row(2, -5), from: -5.12, x: 5.7, y: 2.2 },
+] as const)('settles a $title to its projected canonical shifted positions', async ({ level, shift, from, x, y }) => {
+  const state = createCampaignAttempt(level);
+  const revised = level === 47;
+  const f = fixture(decodeCampaignSave({
+    ...emptyCampaignSave(), clearedThrough: level - 1, revision: 1, levelDefinitionVersion: campaignAttemptRevision(state),
+    attempt: { id: 1, state, ...(revised ? { shifts: [] } : {}) },
+  }));
+  await f.boot.run();
+  if (revised) f.shell.campaignMenu.mock.lastCall![1]();
+  const { playback } = f.board();
+  expect(playback.begin(1, x, y)).toBe(true);
+  playback.move(1, x + (shift.axis === 'row' ? from : 0), y + (shift.axis === 'column' ? from : 0));
+  const released = projectTiles(playback.frame);
+  playback.end(1);
+  expect(projectTiles(playback.frame)).toEqual(released);
+  await vi.waitFor(() => expect(playback.replaying).toBe(true));
+  expect(projectTiles(playback.frame)).toEqual(released);
+  playback.update(65);
+  expect(playback.frame.preview?.offset).toBeCloseTo((from + shift.offset) / 2);
+  playback.update(64.99);
+  const last = projectTiles(playback.frame);
+  playback.update(.02);
+  expect(playback.frame.transition?.event.type).toBe('clear');
+  expect(playback.frame.board).toEqual(shiftBoard(state.board, shift));
+  for (const tile of projectTiles(playback.frame)) {
+    const adjacent = last.find(previous => previous.id === tile.id &&
+      Math.abs(previous.x - tile.x) < .001 && Math.abs(previous.y - tile.y) < .001);
+    expect(adjacent, 'The same rendered identity crosses into clear at its shifted position').toBeDefined();
+  }
+});
+
+test.each([-1, 1])('rolls a near-full-turn no-op back through the nearby equivalent wrap (%i)', async direction => {
+  const f = fixture();
+  await f.boot.run();
+  const { playback, controls } = f.board();
+  const initial = playback.state;
+  const x = direction > 0 ? .1 : 5.95;
+  expect(playback.begin(1, x, 2.2)).toBe(true);
+  playback.move(1, x + direction * 5.85, 2.2);
+  playback.end(1);
+  expect(playback.frame.preview?.offset).toBeCloseTo(direction * 5.85);
+  await vi.waitFor(() => expect(controls().notice).toBe('No match. No move spent.'));
+  expect(playback.frame.preview?.offset).toBeCloseTo(direction * 5.85);
+  playback.update(100);
+  expect(playback.frame.preview?.offset).toBeCloseTo(direction * 5.925);
+  playback.update(100);
+  expect(playback.frame.preview).toBeUndefined();
+  expect(playback.state).toBe(initial);
+  expect(f.store.commit).toHaveBeenCalledOnce();
+});
+
+test('resize and background cancel an active pointer and preserve a released swipe awaiting its commit', async () => {
+  const f = fixture();
+  await f.boot.run();
+  const { playback } = f.board();
+  // PixiBoard.cancelInput delegates to the same cancel method used here on resize.
+  for (const cancel of [() => playback.cancel(), () => f.boot.background(true)]) {
+    expect(playback.begin(1, .2, 2.2)).toBe(true);
+    playback.move(1, 1.15, 2.2);
+    cancel();
+    expect(playback.frame.preview).toBeUndefined();
+    playback.end(1);
+    expect(f.store.commit).toHaveBeenCalledOnce();
+    f.boot.background(false);
+  }
+  const commit = f.store.commit.getMockImplementation()!;
+  let releaseSave!: () => void;
+  f.store.commit.mockImplementationOnce(async (...args) => {
+    await new Promise<void>(resolve => { releaseSave = resolve; });
+    return commit(...args);
+  });
+  expect(playback.begin(1, .2, 2.2)).toBe(true);
+  playback.move(1, 1.15, 2.2);
+  playback.end(1);
+  playback.cancel();
+  f.boot.background(true);
+  expect(playback.frame.preview?.offset).toBeCloseTo(.95);
+  expect(playback.begin(2, .5, .5)).toBe(false);
+  const reopened = f.makeShell();
+  await new CampaignBoot(f.store, reopened).run();
+  expect(reopened.campaignBoard.mock.lastCall![0].playback.frame.preview).toBeUndefined();
+  expect(reopened.campaignBoard.mock.lastCall![0].playback.state.movesRemaining).toBe(4);
+  releaseSave();
+  await vi.waitFor(() => expect(playback.replaying).toBe(true));
+  expect(playback.frame.preview?.offset).toBeCloseTo(.95);
+  f.boot.background(false);
+  expect(playback.begin(2, .5, .5)).toBe(false);
+  playback.update(5000);
+  expect(playback.frame.preview).toBeUndefined();
+  expect(playback.state.outcome.status).toBe('won');
+  await new CampaignBoot(f.store, reopened).run();
+  expect(reopened.campaignBoard.mock.lastCall![0].playback.frame.preview).toBeUndefined();
+  expect(reopened.campaignBoard.mock.lastCall![0].playback.state.outcome.status).toBe('won');
+});
+
+test('a stale commit replaces the released position with the other tab’s saved board', async () => {
+  const f = fixture();
+  await f.boot.run();
+  const { playback } = f.board();
+  const commit = f.store.commit.getMockImplementation()!;
+  let releaseSave!: () => void;
+  f.store.commit.mockImplementationOnce(async (...args) => {
+    await new Promise<void>(resolve => { releaseSave = resolve; });
+    return commit(...args);
+  });
+  expect(playback.begin(1, .2, 2.2)).toBe(true);
+  playback.move(1, 1.15, 2.2);
+  playback.end(1);
+  const other = await CampaignSession.open(f.store);
+  expect((await other.shift(column(3, -1))).status).toBe('saved');
+  releaseSave();
+  await vi.waitFor(() => expect(f.board().playback).not.toBe(playback));
+  expect(playback.frame.preview).toBeUndefined();
+  expect(playback.begin(2, .5, .5)).toBe(false);
+  expect(f.board().playback.frame.preview).toBeUndefined();
+  expect(f.board().playback.state).toEqual((await f.store.read()).attempt!.state);
+  expect(f.board().controls().notice).toBe('Campaign updated from another tab.');
+});
+
+test('Retry save reconciles a superseded receipt on the newer board and clears the old preview', async () => {
+  const f = fixture();
+  await f.boot.run();
+  const view = f.board();
+  const commit = f.store.commit.getMockImplementation()!;
+  f.store.commit.mockImplementationOnce(async (...args) => {
+    await commit(...args);
+    throw new Error('Acknowledgement lost');
+  });
+  expect(view.playback.begin(1, .2, 2.2)).toBe(true);
+  view.playback.move(1, 1.15, 2.2);
+  view.playback.end(1);
+  await vi.waitFor(() => expect(view.controls().error).toBeDefined());
+  expect(view.playback.frame.preview).toBeUndefined();
+  const other = await CampaignSession.open(f.store);
+  expect((await other.advance()).status).toBe('saved');
+  view.retrySave();
+  await vi.waitFor(() => expect(f.board().playback.state.level).toBe(2));
+  expect(f.board().playback.frame.preview).toBeUndefined();
+  expect(f.board().playback.replaying).toBe(false);
+  expect(f.board().controls().notice).toBe('Campaign updated from another tab.');
+  expect(f.store.commit.mock.calls[3]).toEqual(f.store.commit.mock.calls[1]);
+});
+
 test('launches directly on the authored board and gates Wardrobe, pause and retry', async () => {
   const f = fixture();
   await f.boot.run();
@@ -61,7 +242,7 @@ test('launches directly on the authored board and gates Wardrobe, pause and retr
   view.retryAttempt();
   expect(f.store.commit).toHaveBeenCalledOnce();
   view.pause();
-  expect(f.shell.campaignPause).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
+  expect(f.shell.campaignPause).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), undefined);
   expect(view.playback.begin(1, .5, .5)).toBe(false);
   f.shell.campaignPause.mock.lastCall![0]();
   expect(f.board().playback).toBe(view.playback);
@@ -102,9 +283,11 @@ test('holds the confirmed board through an ambiguous acknowledgement and retries
   await vi.waitFor(() => expect(view.controls().error).toBe('Campaign storage is unavailable.'));
   expect(view.playback.state.movesRemaining).toBe(4);
   expect(view.playback.replaying).toBe(false);
+  expect(view.playback.frame.preview).toBeUndefined();
   view.retrySave();
   view.retrySave();
   await vi.waitFor(() => expect(view.playback.replaying).toBe(true));
+  expect(view.playback.frame.preview?.offset).toBe(0);
   expect(f.store.commit).toHaveBeenCalledTimes(3);
   expect(f.store.commit.mock.calls[2]).toEqual(f.store.commit.mock.calls[1]);
   expect(view.playback.state.outcome.status).toBe('playing');
@@ -181,16 +364,104 @@ test('opens the awarded Wardrobe from the settled L5 clear and preserves menu, c
   expect(f.board().playback.state).toEqual(wonAttempt?.state);
   expect((await f.store.read()).attempt).toEqual(wonAttempt);
 
-  const reopened = f.makeShell();
-  await new CampaignBoot(f.store, reopened).run();
-  const [progress, resume] = reopened.campaignMenu.mock.lastCall!;
+  const reloaded = fixture(await f.store.read());
+  await reloaded.boot.run();
+  const [progress, resume] = reloaded.shell.campaignMenu.mock.lastCall!;
   expect(progress).toMatchObject({ nextLevel: 6, coinBalance: 0, wardrobe: { bowTieOwned: true, bowTieEquipped: true } });
   resume();
+  await vi.waitFor(() => expect(reloaded.board().playback.state).toEqual(createCampaignAttempt(6)));
+
+  f.board().advance();
+  await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(6)));
+  expect(f.board().controls()).toMatchObject({ unlocked: true, coinBalance: 0 });
+  expect(await f.store.read()).toEqual(await reloaded.store.read());
+});
+
+test('opens a parked V2 continuation, retries a failed Level 6 board, and advances after the first reward', async () => {
+  const wardrobe = { bowTieOwned: true, bowTieEquipped: true };
+  const legacy = decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: 5, revision: 32, wardrobe, attempt: null });
+  const f = fixture(legacy);
+  await f.boot.run();
+  const [progress, resume] = f.shell.campaignMenu.mock.lastCall!;
+  expect(progress).toMatchObject({ clearedThrough: 5, coinBalance: 0, nextLevel: 6, wardrobe });
+  expect(f.store.commit).not.toHaveBeenCalled();
+  resume();
+  const opening = createCampaignAttempt(6);
+  await vi.waitFor(() => expect(f.board().playback.state).toEqual(opening));
+  const openingId = (await f.store.read()).attempt!.id;
+
+  const view = f.board();
+  for (const shift of [
+    row(4, 1), row(2, -1), row(0, 1), row(4, -1), column(3, 1), row(1, 1),
+    row(0, -1), row(1, 1), row(2, -1), column(2, 1), row(0, 1), row(0, -1),
+  ]) await settle(view, shift);
+  expect(view.playback.state.outcome).toEqual({ status: 'retry', reason: 'out-of-moves' });
+  view.retryAttempt();
+  await vi.waitFor(() => expect(f.board().playback.state).toEqual(opening));
+  expect((await f.store.read()).attempt!.id).toBeGreaterThan(openingId);
+  const moves = replays[5].moves as readonly Shift[];
+  await settle(f.board(), moves[0]);
+  expect(f.board().playback.state).toEqual(attemptCampaignShift(opening, moves[0]).state);
+  for (const shift of moves.slice(1)) await settle(f.board(), shift);
+  expect(f.board().controls()).toMatchObject({ coinBalance: 20, unlocked: true });
+  f.board().advance();
+  await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(7)));
+  expect(await f.store.read()).toMatchObject({ clearedThrough: 6, wardrobe });
+});
+
+test('returns from a later board to the menu, reloads the exact attempt, and reaches durable results with Wardrobe', async () => {
+  const wardrobe = { bowTieOwned: true, bowTieEquipped: true };
+  const state = createCampaignAttempt(49);
+  const f = fixture(decodeCampaignSave({
+    ...emptyCampaignSave(), clearedThrough: 48, revision: 500, wardrobe, levelDefinitionVersion: campaignAttemptRevision(state),
+    attempt: { id: 500, state, shifts: [] },
+  }));
+  await f.boot.run();
+  f.shell.campaignMenu.mock.lastCall![1]();
+  const moves49 = replays[48].moves as readonly Shift[];
+  await settle(f.board(), moves49[0]);
+  const midLevel = await f.store.read();
+  f.board().pause();
+  f.shell.campaignPause.mock.lastCall![2]!();
+  expect(f.shell.campaignMenu).toHaveBeenCalledTimes(2);
+  f.shell.campaignMenu.mock.lastCall![1]();
+  expect(f.board().playback.state).toEqual(midLevel.attempt?.state);
+  expect(await f.store.read()).toEqual(midLevel);
+
+  const reopened = f.makeShell();
+  const board = () => reopened.campaignBoard.mock.lastCall![0];
+  await new CampaignBoot(f.store, reopened).run();
+  reopened.campaignMenu.mock.lastCall![1]();
+  expect(board().playback.state).toEqual(midLevel.attempt?.state);
+  const expected = attemptCampaignShift(midLevel.attempt!.state, moves49[1]);
+  await settle(board(), moves49[1]);
+  expect(board().playback.state).toEqual(expected.state);
+  for (const shift of moves49.slice(2)) await settle(board(), shift);
+  expect(board().controls().coinBalance).toBe(880);
+  board().advance();
+  await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(50)));
+  for (const shift of replays[49].moves as readonly Shift[]) await settle(board(), shift);
+  expect(board().controls().coinBalance).toBe(900);
+  board().wardrobe();
+  const [wardrobeSession, back] = reopened.campaignWardrobe.mock.lastCall!;
+  expect(wardrobeSession.snapshot.progress.wardrobe).toEqual(wardrobe);
+  back();
+  board().advance();
   await vi.waitFor(() => expect(reopened.campaignEnd).toHaveBeenCalledOnce());
-  const end = await f.store.read();
-  expect(end.attempt).toBeNull();
+
+  const completed = await f.store.read();
+  expect(completed).toMatchObject({ clearedThrough: 50, attempt: null, wardrobe });
   reopened.campaignEnd.mock.lastCall![0]();
+  expect(reopened.campaignMenu.mock.lastCall![0]).toMatchObject({ coinBalance: 900, nextLevel: null });
   reopened.campaignMenu.mock.lastCall![1]();
   expect(reopened.campaignEnd).toHaveBeenCalledTimes(2);
-  expect(await f.store.read()).toEqual(end);
-});
+  const relaunched = f.makeShell();
+  await new CampaignBoot(f.store, relaunched).run();
+  const [progress, results, openWardrobe] = relaunched.campaignMenu.mock.lastCall!;
+  expect(progress).toMatchObject({ coinBalance: 900, clearedThrough: 50, nextLevel: null, wardrobe });
+  openWardrobe();
+  relaunched.campaignWardrobe.mock.lastCall![1]();
+  results();
+  expect(relaunched.campaignEnd).toHaveBeenCalledOnce();
+  expect(await f.store.read()).toEqual(completed);
+}, 15_000);

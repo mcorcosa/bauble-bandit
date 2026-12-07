@@ -1,38 +1,23 @@
 import { expect, test } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import {
-  CAMPAIGN_LEVELS, DEFAULT_COLORS, SIZE, assertBoard, attemptCampaignShift,
-  createCampaignAttempt, findMatches, legalMoves, retryCampaignAttempt,
-  type CampaignAttempt, type CampaignLevelId, type Piece, type Shift,
+  CAMPAIGN_LEVELS, LAST_CAMPAIGN_LEVEL, SIZE, assertBoard, attemptCampaignShift,
+  createCampaignAttempt, findMatches, isLineLocked, legalMoves, retryCampaignAttempt,
+  type CampaignAttempt, type CampaignColor, type CampaignLevelId, type Piece, type Shift,
 } from '../../src/domain/index';
+import {
+  campaignAttemptRevision, campaignDefinition, campaignOpeningCue, campaignPolicy, currentCampaignRevision,
+  hasCampaignDefinition, CAMPAIGN_DEBUT_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, REVISED_CAMPAIGN_REVISION,
+} from '../../src/domain/campaignDifficulty';
+import { CAMPAIGN_TUNING, type RevisedCampaignLevel } from '../../src/domain/campaignTuning';
+import replays from './campaign-winning-replays.json';
+import archivedMixed from './campaign-mixed-revision-2.json';
+import archivedScores from './campaign-score-revision-archive.json';
+import archivedDebuts from './campaign-debut-revision-archive.json';
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
-const startingPalette = DEFAULT_COLORS.slice(0, 6);
-
-const replays = [
-  { level: 1, budget: 4, targets: [['red', 3]], moves: [row(2, 1)], collected: [3] },
-  { level: 2, budget: 7, targets: [['blue', 6]], moves: [column(2, 1), row(1, -1)], collected: [6] },
-  {
-    level: 3, budget: 9, targets: [['yellow', 6], ['green', 6]],
-    moves: [column(1, -1), column(2, -1), row(1, -1)], collected: [7, 6],
-  },
-  {
-    level: 4, budget: 11, targets: [['green', 9], ['purple', 6]],
-    moves: [
-      column(3, -1), column(4, -1), column(4, 1), column(3, 1), row(0, 1),
-      column(3, 1), row(3, -1), column(2, 1),
-    ],
-    collected: [9, 11],
-  },
-  {
-    level: 5, budget: 14, targets: [['red', 9], ['blue', 9], ['purple', 6]],
-    moves: [
-      row(4, -1), row(1, 1), column(1, -1), row(4, 1), column(1, -1),
-      column(0, 1), column(0, 1), row(4, 1), column(4, 1),
-    ],
-    collected: [9, 9, 13],
-  },
-] as const;
 
 function accepted(state: CampaignAttempt, shift: Shift) {
   const turn = attemptCampaignShift(state, shift);
@@ -44,24 +29,32 @@ function clearedByCascade(turn: ReturnType<typeof accepted>): string[][] {
   return turn.events.filter(event => event.type === 'clear').map(event => event.removed.map(piece => piece.color));
 }
 
-test('the campaign defines five distinct six-by-six openings', () => {
-  expect(Object.keys(CAMPAIGN_LEVELS)).toEqual(['1', '2', '3', '4', '5']);
-  const openings = Object.values(CAMPAIGN_LEVELS).map(({ opening }) => {
+test('all 50 levels have a distinct six-by-six opening and one winning replay', () => {
+  const levels = Array.from({ length: 50 }, (_, index) => index + 1);
+  expect(LAST_CAMPAIGN_LEVEL).toBe(levels.length);
+  expect(Object.keys(CAMPAIGN_LEVELS).map(Number)).toEqual(levels);
+  expect(replays.map(({ level }) => level)).toEqual(levels);
+  const openings = Object.values(CAMPAIGN_LEVELS).map(({ opening, goals }) => {
     expect(opening).toHaveLength(SIZE);
     for (const row of opening) expect(row).toHaveLength(SIZE);
+    expect(goals.length).toBeGreaterThan(0);
+    expect(goals.length).toBeLessThanOrEqual(3);
+    expect(new Set(goals.map(({ color, kind }) => color ?? kind)).size).toBe(goals.length);
     return opening.flat().join(',');
   });
-  expect(new Set(openings).size).toBe(5);
+  expect(new Set(openings).size).toBe(levels.length);
 });
 
 test.each(replays)('L$level opens stable and replays to a win inside its move budget', ({ level, budget, targets, moves, collected }) => {
-  const opening = createCampaignAttempt(level);
-  const reopened = createCampaignAttempt(level);
+  const opening = createCampaignAttempt(level as CampaignLevelId);
+  const { colors: startingPalette } = campaignPolicy(opening.level, campaignAttemptRevision(opening));
+  const reopened = createCampaignAttempt(level as CampaignLevelId);
   expect(opening).toEqual(reopened);
   expect(opening.board).not.toBe(reopened.board);
   expect(opening.outcome).toEqual({ status: 'playing' });
   expect(opening.movesRemaining).toBe(budget);
-  expect(opening.goals).toEqual(targets.map(([color, target]) => ({ color, target, collected: 0 })));
+  expect(opening.goals.map(goal => [goal.color ?? goal.kind, goal.target, goal.collected]))
+    .toEqual(targets.map(([kind, target]) => [kind, target, 0]));
   expect(new Set(Object.values(opening.board.pieces).map(piece => piece.color))).toEqual(new Set(startingPalette));
   assertBoard(opening.board, true);
   expect(findMatches(opening.board)).toHaveLength(0);
@@ -69,7 +62,9 @@ test.each(replays)('L$level opens stable and replays to a win inside its move bu
 
   let state = opening;
   moves.forEach((move, index) => {
-    const turn = accepted(state, move);
+    expect(Math.abs(move.offset)).toBeGreaterThan(0);
+    expect(Math.abs(move.offset)).toBeLessThanOrEqual(level === 47 ? 3 : 1);
+    const turn = accepted(state, move as Shift);
     expect(turn.state.movesRemaining).toBe(budget - index - 1);
     expect(turn.state.outcome.status).toBe(index === moves.length - 1 ? 'won' : 'playing');
     expect(turn.events.map(event => event.type)).toEqual([
@@ -83,10 +78,13 @@ test.each(replays)('L$level opens stable and replays to a win inside its move bu
         expect(piece.starred).toBeUndefined();
       }
     }
-    const cleared = clearedByCascade(turn).flat();
+    const cleared = turn.events.filter(event => event.type === 'clear').flatMap(event => event.removed);
+    expect(new Set(cleared.map(piece => piece.id)).size).toBe(cleared.length);
     expect(turn.state.goals).toEqual(state.goals.map(goal => ({
       ...goal,
-      collected: goal.collected + cleared.filter(color => color === goal.color).length,
+      collected: goal.kind === 'points' ? turn.state.score : goal.collected + cleared.filter(
+        piece => goal.kind === 'stars' ? piece.starred : piece.color === goal.color,
+      ).length,
     })));
     assertBoard(turn.state.board, true);
     expect(findMatches(turn.state.board)).toHaveLength(0);
@@ -95,6 +93,256 @@ test.each(replays)('L$level opens stable and replays to a win inside its move bu
 
   expect(state.goals.map(goal => goal.collected)).toEqual(collected);
   expect(retryCampaignAttempt(state)).toEqual(opening);
+});
+
+test('preserves the exact accepted Level 1–15 definitions and proof entries', () => {
+  const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  expect(hash(Object.values(CAMPAIGN_LEVELS).slice(0, 15))).toBe('4b8660564791112c844b59c3a426e3629e52ba7692edcbb69f4abaaa765d2d5a');
+  expect(hash(replays.slice(0, 15))).toBe('0a0c97319a825e4e47c370503277b5901a675ef9fd5c054c3e14c6c62575dd45');
+});
+
+test('current attempts keep score thresholds separate from color quotas on every level', () => {
+  const entries = Object.entries(CAMPAIGN_LEVELS);
+  for (const [id, { goals }] of entries) {
+    expect(goals.some(goal => goal.color !== undefined) && goals.some(goal => goal.kind === 'points'), id).toBe(false);
+    expect(hasCampaignDefinition(Number(id) as CampaignLevelId, CAMPAIGN_GOALS_REVISION), id)
+      .toBe(archivedMixed.some(proof => proof.level === Number(id)));
+  }
+  expect(entries.filter(([id]) => currentCampaignRevision(Number(id) as CampaignLevelId) === CAMPAIGN_GOALS_REVISION)
+    .map(([id]) => Number(id))).toEqual([26, 30, 37, 47]);
+  expect(entries.filter(([id]) => hasCampaignDefinition(Number(id) as CampaignLevelId, CAMPAIGN_SCORE_REVISION))
+    .map(([id]) => Number(id))).toEqual([24, 28, 45, 49]);
+  expect(entries.filter(([id]) => currentCampaignRevision(Number(id) as CampaignLevelId) === CAMPAIGN_SCORE_REVISION)
+    .map(([id]) => Number(id))).toEqual([24, 28, 45, 49]);
+  expect(CAMPAIGN_LEVELS[24].goals).toEqual([{ kind: 'points', target: 10500 }]);
+  expect(CAMPAIGN_LEVELS[28].goals).toEqual([{ kind: 'points', target: 13000 }]);
+  expect(CAMPAIGN_LEVELS[45].goals).toEqual([{ kind: 'stars', target: 2 }, { kind: 'points', target: 10500 }]);
+  expect(CAMPAIGN_LEVELS[49].goals).toEqual([{ kind: 'stars', target: 2 }, { kind: 'points', target: 12500 }]);
+});
+
+const debutGoals = [
+  { level: 16, color: 'cyan', target: 12, first: 3, budget: 13, followUpTarget: 13 },
+  { level: 31, color: 'pink', target: 12, first: 3, budget: 14, followUpTarget: 15 },
+  { level: 41, color: 'gray', target: 9, first: 4, budget: 15, followUpTarget: 15 },
+] as const;
+
+test('every color added after Level 1 has a quota on its first active palette', () => {
+  const firstPalette = campaignPolicy(1, currentCampaignRevision(1)).colors;
+  expect(firstPalette).toHaveLength(6);
+  const seen = new Set<CampaignColor>(firstPalette);
+  const debuts: { level: CampaignLevelId; color: CampaignColor }[] = [];
+  for (let index = 2; index <= LAST_CAMPAIGN_LEVEL; index++) {
+    const level = index as CampaignLevelId;
+    for (const color of campaignPolicy(level, currentCampaignRevision(level)).colors) {
+      if (seen.has(color)) continue;
+      expect(CAMPAIGN_LEVELS[level].goals.some(goal => goal.color === color && goal.target > 0),
+        'missing debut quota for ' + color + ' on Level ' + level).toBe(true);
+      debuts.push({ level, color });
+      seen.add(color);
+    }
+  }
+  expect(debuts).toEqual(debutGoals.map(({ level, color }) => ({ level, color })));
+  expect(Object.keys(CAMPAIGN_LEVELS).map(Number).filter(level =>
+    hasCampaignDefinition(level as CampaignLevelId, CAMPAIGN_DEBUT_REVISION)))
+    .toEqual(debutGoals.map(({ level }) => level));
+});
+
+test.each(debutGoals)('L$level gives its unchanged teaching swipe credit toward the $color quota', ({
+  level, color, target, first, budget, followUpTarget,
+}) => {
+  const { goals: pastGoals, ...pastBoard } = campaignDefinition(level, REVISED_CAMPAIGN_REVISION);
+  const { goals, ...board } = campaignDefinition(level);
+  const archived = archivedDebuts.find(proof => proof.level === level)!;
+  expect(board).toEqual(pastBoard);
+  expect(board.moveBudget).toBe(budget);
+  expect(pastGoals.map(goal => [goal.color, goal.target])).toEqual(archived.targets);
+  expect(goals).toEqual([{ color, target }]);
+  expect(CAMPAIGN_LEVELS[(level + 1) as CampaignLevelId].goals).toEqual([{ color, target: followUpTarget }]);
+  const oldOpening = createCampaignAttempt(level, REVISED_CAMPAIGN_REVISION);
+  const opening = createCampaignAttempt(level);
+  expect(campaignAttemptRevision(opening)).toBe(CAMPAIGN_DEBUT_REVISION);
+  expect(campaignPolicy(level, CAMPAIGN_DEBUT_REVISION)).toEqual(campaignPolicy(level, REVISED_CAMPAIGN_REVISION));
+  const cue = campaignOpeningCue(opening)!;
+  expect(cue).toEqual(campaignOpeningCue(oldOpening));
+  expect(cue.shift).toEqual(archived.moves[0]);
+  expect(cue.shift).toEqual(replays[level - 1].moves[0]);
+  const oldSwipe = accepted(oldOpening, cue.shift);
+  const swipe = accepted(opening, cue.shift);
+  expect(swipe.events).toEqual(oldSwipe.events);
+  expect(swipe.state.rng).toBe(oldSwipe.state.rng);
+  expect(swipe.state.goals).toEqual([{ color, target, collected: first }]);
+  expect(swipe.state.outcome.status).toBe('playing');
+});
+
+test.each(archivedMixed)('L$level keeps its exact revision 2 rules and uses the same fixed board in revision 3', ({ level, moves, targets, collected }) => {
+  const id = level as CampaignLevelId;
+  const { goals: oldGoals, ...oldBoard } = campaignDefinition(id, REVISED_CAMPAIGN_REVISION);
+  const { goals: newGoals, ...newBoard } = campaignDefinition(id, CAMPAIGN_GOALS_REVISION);
+  expect(oldGoals.map(goal => [goal.color ?? goal.kind, goal.target])).toEqual(targets);
+  const removed = level === 49 ? 'gray' : 'points';
+  expect(newGoals).toEqual(oldGoals.filter(goal => (goal.color ?? goal.kind) !== removed));
+  expect(newBoard).toEqual(oldBoard);
+  expect(campaignPolicy(id, CAMPAIGN_GOALS_REVISION)).toEqual(campaignPolicy(id, REVISED_CAMPAIGN_REVISION));
+  let newState = createCampaignAttempt(id, CAMPAIGN_GOALS_REVISION);
+  let oldState = createCampaignAttempt(id, REVISED_CAMPAIGN_REVISION);
+  const revisionThreeProof = archivedScores.find(proof => proof.level === level) ?? replays[level - 1];
+  expect(revisionThreeProof.moves).toEqual(moves.slice(0, revisionThreeProof.moves.length));
+  for (const [index, move] of moves.entries()) {
+    expect(oldState.outcome.status).toBe('playing');
+    const turn = accepted(oldState, move as Shift);
+    oldState = turn.state;
+    if (index >= revisionThreeProof.moves.length) continue;
+    expect(newState.outcome.status).toBe('playing');
+    const currentTurn = accepted(newState, move as Shift);
+    newState = currentTurn.state;
+    expect(currentTurn.events).toEqual(turn.events);
+    expect(newState.board).toEqual(oldState.board);
+    expect(newState.score).toBe(oldState.score);
+    expect(newState.rng).toBe(oldState.rng);
+  }
+  expect(oldState.outcome.status).toBe('won');
+  expect(oldState.goals.map(goal => goal.collected)).toEqual(collected);
+  expect(newState.outcome.status).toBe('won');
+  expect(newState.goals.map(goal => goal.collected)).toEqual(revisionThreeProof.collected);
+});
+
+test.each(archivedScores)('L$level revision 4 changes only the threshold and keeps the previous replay playable on its source revision', ({
+  level, sourceRevision, moves, budget, targets, collected, continuation,
+}) => {
+  const id = level as CampaignLevelId;
+  const originalRevision = sourceRevision as typeof REVISED_CAMPAIGN_REVISION | typeof CAMPAIGN_GOALS_REVISION;
+  const { goals: prior, ...original } = campaignDefinition(id, originalRevision);
+  const { goals: current, ...tuned } = campaignDefinition(id, CAMPAIGN_SCORE_REVISION);
+  expect(tuned).toEqual(original);
+  expect(campaignPolicy(id, CAMPAIGN_SCORE_REVISION)).toEqual(campaignPolicy(id, originalRevision));
+  expect(current.filter(goal => goal.kind !== 'points')).toEqual(prior.filter(goal => goal.kind !== 'points'));
+  expect(prior.map(goal => [goal.color ?? goal.kind, goal.target])).toEqual(targets);
+  const priorStart = createCampaignAttempt(id, originalRevision);
+  const priorWon = (moves as Shift[]).reduce((state, shift) => accepted(state, shift).state, priorStart);
+  expect(priorStart.movesRemaining).toBe(budget);
+  expect(priorWon.outcome.status).toBe('won');
+  expect(priorWon.goals.map(goal => goal.collected)).toEqual(collected);
+
+  const proof = replays[level - 1];
+  expect(proof.moves.slice(0, continuation.prefixLength)).toEqual(moves.slice(0, continuation.prefixLength));
+  expect(budget - proof.moves.length).toBeGreaterThanOrEqual(2);
+  expect(budget - proof.moves.length).toBeLessThanOrEqual(5);
+  let oldState = priorStart;
+  let currentState = createCampaignAttempt(id);
+  for (const shift of moves.slice(0, continuation.prefixLength) as Shift[]) {
+    const oldTurn = accepted(oldState, shift);
+    const newTurn = accepted(currentState, shift);
+    expect(newTurn.events).toEqual(oldTurn.events);
+    expect(newTurn.state.score).toBe(oldTurn.state.score);
+    expect(newTurn.state.rng).toBe(oldTurn.state.rng);
+    oldState = oldTurn.state;
+    currentState = newTurn.state;
+  }
+});
+
+test('Level 16–50 tuning matches every approved plan row in objective order', () => {
+  const plan = readFileSync(new URL('../../docs/handoff/campaign-100-plan.md', import.meta.url), 'utf8');
+  const rows = [...plan.matchAll(/^\| (\d+) \| (.+?) \| (.+?) \| (.+?) \| (\d+) \|$/gm)]
+    .filter(([, level]) => Number(level) >= 16 && Number(level) <= 50);
+  const palettes = ['', '', '', '', '', '', '', '7 with cyan', '8 with pink', 'All 9'];
+  const placements = { edge: 'edge', interior: 'interior', 'shared-row': 'one row',
+    'shared-column': 'one column', 'separate-lines': 'distinct rows and columns' };
+  const title = (color: string) => color[0].toUpperCase() + color.slice(1);
+  expect(rows).toHaveLength(35);
+  for (const [, id, palette, frozen, goals, budget] of rows) {
+    const level = Number(id) as RevisedCampaignLevel;
+    const tuning = CAMPAIGN_TUNING[level];
+    expect(palettes[tuning.paletteSize], id).toBe(palette);
+    expect(tuning.moveBudget, id).toBe(Number(budget));
+    const { ice } = tuning;
+    expect(ice ? ice.colors.length + ' · ' + ice.colors.map(title).join(', ') + ' (' + placements[ice.placement] + ')' : '0', id)
+      .toBe(frozen);
+    const actualGoals = CAMPAIGN_LEVELS[level].goals.map(goal => {
+      if (goal.kind === 'points') return goal.target.toLocaleString('en') + ' points';
+      if (goal.kind === 'stars') return 'Collect ' + goal.target + (goal.target === 1 ? ' star' : ' stars') + ' (' + tuning.starsAtStart + ' marked at start)';
+      return title(goal.color!) + ' ×' + goal.target;
+    });
+    const kind = (goal: string) => goal.endsWith(' points') ? 'points' : goal;
+    if (currentCampaignRevision(level) === CAMPAIGN_SCORE_REVISION) {
+      expect(actualGoals.map(kind), id).toEqual(goals.split(' + ').map(kind));
+    } else {
+      expect(actualGoals.join(' + '), id).toBe(goals);
+    }
+  }
+});
+
+const rowAt = (index: number) => Math.floor(index / SIZE);
+const colAt = (index: number) => index % SIZE;
+const isEdge = (index: number) => [rowAt(index), colAt(index)].some(lane => lane === 0 || lane === SIZE - 1);
+const iceLevels = Object.entries(CAMPAIGN_TUNING).filter(([, tuning]) => tuning.ice)
+  .map(([level, tuning]) => ({ level: Number(level) as RevisedCampaignLevel, ice: tuning.ice! }));
+
+test.each(iceLevels)('L$level freezes the specified lanes and has a surviving immediate thaw', ({ level, ice }) => {
+  const start = createCampaignAttempt(level);
+  const { locked = [] } = CAMPAIGN_LEVELS[level];
+  expect(locked.map(index => start.board.pieces['p' + index].color)).toEqual(ice.colors);
+  expect(start.board.cells.flatMap((id, index) => id && start.board.pieces[id].locked ? [index] : [])).toEqual([...locked].sort((a, b) => a - b));
+  const [a, b] = locked;
+  if (ice.placement === 'edge' || ice.placement === 'interior') expect(isEdge(a)).toBe(ice.placement === 'edge');
+  else {
+    expect(rowAt(a) === rowAt(b)).toBe(ice.placement === 'shared-row');
+    expect(colAt(a) === colAt(b)).toBe(ice.placement === 'shared-column');
+  }
+  for (const index of locked) {
+    for (const shift of [row(rowAt(index), 1), column(colAt(index), 1)]) {
+      const blocked = attemptCampaignShift(start, shift);
+      expect(blocked).toMatchObject({ accepted: false, reason: 'locked', state: start });
+      expect(blocked.state).toBe(start);
+    }
+  }
+  const moves = replays[level - 1].moves as Shift[];
+  const first = accepted(start, moves[0]);
+  const thaw = first.events.find(event => event.type === 'clear')!.removed.filter(piece => piece.locked);
+  expect(thaw.length).toBeGreaterThan(0);
+  if (level === 46) expect(moves[0].axis).toBe('column');
+  if (level === 46 || level === 50) expect(thaw).toHaveLength(1);
+  expect(first.state.outcome.status).toBe('playing');
+  expect(isLineLocked(start.board, moves[0])).toBe(false);
+  const alternatives = legalMoves(start.board).filter(shift => shift.offset === 1 || shift.offset === 5)
+    .map(shift => ({ ...shift, offset: shift.offset === 5 ? -1 : 1 }))
+    .filter(shift => shift.axis !== moves[0].axis || shift.index !== moves[0].index || shift.offset !== moves[0].offset);
+  expect(alternatives.some(shift => accepted(start, shift).state.outcome.status !== 'retry')).toBe(true);
+  let state = first.state;
+  for (const shift of moves.slice(1)) state = accepted(state, shift).state;
+  expect(Object.values(state.board.pieces).some(piece => piece.locked)).toBe(false);
+});
+
+test.each([16, 21, 31, 35, 41] as const)('L%i cues its first teaching clear', level => {
+  const state = createCampaignAttempt(level);
+  const { shift, source, destination } = campaignOpeningCue(state)!;
+  expect(shift).toEqual(replays[level - 1].moves[0]);
+  const turn = accepted(state, shift);
+  const firstClear = turn.events.find(event => event.type === 'clear')!.removed;
+  const target = CAMPAIGN_TUNING[level].cue!;
+  expect(firstClear.some(piece => 'color' in target ? piece.color === target.color : 'star' in target ? piece.starred : piece.locked)).toBe(true);
+  expect(turn.events[0].movements).toContainEqual({
+    id: state.board.cells[source], from: { row: rowAt(source), column: colAt(source) },
+    to: { row: rowAt(destination), column: colAt(destination) },
+  });
+  expect(campaignOpeningCue(turn.state)).toBeUndefined();
+  expect(campaignOpeningCue(retryCampaignAttempt(state))?.shift).toEqual(shift);
+});
+
+test.each([35, 36, 38, 39, 40, 45, 48, 49, 50] as const)('L%i starts with the planned marked pieces', level => {
+  const opening = createCampaignAttempt(level);
+  const marks = Object.values(opening.board.pieces).filter(piece => piece.starred);
+  expect(marks).toHaveLength(CAMPAIGN_TUNING[level].starsAtStart!);
+  if (level === 45) expect(marks.every(piece => !piece.locked)).toBe(true);
+});
+
+test('the revised final three-goal board gives a last-move win when the remaining goal is met', () => {
+  const proof = replays[49].moves as Shift[];
+  const before = proof.slice(0, -1).reduce((state, shift) => accepted(state, shift).state, createCampaignAttempt(50));
+  expect(before.goals.some(goal => goal.collected < goal.target)).toBe(true);
+  const last = accepted({ ...before, movesRemaining: 1 }, proof.at(-1)!);
+  expect(last.state.movesRemaining).toBe(0);
+  expect(last.state.outcome.status).toBe('won');
+  expect(last.state.goals.every(goal => goal.collected >= goal.target)).toBe(true);
 });
 
 test('L1 wraps row 2 right one space and wins on its first swipe', () => {

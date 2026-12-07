@@ -1,0 +1,507 @@
+[
+  {
+    "level": 26,
+    "budget": 16,
+    "targets": [
+      [
+        "green",
+        16
+      ],
+      [
+        "cyan",
+        14
+      ],
+      [
+        "points",
+        4800
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "column",
+        "index": 5,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": -1
+      }
+    ],
+    "collected": [
+      16,
+      17,
+      15214
+    ],
+    "snapshots": {
+      "opening": "94840fe12eeed579c7855b4b29a006fd5fa7e77966e23ff35e1f57d8dde3fb18",
+      "midMoves": 5,
+      "mid": "2c4e81e90cb33bef4816fc6080969536269cdfa1bdf519b6d643d7004b224b94",
+      "next": "5b3c62a5ce67e9ccee3b4a1312de4460a9ea438ddf7922dbbee1bdcf1d131d23",
+      "first": "b7da772be41d9a5768a72e36bac8137402cf164cbbdf299309af071bad568cc3",
+      "won": "b184721ca8fec42980e9426be59a19cb7c8cb4b922498e1749c634649a633d28"
+    }
+  },
+  {
+    "level": 30,
+    "budget": 17,
+    "targets": [
+      [
+        "green",
+        19
+      ],
+      [
+        "purple",
+        15
+      ],
+      [
+        "points",
+        5600
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 0,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 0,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -1
+      }
+    ],
+    "collected": [
+      21,
+      25,
+      20313
+    ],
+    "snapshots": {
+      "opening": "d61d7118656d8e568ff9928a41fdca35c018b71d144ca7df889c44f3574716a9",
+      "midMoves": 6,
+      "mid": "1581b42c1c02e2155a94e0c0ba6f8c2627c2686ae79b66a1f54a6d852f0f4d68",
+      "next": "c3ebdee6d18da43a5632f987d02669852325c3320c82980225c5bec25bd084cc",
+      "first": "ec37d383708b589d01a2d838f35f1968c90c6bf1056fbacf4c55360429d6aa7e",
+      "won": "ed4cb6a283e4e4d80ecc6dc4dd9560987484ddd164262bfe896224b3c1256c22"
+    }
+  },
+  {
+    "level": 37,
+    "budget": 17,
+    "targets": [
+      [
+        "pink",
+        18
+      ],
+      [
+        "purple",
+        13
+      ],
+      [
+        "points",
+        6200
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 0,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 1
+      }
+    ],
+    "collected": [
+      18,
+      15,
+      28661
+    ],
+    "snapshots": {
+      "opening": "87f41464f36c4fe4d90581f78557a71e15c265c5c53a6e6421cd59b769cc8ce2",
+      "midMoves": 6,
+      "mid": "7cf3867dc7bc431e8e2fcd34cf57e57390f1771c23a457e9979c531bb0891125",
+      "next": "0427f047a09e4841de4d89e108dc353dabec3d017599a7370cbbe653743f022e",
+      "first": "fc3e187a61193877335d5557de6d66ff5e05038bece67351e1575a7be71c936e",
+      "won": "55d529472c94cdc8cd71b78f274c646712accc81e2c92613ae813e53e6cc5893"
+    }
+  },
+  {
+    "level": 47,
+    "budget": 18,
+    "targets": [
+      [
+        "gray",
+        20
+      ],
+      [
+        "pink",
+        17
+      ],
+      [
+        "points",
+        7000
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -2
+      },
+      {
+        "axis": "row",
+        "index": 5,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -2
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -2
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 2
+      },
+      {
+        "axis": "row",
+        "index": 5,
+        "offset": -2
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -2
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 3
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 3
+      }
+    ],
+    "collected": [
+      20,
+      18,
+      11307
+    ],
+    "snapshots": {
+      "opening": "3088d1f58eff60d71186edb694b34c19c14e0c2404e83097339536ad4494ba49",
+      "midMoves": 8,
+      "mid": "7e98354323fc8f431498b91e110004a7fc7ca10af7306785e82102f866c9446c",
+      "next": "a9c13ce8d7923d76644f74dc192fdc930e6a3014e7255f3ba5495b9e55c6f225",
+      "first": "7c2a6d2ea9f52be4a31cceded3b71fe886545d54d543ef378ab38bbfdecaabc6",
+      "won": "de2bc9ad67fce1bbc682b233caac87c2b5b6c7e41624d0ad7c10fd42325e1b76"
+    }
+  },
+  {
+    "level": 49,
+    "budget": 19,
+    "targets": [
+      [
+        "stars",
+        2
+      ],
+      [
+        "gray",
+        19
+      ],
+      [
+        "points",
+        7400
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      }
+    ],
+    "collected": [
+      3,
+      21,
+      10938
+    ],
+    "snapshots": {
+      "opening": "85cfb73b8ec0b83fcebdf5744dd6e5543ff63e55af0824a8d9402529864b26be",
+      "midMoves": 8,
+      "mid": "1365933f7d1bd57b212a2539c48ec0c59beaa38b9f44933563226a7829dc133f",
+      "next": "3978c52f60999a6d5139b4585d64bd2966b82e137f1b533d9cc738beb2160125",
+      "first": "0e79e479e5b4760af866de2e1552f8d05073de4501f06c806298eb5b9a242716",
+      "won": "b9564095a34b67f4bc2b97c7637cac491a411021be06ab6642e0aea106cb5a87"
+    }
+  }
+]

@@ -5,6 +5,7 @@ import {
 import { CampaignSession } from '../src/application/CampaignSession';
 import { attemptCampaignShift, createCampaignAttempt, type Shift } from '../src/domain';
 import type { CampaignStore } from '../src/platform/CampaignSave';
+import replays from './domain/campaign-winning-replays.json';
 
 const levelFiveWin: readonly Shift[] = [
   { axis: 'row', index: 4, offset: -1 }, { axis: 'row', index: 1, offset: 1 },
@@ -153,11 +154,11 @@ test('cosmetic writes preserve the exact attempt and refill continuation through
   expect(storage.save.attemptCosmeticWrites).toBe(0);
   expect(await session.setBowTieEquipped(false)).toMatchObject({ status: 'saved' });
   session = await CampaignSession.open(storage.connect());
-  expect(session.snapshot.resume).toEqual({ kind: 'route', level: 6 });
+  expect(session.snapshot.resume).toMatchObject({ kind: 'attempt', attempt: { state: createCampaignAttempt(6) } });
   expect(session.snapshot.progress).toMatchObject({ coinBalance: 0, wardrobe: owned });
 });
 
-test('accepts validated V1 attempts and the Level 6 route with no ownership and unchanged revisions', async () => {
+test('accepts V1 attempts and materializes a parked Level 6 with unchanged progress before the first clear', async () => {
   const storage = openLevelFive();
   const session = await CampaignSession.open(storage.connect());
   await session.shift(levelFiveWin[0]);
@@ -171,14 +172,27 @@ test('accepts validated V1 attempts and the Level 6 route with no ownership and 
   for (const shift of levelFiveWin.slice(1)) await session.shift(shift);
   const legacyWin = asV1(storage.save);
   expect(decodeCampaignSave(legacyWin)).toEqual(storage.save);
-  await session.advance();
-  const legacyRoute = asV1(storage.save);
-  expect(decodeCampaignSave(legacyRoute)).toEqual(storage.save);
-  const migrated = await CampaignSession.open(new MemoryCampaignStorage(decodeCampaignSave(legacyRoute)).connect());
-  expect(migrated.snapshot).toMatchObject({ resume: { kind: 'route', level: 6 }, progress: { coinBalance: 100 } });
-  expect(await migrated.buyBowTie()).toMatchObject({
-    status: 'saved', snapshot: { resume: { kind: 'route', level: 6 }, progress: { coinBalance: 0, wardrobe: owned } },
+  const parked = { ...storage.save, revision: storage.save.revision + 1, attempt: null };
+  const legacyRoute = asV1(parked);
+  expect(decodeCampaignSave(legacyRoute)).toEqual(parked);
+  const backing = new MemoryCampaignStorage(decodeCampaignSave(legacyRoute)).connect();
+  const migrated = await CampaignSession.open(backing);
+  expect(migrated.snapshot).toMatchObject({
+    revision: parked.revision, resume: { kind: 'level', level: 6 }, progress: { coinBalance: 100, wardrobe: notOwned },
   });
+  expect(await migrated.buyBowTie()).toMatchObject({
+    status: 'saved', snapshot: { resume: { kind: 'level', level: 6 }, progress: { coinBalance: 0, wardrobe: owned } },
+  });
+  expect(await migrated.start()).toMatchObject({
+    status: 'saved', snapshot: { resume: { kind: 'attempt', attempt: { state: createCampaignAttempt(6) } } },
+  });
+  const levelSixWin = replays[5].moves as readonly Shift[];
+  for (const shift of levelSixWin) expect(await migrated.shift(shift)).toMatchObject({ status: 'saved' });
+  const reloaded = await CampaignSession.open(backing);
+  expect(reloaded.snapshot.progress).toMatchObject({ clearedThrough: 6, coinBalance: 20, nextLevel: 7, wardrobe: owned });
+  expect(await reloaded.retryAttempt()).toMatchObject({ status: 'saved' });
+  for (const shift of levelSixWin) expect(await reloaded.shift(shift)).toMatchObject({ status: 'saved' });
+  expect(reloaded.snapshot.progress).toEqual(migrated.snapshot.progress);
 });
 
 test('rejects invalid V2 wardrobe data without relaxing revision validation', async () => {
