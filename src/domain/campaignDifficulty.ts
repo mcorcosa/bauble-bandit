@@ -1,5 +1,10 @@
-import { LEGACY_CAMPAIGN_LEVELS, type CampaignColor, type CampaignLevelDefinition, type CampaignLevelId } from './campaignLevels';
+import {
+  LEGACY_CAMPAIGN_LEVELS, type CampaignColor, type CampaignLevelDefinition, type CampaignLevelId,
+  type LateCampaignLevelId, type PreExpansionCampaignLevelId,
+} from './campaignLevels';
 import { CAMPAIGN_OPENINGS } from './campaignOpenings';
+import { LATE_CAMPAIGN_OPENINGS } from './campaignLateOpenings';
+import { LATE_CAMPAIGN_TUNING } from './campaignLateTuning';
 import {
   CAMPAIGN_REVISION_3_GOALS, CAMPAIGN_REVISION_4_TARGETS, CAMPAIGN_REVISION_5_GOALS, CAMPAIGN_TUNING, type RevisedCampaignLevel,
 } from './campaignTuning';
@@ -10,8 +15,10 @@ export const REVISED_CAMPAIGN_REVISION = 2;
 export const CAMPAIGN_GOALS_REVISION = 3;
 export const CAMPAIGN_SCORE_REVISION = 4;
 export const CAMPAIGN_DEBUT_REVISION = 5;
+export const LATE_CAMPAIGN_REVISION = 6;
 const DEFINITION_REVISIONS = [
   LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, CAMPAIGN_DEBUT_REVISION,
+  LATE_CAMPAIGN_REVISION,
 ] as const;
 export type CampaignDefinitionRevision = typeof DEFINITION_REVISIONS[number];
 
@@ -45,7 +52,12 @@ export function isRevisedCampaignLevel(level: CampaignLevelId): level is Revised
   return Object.hasOwn(CAMPAIGN_TUNING, level);
 }
 
+function isLateCampaignLevel(level: CampaignLevelId): level is LateCampaignLevelId {
+  return Object.hasOwn(LATE_CAMPAIGN_TUNING, level);
+}
+
 export function currentCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
+  if (isLateCampaignLevel(level)) return LATE_CAMPAIGN_REVISION;
   if (Object.hasOwn(CAMPAIGN_REVISION_5_GOALS, level)) return CAMPAIGN_DEBUT_REVISION;
   if (Object.hasOwn(CAMPAIGN_REVISION_4_TARGETS, level)) return CAMPAIGN_SCORE_REVISION;
   if (Object.hasOwn(CAMPAIGN_REVISION_3_GOALS, level)) return CAMPAIGN_GOALS_REVISION;
@@ -53,6 +65,7 @@ export function currentCampaignRevision(level: CampaignLevelId): CampaignDefinit
 }
 
 export function hasCampaignDefinition(level: CampaignLevelId, revision: CampaignDefinitionRevision): boolean {
+  if (revision === LATE_CAMPAIGN_REVISION) return Object.hasOwn(LATE_CAMPAIGN_OPENINGS, level);
   if (revision === LEGACY_CAMPAIGN_REVISION) return Object.hasOwn(LEGACY_CAMPAIGN_LEVELS, level);
   if (revision === REVISED_CAMPAIGN_REVISION) return isRevisedCampaignLevel(level);
   if (revision === CAMPAIGN_GOALS_REVISION) return Object.hasOwn(CAMPAIGN_REVISION_3_GOALS, level);
@@ -68,7 +81,12 @@ export function campaignDefinition(
   level: CampaignLevelId, revision = currentCampaignRevision(level),
 ): CampaignDefinition {
   if (!hasCampaignDefinition(level, revision)) throw new Error('Unknown campaign level or definition revision');
-  if (revision === LEGACY_CAMPAIGN_REVISION) return LEGACY_CAMPAIGN_LEVELS[level];
+  if (revision === LEGACY_CAMPAIGN_REVISION) return LEGACY_CAMPAIGN_LEVELS[level as PreExpansionCampaignLevelId];
+  if (revision === LATE_CAMPAIGN_REVISION) {
+    const lateLevel = level as LateCampaignLevelId;
+    const { goals, moveBudget } = LATE_CAMPAIGN_TUNING[lateLevel];
+    return { goals, moveBudget, ...LATE_CAMPAIGN_OPENINGS[lateLevel]! };
+  }
   const authoredLevel = level as RevisedCampaignLevel;
   const opening = CAMPAIGN_OPENINGS[authoredLevel];
   if (!opening) throw new Error('Missing authored campaign opening for Level ' + level);
@@ -88,6 +106,10 @@ export function campaignPolicy(level: CampaignLevelId, revision: CampaignDefinit
   readonly colors: readonly CampaignColor[];
   readonly refillRerolls: RefillRerolls;
 } {
+  if (revision === LATE_CAMPAIGN_REVISION && isLateCampaignLevel(level)) {
+    const { excludedColor } = LATE_CAMPAIGN_TUNING[level];
+    return { colors: DEFAULT_COLORS.filter(color => color !== excludedColor), refillRerolls: 1 };
+  }
   const size = revision !== LEGACY_CAMPAIGN_REVISION && isRevisedCampaignLevel(level)
     ? CAMPAIGN_TUNING[level].paletteSize : 6;
   return { colors: DEFAULT_COLORS.slice(0, size), refillRerolls: 1 };
@@ -99,6 +121,10 @@ export const CAMPAIGN_LEVELS: Readonly<Record<CampaignLevelId, CampaignDefinitio
     const level = Number(key) as CampaignLevelId;
     return [level, campaignDefinition(level)];
   })),
+  ...Object.fromEntries(Object.keys(LATE_CAMPAIGN_OPENINGS).map(key => {
+    const level = Number(key) as LateCampaignLevelId;
+    return [level, campaignDefinition(level)];
+  })) as Record<LateCampaignLevelId, CampaignDefinition>,
 };
 
 export function campaignOpeningCue(state: CampaignAttempt): CampaignCue | undefined {

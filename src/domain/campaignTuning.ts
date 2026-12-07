@@ -1,6 +1,6 @@
-import type { CampaignColor, CampaignGoal, CampaignLevelId } from './campaignLevels';
+import type { CampaignColor, CampaignGoal, PreExpansionCampaignLevelId } from './campaignLevels';
 
-export type CampaignIcePlacement = 'edge' | 'interior' | 'shared-row' | 'shared-column' | 'separate-lines';
+export type CampaignIcePlacement = 'edge' | 'interior' | 'shared-row' | 'shared-column' | 'separate-lines' | 'two-rows-two-columns';
 type CueTarget = { readonly color: CampaignColor } | { readonly thaw: true } | { readonly star: true };
 
 export interface CampaignTuning {
@@ -13,7 +13,7 @@ export interface CampaignTuning {
   readonly cue?: CueTarget & { readonly message: string };
 }
 
-export type RevisedCampaignLevel = Exclude<CampaignLevelId, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15>;
+export type RevisedCampaignLevel = Exclude<PreExpansionCampaignLevelId, 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15>;
 
 const color = (color: CampaignColor, target: number): CampaignGoal => ({ color, target });
 const points = (target: number): CampaignGoal => ({ kind: 'points', target });

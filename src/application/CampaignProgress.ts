@@ -4,9 +4,10 @@ import {
 } from '../domain/index';
 import {
   campaignDefinition, campaignPolicy, hasCampaignDefinition, isCampaignDefinitionRevision,
-  LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION,
+  LATE_CAMPAIGN_REVISION, LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION,
   type CampaignDefinition, type CampaignDefinitionRevision,
 } from '../domain/campaignDifficulty';
+import { PRE_EXPANSION_LAST_LEVEL } from '../domain/campaignLevels';
 
 export const CAMPAIGN_SAVE_VERSION = 2;
 
@@ -243,9 +244,10 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
       (attemptCosmeticWrites > 0 && !wardrobe.bowTieOwned)) corrupt();
 
   if (value.attempt === null) {
-    // The original finale saved a continuation after Level 5 without an active board.
-    if ((value.clearedThrough !== LEGACY_LAST_LEVEL && value.clearedThrough !== LAST_CAMPAIGN_LEVEL) ||
-        definitionRevision > REVISED_CAMPAIGN_REVISION || attemptCosmeticWrites !== 0) corrupt();
+    const historicalEnd = (value.clearedThrough === LEGACY_LAST_LEVEL || value.clearedThrough === PRE_EXPANSION_LAST_LEVEL) &&
+      definitionRevision <= REVISED_CAMPAIGN_REVISION;
+    const currentEnd = value.clearedThrough === LAST_CAMPAIGN_LEVEL && definitionRevision === LATE_CAMPAIGN_REVISION;
+    if ((!historicalEnd && !currentEnd) || attemptCosmeticWrites !== 0) corrupt();
   } else {
     validateAttempt(value.attempt, value.revision, value.clearedThrough, attemptCosmeticWrites, definitionRevision);
   }

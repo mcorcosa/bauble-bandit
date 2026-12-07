@@ -7,7 +7,9 @@ export async function withCampaignDomain(run) {
     const difficulty = await server.ssrLoadModule('/src/domain/campaignDifficulty.ts');
     const tuning = await server.ssrLoadModule('/src/domain/campaignTuning.ts');
     const openings = await server.ssrLoadModule('/src/domain/campaignOpenings.ts');
-    return await run({ ...domain, ...difficulty, ...tuning, ...openings });
+    const lateTuning = await server.ssrLoadModule('/src/domain/campaignLateTuning.ts');
+    const lateOpenings = await server.ssrLoadModule('/src/domain/campaignLateOpenings.ts');
+    return await run({ ...domain, ...difficulty, ...tuning, ...openings, ...lateTuning, ...lateOpenings });
   } finally {
     await server.close();
   }

@@ -7,9 +7,21 @@ import { campaignDecisionSeed, campaignSimulationPolicies as policies, simulateC
 const { values } = parseArgs({ options: {
   attempts: { type: 'string', default: '24' },
   seed: { type: 'string', default: '240531' },
+  range: { type: 'string', default: '16-50' },
+  help: { type: 'boolean' },
 } });
+if (values.help) {
+  console.log('Usage: npm run campaign:difficulty -- [--range START-END] [--attempts 1..1000] [--seed 1..4294967295]');
+  console.log('The default range is 16-50. Use --range 51-100 to sample the expansion with both decision policies.');
+  process.exit(0);
+}
 const attemptsPerLevelPerPolicy = Number(values.attempts);
 const seed = Number(values.seed);
+const range = /^(\d+)-(\d+)$/.exec(values.range);
+if (!range) throw new Error('Use an inclusive level range, for example --range 51-100');
+const startLevel = Number(range[1]);
+const endLevel = Number(range[2]);
+if (startLevel < 1 || startLevel > endLevel) throw new Error('The range must start at Level 1 or later and end at or after its start');
 if (!Number.isSafeInteger(attemptsPerLevelPerPolicy) || attemptsPerLevelPerPolicy < 1 || attemptsPerLevelPerPolicy > 1000 ||
     !Number.isInteger(seed) || seed < 1 || seed > 0xffffffff) throw new Error('Use --attempts 1..1000 and --seed 1..4294967295');
 
@@ -19,8 +31,9 @@ const directory = new URL('../scratch/campaign-difficulty/' + runId + '/', impor
 
 const mean = values => values.reduce((total, value) => total + value, 0) / values.length;
 const results = await withCampaignDomain(async domain => {
+  if (endLevel > domain.LAST_CAMPAIGN_LEVEL) throw new Error('The range goes past Level ' + domain.LAST_CAMPAIGN_LEVEL);
   const rows = [], aggregates = [], definitions = [];
-  for (let level = 16; level <= domain.LAST_CAMPAIGN_LEVEL; level++) {
+  for (let level = startLevel; level <= endLevel; level++) {
     const revision = domain.currentCampaignRevision(level);
     const definition = domain.campaignDefinition(level, revision);
     const { colors, refillRerolls } = domain.campaignPolicy(level, revision);
@@ -59,7 +72,7 @@ writeFileSync(new URL('attempts.jsonl', directory), results.rows.map(row => JSON
 writeFileSync(new URL('summary.json', directory), JSON.stringify({
   schemaVersion: 1, runId, mode: 'simulation-proxy',
   startedAt: start.toISOString(), finishedAt: new Date().toISOString(),
-  config: { seed, attemptsPerLevelPerPolicy, levels: [16, 50], policies, decisionRng: 'xorshift32 / per-level per-attempt paired seeds',
+  config: { seed, attemptsPerLevelPerPolicy, levels: [startLevel, endLevel], policies, decisionRng: 'xorshift32 / per-level per-attempt paired seeds',
     shifts: 'All 60 distinct row/column and nonzero offset combinations; only currently legal shifts are considered.',
     node: process.version, definitions: results.definitions },
   aggregates: results.aggregates,

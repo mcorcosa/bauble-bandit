@@ -191,13 +191,15 @@ export function isLineLocked(board: Board, line: Pick<Shift, 'axis' | 'index'>):
 export function legalMoves(board: Board): readonly Shift[] {
   assertBoard(board, true);
   if (findMatches(board).length) throw new Error('Legal move search requires a stable board');
-  const moves: Shift[] = [];
+  return [...matchingShifts(board)];
+}
+
+function* matchingShifts(board: Board): Generator<Shift> {
   for (const axis of ['row', 'column'] as const) for (let index = 0; index < SIZE; index++) for (let offset = 1; offset < SIZE; offset++) {
     const move = { axis, index, offset };
     if (isLineLocked(board, move)) continue;
-    if (findMatches(shiftBoard(board, move)).length) moves.push(move);
+    if (findMatches(shiftBoard(board, move)).length) yield move;
   }
-  return moves;
 }
 
 function diff(type: ResolutionEvent['type'], before: Board, after: Board, cascade = 0): ResolutionEvent {
@@ -383,8 +385,10 @@ export function attemptCampaignShift(state: CampaignAttempt, shift: Shift): Camp
   }
 
   const policy = campaignPolicy(state.level, campaignAttemptRevision(state));
+  // The shared resolver takes a nine-color palette and draws only from its active prefix.
+  const colors = [...policy.colors, ...DEFAULT_COLORS.filter(color => !policy.colors.includes(color))];
   const resolved = resolveShift(state, shift, {
-    colors: DEFAULT_COLORS, activeColors: policy.colors.length, refillRerolls: policy.refillRerolls,
+    colors, activeColors: policy.colors.length, refillRerolls: policy.refillRerolls,
   });
   if (!resolved.accepted) {
     return { ...resolved, state };
@@ -403,7 +407,7 @@ export function attemptCampaignShift(state: CampaignAttempt, shift: Shift): Camp
   let outcome: CampaignOutcome = { status: 'playing' };
   if (goals.every(goal => goal.collected >= goal.target)) outcome = { status: 'won' };
   else if (movesRemaining === 0) outcome = { status: 'retry', reason: 'out-of-moves' };
-  else if (isGameOver(resolved.state.board)) outcome = { status: 'retry', reason: 'no-legal-shifts' };
+  else if (matchingShifts(resolved.state.board).next().done) outcome = { status: 'retry', reason: 'no-legal-shifts' };
 
   return {
     accepted: true,

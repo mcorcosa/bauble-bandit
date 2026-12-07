@@ -1,0 +1,27 @@
+{
+    "level": 100, "budget": 25, "targets": [["stars",3],["points",15000]],
+    "moves": [
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":1,"offset":-1}
+    ],
+    "collected": [3,15088]
+  }

@@ -7,9 +7,10 @@ import {
   type CampaignAttempt, type CampaignColor, type CampaignLevelId, type Piece, type Shift,
 } from '../../src/domain/index';
 import {
-  campaignAttemptRevision, campaignDefinition, campaignOpeningCue, campaignPolicy, currentCampaignRevision,
+  campaignAttemptRevision, campaignDefinition, campaignOpeningCue, campaignPolicy, currentCampaignRevision, LATE_CAMPAIGN_REVISION,
   hasCampaignDefinition, CAMPAIGN_DEBUT_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, REVISED_CAMPAIGN_REVISION,
 } from '../../src/domain/campaignDifficulty';
+import type { LateCampaignLevelId } from '../../src/domain/campaignLevels';
 import { CAMPAIGN_TUNING, type RevisedCampaignLevel } from '../../src/domain/campaignTuning';
 import replays from './campaign-winning-replays.json';
 import archivedMixed from './campaign-mixed-revision-2.json';
@@ -18,6 +19,7 @@ import archivedDebuts from './campaign-debut-revision-archive.json';
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 function accepted(state: CampaignAttempt, shift: Shift) {
   const turn = attemptCampaignShift(state, shift);
@@ -29,8 +31,8 @@ function clearedByCascade(turn: ReturnType<typeof accepted>): string[][] {
   return turn.events.filter(event => event.type === 'clear').map(event => event.removed.map(piece => piece.color));
 }
 
-test('all 50 levels have a distinct six-by-six opening and one winning replay', () => {
-  const levels = Array.from({ length: 50 }, (_, index) => index + 1);
+test('all 100 levels have a distinct six-by-six opening and one winning replay', () => {
+  const levels = Array.from({ length: 100 }, (_, index) => index + 1);
   expect(LAST_CAMPAIGN_LEVEL).toBe(levels.length);
   expect(Object.keys(CAMPAIGN_LEVELS).map(Number)).toEqual(levels);
   expect(replays.map(({ level }) => level)).toEqual(levels);
@@ -63,7 +65,7 @@ test.each(replays)('L$level opens stable and replays to a win inside its move bu
   let state = opening;
   moves.forEach((move, index) => {
     expect(Math.abs(move.offset)).toBeGreaterThan(0);
-    expect(Math.abs(move.offset)).toBeLessThanOrEqual(level === 47 ? 3 : 1);
+    expect(Math.abs(move.offset)).toBeLessThanOrEqual(level === 47 || level > 50 ? 3 : 1);
     const turn = accepted(state, move as Shift);
     expect(turn.state.movesRemaining).toBe(budget - index - 1);
     expect(turn.state.outcome.status).toBe(index === moves.length - 1 ? 'won' : 'playing');
@@ -96,7 +98,6 @@ test.each(replays)('L$level opens stable and replays to a win inside its move bu
 });
 
 test('preserves the exact accepted Level 1–15 definitions and proof entries', () => {
-  const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   expect(hash(Object.values(CAMPAIGN_LEVELS).slice(0, 15))).toBe('4b8660564791112c844b59c3a426e3629e52ba7692edcbb69f4abaaa765d2d5a');
   expect(hash(replays.slice(0, 15))).toBe('0a0c97319a825e4e47c370503277b5901a675ef9fd5c054c3e14c6c62575dd45');
 });
@@ -246,7 +247,8 @@ test('Level 16–50 tuning matches every approved plan row in objective order', 
     .filter(([, level]) => Number(level) >= 16 && Number(level) <= 50);
   const palettes = ['', '', '', '', '', '', '', '7 with cyan', '8 with pink', 'All 9'];
   const placements = { edge: 'edge', interior: 'interior', 'shared-row': 'one row',
-    'shared-column': 'one column', 'separate-lines': 'distinct rows and columns' };
+    'shared-column': 'one column', 'separate-lines': 'distinct rows and columns',
+    'two-rows-two-columns': 'two rows and two columns' };
   const title = (color: string) => color[0].toUpperCase() + color.slice(1);
   expect(rows).toHaveLength(35);
   for (const [, id, palette, frozen, goals, budget] of rows) {
@@ -274,6 +276,99 @@ test('Level 16–50 tuning matches every approved plan row in objective order', 
 const rowAt = (index: number) => Math.floor(index / SIZE);
 const colAt = (index: number) => index % SIZE;
 const isEdge = (index: number) => [rowAt(index), colAt(index)].some(lane => lane === 0 || lane === SIZE - 1);
+
+test('all 97 pre-expansion definitions and the first 50 replay entries match the captured baseline', () => {
+  const definitions = Array.from({ length: 50 }, (_, index) => {
+    const level = (index + 1) as CampaignLevelId;
+    return {
+      level, current: currentCampaignRevision(level),
+      revisions: ([1, 2, 3, 4, 5] as const).filter(revision => hasCampaignDefinition(level, revision))
+        .map(revision => [revision, campaignDefinition(level, revision), campaignPolicy(level, revision)]),
+    };
+  });
+  expect(hash(definitions)).toBe('9539c9b8f6ce315f0a92af91fd62061de93ea7339634682f211807d010850649');
+  expect(hash(replays.slice(0, 50))).toBe('5ecebc783f17204c342c06540064c0d5fd6ab85b286f96bb77b0f013ffaed383');
+});
+
+test('Levels 51–100 keep the planned palettes, ice placement, star counts, objective order and budgets', () => {
+  const plan = readFileSync(new URL('../../docs/handoff/campaign-100-plan.md', import.meta.url), 'utf8');
+  const rows = [...plan.matchAll(/^\| (\d+) \| (.+?) \| (.+?) \| (.+?) \| (\d+) \|$/gm)]
+    .filter(([, level]) => Number(level) > 50);
+  const allColors = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'cyan', 'pink', 'gray'];
+  const calibratedScores: Partial<Record<LateCampaignLevelId, number>> = {
+    56: 11000, 59: 14000, 66: 13500, 68: 15000, 70: 13000, 76: 15000,
+    79: 11200, 80: 13500, 84: 14500, 98: 15000, 100: 15000,
+  };
+  const title = (color: string) => color[0].toUpperCase() + color.slice(1);
+  const candidateMoves = (state: CampaignAttempt) => legalMoves(state.board).filter(shift => shift.offset === 1 || shift.offset === 5);
+  expect(rows).toHaveLength(50);
+  for (const [, id, palette, frozen, specification, budget] of rows) {
+    const level = Number(id) as LateCampaignLevelId;
+    const { goals, locked = [], starred = [], moveBudget } = campaignDefinition(level);
+    expect(currentCampaignRevision(level), id).toBe(LATE_CAMPAIGN_REVISION);
+    expect(hasCampaignDefinition(level, REVISED_CAMPAIGN_REVISION), id).toBe(false);
+    expect(campaignPolicy(level, LATE_CAMPAIGN_REVISION).colors, id)
+      .toEqual(allColors.filter(color => palette !== '8 without ' + color));
+    expect(moveBudget, id).toBe(Number(budget));
+    const actualGoals = goals.map(goal => {
+      if (goal.kind === 'points') return goal.target.toLocaleString('en') + ' points';
+      if (goal.kind === 'stars') return 'Collect ' + goal.target + ' stars (' + starred.length + ' marked at start)';
+      return title(goal.color!) + ' ×' + goal.target;
+    });
+    const calibrated = calibratedScores[level];
+    expect(actualGoals, id).toEqual(specification.split(' + ').map(goal =>
+      calibrated !== undefined && goal.endsWith(' points') ? calibrated.toLocaleString('en') + ' points' : goal));
+    expect(starred.length, id).toBe(goals.some(goal => goal.kind === 'stars') ? Number(/\((\d+) marked/.exec(specification)![1]) : 0);
+
+    const start = createCampaignAttempt(level);
+    const changes = candidateMoves(start).map(shift => accepted(start, shift));
+    expect(changes.filter(turn => turn.state.outcome.status !== 'retry').length, id).toBeGreaterThanOrEqual(2);
+    const ice = /^(\d) · (.+) \((.*)\)$/.exec(frozen);
+    if (!ice) {
+      expect(locked, id).toEqual([]);
+      continue;
+    }
+    expect(locked.map(index => title(start.board.pieces['p' + index].color)), id).toEqual(ice[2].split(', '));
+    expect(locked.every(index => !starred.includes(index)), id).toBe(true);
+    const rows = new Set(locked.map(rowAt)).size;
+    const columns = new Set(locked.map(colAt)).size;
+    const placement = ice[3];
+    if (locked.length === 1) expect(isEdge(locked[0]), id).toBe(placement === 'edge');
+    else if (placement === 'one row') expect([rows, columns], id).toEqual([1, locked.length]);
+    else if (placement === 'one column') expect([rows, columns], id).toEqual([locked.length, 1]);
+    else if (placement === 'two rows and two columns') expect([rows, columns], id).toEqual([2, 2]);
+    else expect([rows, columns], id).toEqual([locked.length, locked.length]);
+
+    for (const index of locked) {
+      expect(attemptCampaignShift(start, row(rowAt(index), 1)), id).toMatchObject({ accepted: false, state: start, reason: 'locked' });
+      expect(attemptCampaignShift(start, column(colAt(index), 1)), id).toMatchObject({ accepted: false, state: start, reason: 'locked' });
+    }
+    const [opener, ...followUps] = replays[level - 1].moves as Shift[];
+    const first = accepted(start, opener);
+    expect(first.events.find(event => event.type === 'clear')!.removed.some(piece => piece.locked), id).toBe(true);
+    const won = followUps.reduce((state, shift) => accepted(state, shift).state, first.state);
+    expect(Object.values(won.board.pieces).some(piece => piece.locked), id).toBe(false);
+  }
+});
+
+test('Level 100 visibly thaws on the first swipe and both distinct follow-ups win', () => {
+  const alternate = JSON.parse(readFileSync(new URL('./campaign-finale-replay.json', import.meta.url), 'utf8')) as typeof replays[number];
+  const primary = replays[99];
+  expect(alternate.moves[0]).toEqual(primary.moves[0]);
+  expect(alternate.moves[1]).not.toEqual(primary.moves[1]);
+  const opening = createCampaignAttempt(100);
+  const first = accepted(opening, alternate.moves[0] as Shift);
+  expect(first.events.find(event => event.type === 'clear')!.removed.some(piece => piece.locked)).toBe(true);
+  let state = first.state;
+  for (const [index, move] of alternate.moves.slice(1).entries()) {
+    state = accepted(state, move as Shift).state;
+    expect(state.outcome.status).toBe(index === alternate.moves.length - 2 ? 'won' : 'playing');
+  }
+  expect(state.movesRemaining).toBeGreaterThanOrEqual(0);
+  expect(state.goals.map(goal => goal.collected)).toEqual(alternate.collected);
+  expect(Object.values(state.board.pieces).some(piece => piece.locked)).toBe(false);
+});
+
 const iceLevels = Object.entries(CAMPAIGN_TUNING).filter(([, tuning]) => tuning.ice)
   .map(([level, tuning]) => ({ level: Number(level) as RevisedCampaignLevel, ice: tuning.ice! }));
 

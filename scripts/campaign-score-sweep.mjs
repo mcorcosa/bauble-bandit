@@ -6,12 +6,18 @@ import { campaignDecisionSeed, campaignSimulationPolicies as policies, simulateC
 
 const { values } = parseArgs({ options: {
   focus: { type: 'boolean', default: false },
+  expansion: { type: 'boolean', default: false },
+  attempts: { type: 'string', default: '24' },
+  level: { type: 'string' },
   'holdout-seed': { type: 'string', default: '732451' },
 } });
 const sampleSeeds = { baseline: 240531, holdout: Number(values['holdout-seed']) };
 if (!Number.isInteger(sampleSeeds.holdout) || sampleSeeds.holdout < 1 || sampleSeeds.holdout > 0xffffffff ||
     sampleSeeds.holdout === sampleSeeds.baseline) throw new Error('Use a distinct nonzero uint32 --holdout-seed');
-const attemptsPerPolicy = 24;
+const attemptsPerPolicy = Number(values.attempts);
+if (!Number.isInteger(attemptsPerPolicy) || attemptsPerPolicy < 1 || attemptsPerPolicy > 1000) {
+  throw new Error('Use --attempts 1..1000');
+}
 const wide = {
   24: { sourceRevision: 2, targets: [3600, 6500, 7500, 8000, 8500, 9000, 9500, 10000, 10500, 11000, 11500, 12000, 13000, 14000] },
   28: { sourceRevision: 2, targets: [5200, 8000, 9000, 9500, 10000, 10500, 11000, 11500, 12000, 12500, 13000, 14000, 15500, 17000] },
@@ -24,8 +30,25 @@ const focus = {
   45: { sourceRevision: 2, targets: [6800, 10000, 10500, 11000] },
   49: { sourceRevision: 3, targets: [7400, 12000, 12500, 13000, 13500] },
 };
-const levels = values.focus ? focus : wide;
-const config = { candidateRevision: 4, sampleSeeds, attemptsPerPolicy, levels, policies };
+const expansion = {
+  56: [7600, 11000, 11500, 12300],
+  59: [7800, 13500, 14000, 15000],
+  66: [8200, 13500, 14000, 15000],
+  68: [8600, 15000, 16500, 17500],
+  70: [8800, 13000, 14000, 15000],
+  76: [9200, 14000, 15000, 16000],
+  79: [9400, 11200, 12000, 13500, 15000, 16000],
+  80: [9600, 13500, 15000, 16000],
+  84: [9700, 14500, 16000, 17500],
+  88: [10300, 13000, 14500, 16000],
+  98: [11300, 15000, 16500, 18000],
+  100: [12000, 15000, 16500, 18000],
+};
+const available = values.expansion ? Object.fromEntries(Object.entries(expansion)
+  .map(([level, targets]) => [level, { sourceRevision: 6, targets }])) : values.focus ? focus : wide;
+if (values.level !== undefined && !Object.hasOwn(available, values.level)) throw new Error('No score sweep for Level ' + values.level);
+const levels = values.level === undefined ? available : { [values.level]: available[values.level] };
+const config = { candidateRevision: values.expansion ? 6 : 4, sampleSeeds, attemptsPerPolicy, levels, policies };
 const runId = new Date().toISOString().replaceAll(/[:.]/g, '-') + '-' + randomUUID();
 const outputRoot = new URL('../scratch/campaign-score-tuning/', import.meta.url);
 mkdirSync(outputRoot, { recursive: true });

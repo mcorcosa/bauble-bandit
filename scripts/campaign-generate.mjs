@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { oneCellShifts, randomSource, withCampaignDomain } from './campaign-local.mjs';
-import { simulateCampaignAttempt } from './campaign-simulate.mjs';
+import { campaignDecisionSeed, simulateCampaignAttempt } from './campaign-simulate.mjs';
 
 const root = new URL('../', import.meta.url);
 const fixturePath = new URL('tests/domain/campaign-winning-replays.json', root);
@@ -11,14 +11,19 @@ const continuationArchives = [
   'tests/domain/campaign-debut-revision-archive.json',
 ];
 const openingsPath = new URL('src/domain/campaignOpenings.ts', root);
+const lateOpeningsPath = new URL('src/domain/campaignLateOpenings.ts', root);
+const finalePath = new URL('tests/domain/campaign-finale-replay.json', root);
+const priorLastLevel = 50;
 const level47 = { openingSeed: 0x47f3a90d, pilotSeed: 0x47b0ad31, limit: 48, trials: 10, minimumPilotWins: 6, stopAtWins: 8, extraGoalWeight: 2 };
 const config = { seed: 0xf043ae35, candidates: 320, lateCandidates: 640, rollouts: 16, branchWidth: 3, level47 };
 const mode = process.argv[2] ?? '--verify';
 const selected = process.argv[3] === undefined ? undefined : Number(process.argv[3].replace(/^--level=/, ''));
 const fixedMode = mode === '--verify-fixed' || mode === '--update-goals';
-if ((!fixedMode && !['--verify', '--write'].includes(mode)) ||
-    (selected !== undefined && (!Number.isInteger(selected) || selected < (fixedMode ? 1 : 16) || selected > 50))) {
-  throw new Error('Use --verify, --write, --verify-fixed or --update-goals, optionally followed by --level=N');
+const lateMode = ['--write-expansion', '--resume-expansion', '--refine-expansion', '--pilot-expansion'].includes(mode);
+if ((!fixedMode && !lateMode && !['--verify', '--write'].includes(mode)) ||
+    (selected !== undefined && (!Number.isInteger(selected) || selected < (fixedMode ? 1 : lateMode ? 51 : 16) ||
+      selected > (fixedMode || lateMode ? 100 : priorLastLevel)))) {
+  throw new Error('Use --verify, --write, --verify-fixed, --update-goals, --write-expansion, --resume-expansion, --refine-expansion or --pilot-expansion, optionally followed by --level=N');
 }
 const original = readFileSync(fixturePath, 'utf8');
 const existingProofs = JSON.parse(original);
@@ -29,6 +34,7 @@ const archivedContinuations = new Map(continuationArchives.flatMap(path => JSON.
 const scratch = new URL('scratch/campaign-progression-generation/', root);
 const searchPath = new URL('search.json', scratch);
 mkdirSync(scratch, { recursive: true });
+const lateScratch = new URL('scratch/campaign-51-100-authoring/', root);
 
 const row = index => Math.floor(index / 6);
 const column = index => index % 6;
@@ -36,6 +42,8 @@ const boundary = index => [row(index), column(index)].some(lane => lane === 0 ||
 const pick = (items, random) => items[Math.floor(random() * items.length)];
 const remaining = (state, kind) => state.goals.some(goal => goal.kind === kind && goal.collected < goal.target);
 const sameShift = (a, b) => a.axis === b.axis && a.index === b.index && a.offset === b.offset;
+const multiCellShifts = oneCellShifts.filter(shift => shift.offset === 1).flatMap(shift =>
+  [-2, 2, 3].map(offset => ({ ...shift, offset })));
 
 function makesTriple(cells, start, color) {
   const found = new Set([start]);
@@ -56,8 +64,20 @@ function makesTriple(cells, start, color) {
 
 function chooseIce(cells, ice, random) {
   if (!ice) return [];
-  const [colorA, colorB] = ice.colors;
+  const [colorA, colorB, colorC] = ice.colors;
   const first = cells.flatMap((color, index) => color === colorA ? [index] : []);
+  if (colorC) {
+    const choices = [first, ...[colorB, colorC].map(color =>
+      cells.flatMap((cell, index) => cell === color ? [index] : []))];
+    const triples = choices[0].flatMap(a => choices[1].flatMap(b => choices[2].flatMap(c => {
+      const positions = [a, b, c];
+      const rows = new Set(positions.map(row)).size, columns = new Set(positions.map(column)).size;
+      const fits = ice.placement === 'shared-row' ? rows === 1 :
+        ice.placement === 'two-rows-two-columns' ? rows === 2 && columns === 2 : rows === 3 && columns === 3;
+      return fits ? [positions] : [];
+    })));
+    return pick(triples, random);
+  }
   if (!colorB) {
     const choices = first.filter(index => boundary(index) === (ice.placement === 'edge'));
     return choices.length ? [pick(choices, random)] : undefined;
@@ -71,8 +91,8 @@ function chooseIce(cells, ice, random) {
   return pick(pairs, random);
 }
 
-function firstMatches(domain, state) {
-  return oneCellShifts.flatMap(shift => {
+function firstMatches(domain, state, shifts = oneCellShifts) {
+  return shifts.flatMap(shift => {
     if (domain.isLineLocked(state.board, shift)) return [];
     const board = domain.shiftBoard(state.board, shift);
     const pieces = domain.findMatches(board).map(id => board.pieces[id]);
@@ -90,7 +110,7 @@ function cueFor(state, choice, rule) {
 }
 
 function candidate(domain, level, tuning, random, extraGoalWeight = 0) {
-  const revision = domain.REVISED_CAMPAIGN_REVISION;
+  const revision = level > priorLastLevel ? domain.LATE_CAMPAIGN_REVISION : domain.REVISED_CAMPAIGN_REVISION;
   const { colors } = domain.campaignPolicy(level, revision);
   const favorite = tuning.goals.flatMap(goal => goal.color ? [goal.color] : []);
   const weights = [...colors, ...Array.from({ length: 1 + extraGoalWeight }, () => favorite).flat()];
@@ -156,18 +176,21 @@ function progressGain(before, after) {
     (goal.kind === 'points' ? 1200 : goal.kind === 'stars' ? 0.21 : 4), 0);
 }
 
-function rollout(domain, start, random) {
+function rollout(domain, start, random, prefix = []) {
   let state = start.result.state;
-  const moves = [start.shift];
+  const moves = [...prefix, start.shift];
+  const late = state.level > priorLastLevel;
   while (state.outcome.status === 'playing') {
-    const candidates = firstMatches(domain, state);
+    const shortSwipes = firstMatches(domain, state);
+    const candidates = late && state.level !== 100 ? [...shortSwipes, ...firstMatches(domain, state, multiCellShifts)] : shortSwipes;
     if (!candidates.length) return;
     const urgency = remaining(state, 'stars');
     const ranked = candidates.map(({ shift, pieces }) => ({
       shift, weight: pieces.reduce((weight, piece) => weight + .13 +
         (piece.locked ? 1.7 : 0) + (piece.starred && urgency ? 4.7 : 0) +
-        (state.goals.some(goal => goal.color === piece.color && goal.collected < goal.target) ? .65 : 0), random() * 1.9),
-    })).sort((a, b) => b.weight - a.weight).slice(0, config.branchWidth);
+        (state.goals.some(goal => goal.color === piece.color && goal.collected < goal.target) ? late ? 1.2 : .65 : 0),
+      random() * 1.9 - (late && Math.abs(shift.offset) > 1 ? .35 : 0)),
+    })).sort((a, b) => b.weight - a.weight).slice(0, late ? 5 : config.branchWidth);
     const turns = ranked.map(({ shift }) => {
       const result = domain.attemptCampaignShift(state, shift);
       const next = result.state;
@@ -205,6 +228,100 @@ function generateLevel(domain, level) {
   }
   if (!nearest) throw new Error('No winning candidate in bounded search for Level ' + level);
   return nearest;
+}
+
+function findLateProof(domain, level, fixedOpening) {
+  const tuning = domain.LATE_CAMPAIGN_TUNING[level];
+  const seed = (config.seed ^ Math.imul(level, 0x9e3779b9)) >>> 0;
+  const random = randomSource(seed);
+  const openingFor = authored => domain.createCampaignOpeningAttempt(level, domain.LATE_CAMPAIGN_REVISION, {
+    ...tuning, ...authored,
+  });
+  const limit = fixedOpening ? 1 : 1000;
+  const rollouts = fixedOpening ? 160 : 16;
+  const colorGoals = tuning.goals.filter(goal => goal.color).length;
+  const startFrom = (state, shift) => ({ shift, result: domain.attemptCampaignShift(state, shift) });
+  const alive = ({ result }) => result.accepted && result.state.outcome.status !== 'retry';
+  const thaw = ({ result }) => result.events.some(event =>
+    event.type === 'clear' && event.removed.some(piece => piece.locked));
+  const checkpoint = evidence => writeFileSync(new URL('level-' + level + '.json', lateScratch),
+    JSON.stringify(evidence, null, 2) + '\n');
+  let bestPair;
+  const distanceFromMargin = proof => Math.abs(proof.budget - proof.moves.length - 4);
+
+  for (let index = 0; index < limit; index++) {
+    const opening = fixedOpening ? { authored: fixedOpening, state: openingFor(fixedOpening) } :
+      candidate(domain, level, tuning, random, colorGoals >= 2 ? Math.min(colorGoals, 1 + Math.floor(index / 16)) : 0);
+    if (!opening) continue;
+    const { authored, state } = opening;
+    const starts = opening.starts ?? firstMatches(domain, state).map(({ shift }) => startFrom(state, shift))
+      .filter(start => alive(start) && (!tuning.ice || thaw(start)));
+    if (!starts.length) continue;
+
+    for (let trial = 0; trial < rollouts; trial++) {
+      const start = pick(starts, random);
+      if (level === 100 && !thaw(start)) continue;
+      const result = rollout(domain, start, random);
+      if (!result) continue;
+      const proof = proofForOpening(domain, state, result.moves);
+      const evidence = { seed, candidate: index + 1, rollout: trial + 1, authored, proof };
+      if (!bestPair) checkpoint(evidence);
+      if (level !== 100) return evidence;
+
+      const followUps = firstMatches(domain, start.result.state)
+        .filter(({ shift }) => !sameShift(shift, result.moves[1]))
+        .map(({ shift }) => startFrom(start.result.state, shift)).filter(alive);
+      for (let branch = 0; branch < followUps.length * 4; branch++) {
+        const alternate = rollout(domain, followUps[branch % followUps.length], random, [start.shift]);
+        if (!alternate) continue;
+        const finale = proofForOpening(domain, state, alternate.moves);
+        const distance = distanceFromMargin(proof) + distanceFromMargin(finale);
+        if (!bestPair || distance < bestPair.distance) {
+          bestPair = { ...evidence, finale, distance };
+          checkpoint(bestPair);
+        }
+        if (!fixedOpening || bestPair.distance <= 1) return bestPair;
+      }
+      if (bestPair && trial + 1 >= bestPair.rollout + 24) return bestPair;
+    }
+  }
+  if (bestPair) return bestPair;
+  throw new Error('No qualifying proof in bounded search for Level ' + level);
+}
+
+// Pilot the measured color and star outliers on fresh boards with the same plan constraints.
+const pilotLevels = [51, 57, 77, 85, 86, 87, 90, 93, 95, 97, 99];
+function pilotLateOpening(domain, level) {
+  const tuning = domain.LATE_CAMPAIGN_TUNING[level];
+  const seed = (0xd66c568b ^ Math.imul(level, 0x9e3779b9)) >>> 0;
+  const random = randomSource(seed);
+  const policy = 'visible-goal-greedy';
+  const pilotSeeds = Array.from({ length: 8 }, (_, index) => campaignDecisionSeed(145901, level, index));
+  const minimumWins = level === 51 ? 5 : 3;
+  const colorGoals = tuning.goals.filter(goal => goal.color).length;
+  const tested = [];
+  let best;
+  const [candidateLimit, pilotLimit, extraGoalWeight] = level === 77 ? [1200, 140, 5] : [450, 60, Math.min(3, colorGoals + 1)];
+  for (let index = 0; index < candidateLimit && tested.length < pilotLimit; index++) {
+    const opening = candidate(domain, level, tuning, random, extraGoalWeight);
+    if (!opening) continue;
+    const wins = pilotSeeds.filter(decisionSeed =>
+      simulateCampaignAttempt(domain, opening.state, policy, decisionSeed).outcome.status === 'won').length;
+    tested.push({ candidate: index + 1, wins });
+    if (wins < minimumWins) continue;
+    for (let trial = 0; trial < 12; trial++) {
+      const solved = rollout(domain, pick(opening.starts, random), random);
+      if (!solved) continue;
+      const proof = proofForOpening(domain, opening.state, solved.moves);
+      best = { seed, candidate: index + 1, rollout: trial + 1, authored: opening.authored, proof, wins };
+      writeFileSync(new URL('level-' + level + '.json', lateScratch), JSON.stringify(best, null, 2) + '\n');
+      break;
+    }
+    if (best) break;
+  }
+  writeFileSync(new URL('pilot-' + level + '.json', lateScratch),
+    JSON.stringify({ level, policy, seed, pilotSeeds, tested, best }, null, 2) + '\n');
+  return best;
 }
 
 function refineLevel47(domain) {
@@ -312,6 +429,10 @@ function regenerateAuthored(domain) {
 }
 
 function verifyFixedOpenings(domain) {
+  if (existingProofs.length !== domain.LAST_CAMPAIGN_LEVEL ||
+      existingProofs.some(({ level }, index) => level !== index + 1)) {
+    throw new Error('Expected one proof per level in campaign order');
+  }
   const updates = new Map();
   for (const proof of existingProofs) {
     const { level } = proof;
@@ -326,6 +447,14 @@ function verifyFixedOpenings(domain) {
       console.log('Level %d · %d → %d moves', level, (continued?.proof ?? archived).moves.length, current.moves.length);
     } else if (!isDeepStrictEqual(current, proof)) {
       throw new Error('Proof differs from the fixed current board for Level ' + level);
+    }
+  }
+  if (selected === undefined || selected === domain.LAST_CAMPAIGN_LEVEL) {
+    const alternate = JSON.parse(readFileSync(finalePath, 'utf8'));
+    verifyArchive(domain, alternate, domain.LATE_CAMPAIGN_REVISION);
+    const primary = existingProofs.at(-1);
+    if (!sameShift(primary.moves[0], alternate.moves[0]) || sameShift(primary.moves[1], alternate.moves[1])) {
+      throw new Error('The finale proofs must share a first move and then diverge');
     }
   }
   return updates;
@@ -346,7 +475,50 @@ const formatOpenings = data => Object.entries(data).map(([level, { opening, refi
     (cue ? "    cue: { shift: { axis: '" + cue.shift.axis + "', index: " + cue.shift.index + ', offset: ' + cue.shift.offset +
       ' }, source: ' + cue.source + ', destination: ' + cue.destination + ", message: '" + message + "' },\n" : '') + '  },';
 }).join('\n');
-if (fixedMode) {
+const priorReplays = original.slice(0, original.search(/\r?\n\]\s*$/)).split(/,\r?\n  \{\r?\n    "level": 51,/)[0];
+const serializeLateProofs = proofs => priorReplays + ',\n' + formatReplays(proofs) + '\n]\n';
+if (lateMode) {
+  mkdirSync(lateScratch, { recursive: true });
+  await withCampaignDomain(async domain => {
+    const authored = { ...domain.LATE_CAMPAIGN_OPENINGS };
+    const proofs = new Map(existingProofs.slice(priorLastLevel).map(proof => [proof.level, proof]));
+    const levels = selected === undefined ? mode === '--pilot-expansion' ? pilotLevels :
+      Object.keys(domain.LATE_CAMPAIGN_TUNING).map(Number) : [selected];
+    for (const level of levels) {
+      const fixed = mode === '--refine-expansion' ? authored[level] : undefined;
+      if (mode === '--refine-expansion' && !fixed) throw new Error('Missing opening for Level ' + level);
+      const checkpoint = new URL('level-' + level + '.json', lateScratch);
+      const prior = mode === '--resume-expansion' && existsSync(checkpoint) ? JSON.parse(readFileSync(checkpoint, 'utf8')) : undefined;
+      const result = mode === '--pilot-expansion' ? pilotLateOpening(domain, level) :
+        prior && (level !== 100 || prior.finale) ? prior : findLateProof(domain, level, fixed);
+      if (!result) {
+        console.log('Level %d · no pilot opening met the selection threshold, retaining its verified opening', level);
+        continue;
+      }
+      const starting = domain.createCampaignOpeningAttempt(level, domain.LATE_CAMPAIGN_REVISION, {
+        ...domain.LATE_CAMPAIGN_TUNING[level], ...result.authored,
+      });
+      if (!isDeepStrictEqual(proofForOpening(domain, starting, result.proof.moves), result.proof)) {
+        throw new Error('Saved checkpoint differs from Level ' + level + ' tuning');
+      }
+      authored[level] = result.authored;
+      proofs.set(level, result.proof);
+      if (result.finale) writeFileSync(finalePath, formatReplays([result.finale]).trimStart() + '\n');
+      console.log('Level %d · candidate %d, rollout %d, %d moves left%s', level, result.candidate, result.rollout,
+        result.proof.budget - result.proof.moves.length, result.finale ? ' and verified alternate follow-up' : '');
+    }
+    const generated = "import type { CampaignOpening } from './campaignDifficulty';\nimport type { LateCampaignLevelId } from './campaignLevels';\n\n" +
+      '// Fixed openings authored with scripts/campaign-generate.mjs.\n' +
+      'export const LATE_CAMPAIGN_OPENINGS: Readonly<Record<LateCampaignLevelId, CampaignOpening>> = {\n' +
+      formatOpenings(authored) + '\n};\n';
+    const output = serializeLateProofs([...proofs.values()].sort((a, b) => a.level - b.level));
+    if (!isDeepStrictEqual(JSON.parse(output).slice(0, priorLastLevel), existingProofs.slice(0, priorLastLevel))) {
+      throw new Error('Expansion output changed prior proofs');
+    }
+    writeFileSync(lateOpeningsPath, generated);
+    writeFileSync(fixturePath, output);
+  });
+} else if (fixedMode) {
   const updates = await withCampaignDomain(verifyFixedOpenings);
   if (updates.size) {
     const updated = original.replace(/(^  \{\r?\n    "level": (\d+),[\s\S]*?^  \})(?=,?\r?$)/gm,
@@ -356,7 +528,7 @@ if (fixedMode) {
     }
     writeFileSync(fixturePath, updated);
   }
-  console.log('Verified fixed openings for ' + (selected === undefined ? 'all 50 levels' : 'Level ' + selected));
+  console.log('Verified fixed openings for ' + (selected === undefined ? 'all ' + existingProofs.length + ' levels' : 'Level ' + selected));
 } else {
   const output = await withCampaignDomain(regenerateAuthored);
   const generated = "import type { CampaignOpening } from './campaignDifficulty';\nimport type { RevisedCampaignLevel } from './campaignTuning';\n\n" +
@@ -364,9 +536,9 @@ if (fixedMode) {
     'export const CAMPAIGN_OPENINGS: Readonly<Record<RevisedCampaignLevel, CampaignOpening>> = {\n' + formatOpenings(output.authored) + '\n};\n';
   if (mode === '--write') {
     writeFileSync(openingsPath, generated);
-    writeFileSync(fixturePath, legacyPrefix + formatReplays(output.proofs) + '\n]\n');
+    writeFileSync(fixturePath, legacyPrefix + formatReplays([...output.proofs, ...existingProofs.slice(priorLastLevel)]) + '\n]\n');
   } else if (readFileSync(openingsPath, 'utf8').replaceAll('\r\n', '\n') !== generated ||
-      !isDeepStrictEqual(existingProofs.slice(15), output.proofs)) {
+      !isDeepStrictEqual(existingProofs.slice(15, priorLastLevel), output.proofs)) {
     throw new Error('Generated data differs from the checked-in campaign');
   }
   writeFileSync(searchPath, JSON.stringify({ config, levels: output.search }, null, 2) + '\n');
