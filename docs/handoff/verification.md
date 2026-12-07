@@ -23,23 +23,53 @@ The normal build outputs `dist/`, and preview serves that build over HTTP. The F
 
 ## Winning replays
 
+The [machine-readable winning replays](../../tests/domain/campaign-winning-replays.json) cover Levels 1–100. The [domain tests](../../tests/domain/campaign-levels.test.ts) replay each board to a win within its move budget.
+
 Rows `R` and columns `C` are zero-indexed from the top and left. Each arrow is one cell. Wait for animation to settle before the next swipe. Use a fresh browser profile at the standalone root.
 
 1. **L1, 3 red rings in 4 moves.** `R2→` wins in 1. To test failure and Retry first, use `C3↑ R1← R0← C0↑`, then Retry. The reset restores 4 moves and 0/3 red. After the win choose Next Level.
 2. **L2, 6 blue waves in 7 moves.** `C2↓ R1←` wins in 2. Reload after `C2↓` and confirm the same board, 6 moves, and 3/6 blue.
 3. **L3, 6 gold star-print and 6 green bands in 9 moves.** `C1↑ C2↑ R1←` wins in 3.
 4. **L4, 9 green bands and 6 purple zigzags in 11 moves.** `C3↑ C4↑ C4↓ C3↓ R0→ C3↓ R3← C2↓` wins in 8. The first move clears blue and enables the green clear at `C4↑`. Resize to 320×568 before `R0→` to check the top row and its hit area.
-5. **L5, 9 red rings, 9 blue waves, 6 purple zigzags in 14 moves.** `R4← R1→ C1↑ R4→ C1↑ C0↓ C0↓ R4→ C4↓` wins in 9. Open Cat Wardrobe, Preview, Buy for 100 coins, Equip, Unequip, and Equip again. Back returns to the settled clear. Continue opens the saved Level 6 destination. Return to the menu, reload, and confirm the bow tie and the same Continue destination. Level 6 currently ends the available campaign.
+5. **L5, 9 red rings, 9 blue waves, 6 purple zigzags in 14 moves.** `R4← R1→ C1↑ R4→ C1↑ C0↓ C0↓ R4→ C4↓` wins in 9. Open Cat Wardrobe, Preview, Buy for 100 coins, Equip, Unequip, and Equip again. Back returns to the settled clear. Choose **Continue to Level 6** to open the playable board. Return to the menu, reload, and confirm the equipped bow tie and that Continue resumes Level 6.
 
-The executable domain replays are in `tests/domain/campaign-levels.test.ts`.
+## 7 December 2026 verification through Level 100
 
-## Targeted tests and browser evidence
+All 100 fixed boards have winning replays within their move budgets. The PM independently checked that active and archived definitions and recorded replays for Levels 1–50 were unchanged. The PM validated captured in-progress, settled, and parked Level 50 saves and saved and reloaded all 50 new wins through `CampaignSession`. Rewards, Wardrobe access, and Level 100 results persisted. The production build and 242 campaign tests across seven files passed. The PM accepted local completion. The standalone campaign is live on GitHub Pages from commit `f90df01b62d8422fc515914318b1c7fa36d94984`. [Play Bauble Bandit on GitHub Pages](https://mcorcosa.github.io/bauble-bandit/) · [Published game commit](https://github.com/mcorcosa/bauble-bandit/commit/f90df01b62d8422fc515914318b1c7fa36d94984)
+
+Every planned move budget and non-score goal was preserved in Levels 51–100. Local tuning raised eleven score thresholds. Level 100 requires three stars and 15,000 points within 25 moves. Its primary verified replay left six moves. [Design plan](campaign-100-plan.md)
+
+Run the local difficulty simulation from the repository root.
+
+```powershell
+npm run campaign:difficulty -- --range 51-100 --attempts 24 --seed 240531
+npm run campaign:difficulty -- --range 51-100 --attempts 24 --seed 732451
+```
+
+The final runs each saved 2,400 attempts across the `uniform-valid` and `visible-goal-greedy` policies. The PM recomputed win ratios and moves-left summaries from the raw rows and matched the reports’ definition hashes to the verified snapshot.
+
+Each run writes to the ignored `scratch/campaign-difficulty/<run-id>/` directory and creates `summary.json` and `attempts.jsonl`. These local simulations measure heuristic difficulty. Human difficulty and physical-device verification remain open.
+
+## 7 December 2026 historical verification through Level 50
+
+For the earlier 50-level build, the Gameplay Manager independently verified all 50 winning solutions, checked that the original five level definitions were unchanged, and verified compatibility with existing V1 and V2 saves. The focused tests cover the once-per-level 20-coin reward, the Level 5 Wardrobe unlock, and persisted completion after Level 50.
+
+The PM independently verified that typecheck and all 94 focused tests passed. The Gameplay Manager’s independent production build run in Edge passed. It covered a real Level 5 win, Wardrobe purchase and equip, a Level 6 swipe, Retry, an exact reload, and advancement to Level 7. The manager verified migration of parked legacy V1 and V2 saves in native IndexedDB, played Levels 49 and 50 to wins from a seeded checkpoint, and confirmed after reload that completion persisted, the final reward was granted once, and Wardrobe remained accessible. In Edge emulation at 320 px, the manager sampled all 36 tiles on each of Levels 6 and 50.
+
+```powershell
+npm run typecheck
+npm test -- --maxWorkers=1 tests/domain/campaign-levels.test.ts tests/campaign-routing.test.ts tests/campaign-save.test.ts tests/campaign-wardrobe.test.ts tests/campaign-playback.test.ts tests/pixi-board.test.ts tests/ui-boundary.test.ts
+```
+
+For the revised Levels 16–50, see the [difficulty runbook and verification](campaign-16-50-difficulty.md).
+
+## 3 December 2026 targeted tests and browser evidence
 
 ```powershell
 npm test -- --maxWorkers=1 tests/campaign-routing.test.ts tests/campaign-playback.test.ts tests/campaign-save.test.ts tests/campaign-wardrobe.test.ts tests/domain/campaign-levels.test.ts tests/boot.test.ts tests/play-session.test.ts tests/pixi-board.test.ts tests/platform.test.ts tests/browser-lifecycle.test.ts tests/ui-boundary.test.ts tests/text-resolution.test.ts
 ```
 
-The existing small QA runners retain their original repository-relative paths. On Windows they default to the standard Edge installation and accept `CAMPAIGN_EDGE` or `WARDROBE_EDGE` as executable overrides. The isolated production paths below match the routing runner’s inputs. Keep each run’s temporary browser storage separate from normal play.
+These QA runners cover the original five-level campaign and retain their original repository-relative paths. On Windows they default to the standard Edge installation and accept `CAMPAIGN_EDGE` or `WARDROBE_EDGE` as executable overrides. The isolated production paths below match the routing runner’s inputs. Keep each run’s temporary browser storage separate from normal play.
 
 ```powershell
 npm run build -- --outDir scratch/campaign-routing-evidence/build
@@ -52,7 +82,7 @@ node scratch/campaign-wardrobe-evidence/verify.mjs --fixture-only
 
 The campaign run uses real Edge pointer and emulated touch events, reads native IndexedDB, and samples each of the 36 cells. The final default-WebGL run checked fresh 390×680, 320×568 and 1024×768, live 390→320→390 resizing, the in-play top row, all five real clears, write failure and Retry save, exact Level 2 reload, purchase and equip, and saved Level 6 reentry. It reported zero browser errors. Earlier forced-software and some DevTools capture attempts timed out. Physical phone and host-platform behavior remain open. [Evidence index](evidence/README.md)
 
-## Recorded test results
+## 3 December 2026 recorded test results
 
 - **Latest integration.** Typecheck and both isolated builds passed. The implementer passed 94 focused tests. The Gameplay Manager passed 78, the PM passed 68, and the Art Director passed 21 in their separate reviews. These scopes overlap.
 - **Publication checkout.** Clean `npm ci`, typecheck, standalone and Facebook builds, and all 94 focused tests passed. The 78-file standalone output matched the retained campaign build byte for byte. The clean Facebook build used no live placement IDs. The full suite returned 567 passes and 12 failures, including the same nine baseline assertions and three default five-second timeouts in Level Timing, Classic, and Core. All three timed-out cases passed when rerun with one worker and a 60-second timeout.

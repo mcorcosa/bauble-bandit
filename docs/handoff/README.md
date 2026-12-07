@@ -1,8 +1,8 @@
 # Bauble Bandit new-machine handoff
 
-Status as of **3 December 2026**. The PM accepted the standalone Levels 1–5 campaign and Cat Wardrobe for local play. The game saves the Level 6 continuation and reopens its destination. A playable Level 6, physical-device verification, and hosted release decisions remain open.
+On **3 December 2026**, the PM accepted the standalone Levels 1–5 campaign and Cat Wardrobe for local play. The standalone campaign now has 100 fixed boards and is live on GitHub Pages. Human difficulty and physical-device testing remain open. [Play Bauble Bandit on GitHub Pages](https://mcorcosa.github.io/bauble-bandit/) · [Winning replays for all 100 levels](verification.md#winning-replays)
 
-1. Clone the [Bauble Bandit repository](https://github.com/mcorcosa/bauble-bandit) after the owner confirms the migration push. Record the actual branch and commit with `git rev-parse --abbrev-ref HEAD` and `git rev-parse HEAD`. [Run, build, and reproduce the winning replays](verification.md).
+1. Clone the [Bauble Bandit repository](https://github.com/mcorcosa/bauble-bandit). Record the actual branch and commit with `git rev-parse --abbrev-ref HEAD` and `git rev-parse HEAD`. [Run, build, and reproduce the winning replays](verification.md).
 2. Read the [project history and decisions](status.md), [Gameplay Manager report](gameplay.md), and [Art Director report and artwork lineage](art.md). Use the [evidence index](evidence/README.md) to identify the captures and their scope.
 3. Open the clone as the Codex project and [rebuild the active roster](restart-codex.md). The historical chat IDs help trace decisions when history is available. The guides and evidence are sufficient to resume without it.
 
