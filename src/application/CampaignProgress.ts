@@ -4,7 +4,7 @@ import {
 } from '../domain/index';
 import {
   campaignDefinition, campaignPolicy, hasCampaignDefinition, isCampaignDefinitionRevision,
-  LATE_CAMPAIGN_REVISION, LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION,
+  CAMPAIGN_STARS_REVISION, LATE_CAMPAIGN_REVISION, LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION,
   type CampaignDefinition, type CampaignDefinitionRevision,
 } from '../domain/campaignDifficulty';
 import { PRE_EXPANSION_LAST_LEVEL } from '../domain/campaignLevels';
@@ -133,8 +133,9 @@ function validateAttempt(
   const clearedPieces = state.nextId - SIZE * SIZE;
   const spent = definition.moveBudget - state.movesRemaining;
   const policy = campaignPolicy(level, definitionRevision);
-  const board = validateBoard(state.board, state.nextId, definition, policy.colors);
-  const starsCollected = (definition.starred?.length ?? 0) - Object.values(board.pieces).filter(piece => piece.starred).length;
+  const replenishesStars = definitionRevision === CAMPAIGN_STARS_REVISION;
+  const board = validateBoard(state.board, state.nextId, definition, policy.colors, replenishesStars);
+  const openingStarsRemoved = (definition.starred?.length ?? 0) - Object.values(board.pieces).filter(piece => piece.starred).length;
   let colorsCollected = 0;
   let metGoals = true;
   definition.goals.forEach((goal, index) => {
@@ -142,7 +143,7 @@ function validateAttempt(
     if (!isRecord(saved) || saved.kind !== goal.kind || saved.color !== goal.color || saved.target !== goal.target ||
         !isInteger(saved.collected, 0)) corrupt();
     if (goal.kind === 'points' && saved.collected !== state.score) corrupt();
-    if (goal.kind === 'stars' && saved.collected !== starsCollected) corrupt();
+    if (goal.kind === 'stars' && !replenishesStars && saved.collected !== openingStarsRemoved) corrupt();
     if (goal.color) colorsCollected += saved.collected;
     metGoals &&= saved.collected >= goal.target;
   });
@@ -198,17 +199,21 @@ function validateRevisedReplay(
       })) corrupt();
 }
 
-function validateBoard(value: unknown, nextId: number, definition: CampaignDefinition, palette: readonly string[]): Board {
+function validateBoard(
+  value: unknown, nextId: number, definition: CampaignDefinition, palette: readonly string[], replenishesStars: boolean,
+): Board {
   if (!isRecord(value) || !Array.isArray(value.cells) || !isRecord(value.pieces)) corrupt();
   const opening = definition.opening.flat();
   for (const id of value.cells) {
     if (typeof id !== 'string' || !/^p(0|[1-9]\d*)$/.test(id) || Number(id.slice(1)) >= nextId) corrupt();
     const index = Number(id.slice(1));
     const piece = value.pieces[id];
+    const validateOpeningStar = index < opening.length || !replenishesStars;
     if (!isRecord(piece) || typeof piece.color !== 'string' || !palette.includes(piece.color) ||
         (index < opening.length && piece.color !== opening[index]) ||
         piece.locked !== (definition.locked?.includes(index) ? true : undefined) ||
-        piece.starred !== (definition.starred?.includes(index) ? true : undefined) || !Array.isArray(piece.footprint) ||
+        (validateOpeningStar && piece.starred !== (definition.starred?.includes(index) ? true : undefined)) ||
+        !Array.isArray(piece.footprint) ||
         piece.footprint.length !== 1 || !isRecord(piece.footprint[0])) corrupt();
   }
 
@@ -246,7 +251,8 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
   if (value.attempt === null) {
     const historicalEnd = (value.clearedThrough === LEGACY_LAST_LEVEL || value.clearedThrough === PRE_EXPANSION_LAST_LEVEL) &&
       definitionRevision <= REVISED_CAMPAIGN_REVISION;
-    const currentEnd = value.clearedThrough === LAST_CAMPAIGN_LEVEL && definitionRevision === LATE_CAMPAIGN_REVISION;
+    const currentEnd = value.clearedThrough === LAST_CAMPAIGN_LEVEL &&
+      (definitionRevision === LATE_CAMPAIGN_REVISION || definitionRevision === CAMPAIGN_STARS_REVISION);
     if ((!historicalEnd && !currentEnd) || attemptCosmeticWrites !== 0) corrupt();
   } else {
     validateAttempt(value.attempt, value.revision, value.clearedThrough, attemptCosmeticWrites, definitionRevision);

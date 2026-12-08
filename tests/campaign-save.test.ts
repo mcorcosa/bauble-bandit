@@ -7,7 +7,7 @@ import {
 import { IndexedDbCampaignStore, type CampaignStore } from '../src/platform/CampaignSave';
 import { attemptCampaignShift, createCampaignAttempt, LAST_CAMPAIGN_LEVEL, type CampaignAttempt, type CampaignLevelId, type Shift } from '../src/domain/index';
 import {
-  CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, LEGACY_CAMPAIGN_REVISION,
+  CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, CAMPAIGN_STARS_REVISION, LEGACY_CAMPAIGN_REVISION,
   LATE_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION, currentCampaignRevision,
   type CampaignDefinitionRevision,
 } from '../src/domain/campaignDifficulty';
@@ -17,6 +17,8 @@ import preExpansion from './domain/campaign-pre-expansion-level-50.json';
 import archivedMixed from './domain/campaign-mixed-revision-2.json';
 import archivedScores from './domain/campaign-score-revision-archive.json';
 import archivedDebuts from './domain/campaign-debut-revision-archive.json';
+import starsArchive from './domain/campaign-star-revision-archive.json';
+import { applyEvent } from '../src/application/PlaySession';
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
@@ -241,6 +243,7 @@ test('awards each expanded first clear once and persists the final reward throug
   expect(await reloaded.retryAttempt()).toEqual({ status: 'not-applicable' });
   expect(reloaded.snapshot).toEqual(finisher.snapshot);
   expect(storage.save.attempt).toBeNull();
+  expect(storage.save.levelDefinitionVersion).toBe(CAMPAIGN_STARS_REVISION);
 }, 60_000);
 
 test('two clients racing a first clear converge and an older retry cannot replace a newer attempt', async () => {
@@ -357,7 +360,7 @@ describe('save validation', () => {
     for (const value of [null, undefined, {}, { ...openingSave, levelDefinitionVersion: null }]) {
       expect(() => decodeCampaignSave(value)).toThrow(expect.objectContaining({ code: 'corrupt' }));
     }
-    for (const value of [{ ...openingSave, version: 3 }, { ...openingSave, levelDefinitionVersion: LATE_CAMPAIGN_REVISION + 1 }]) {
+    for (const value of [{ ...openingSave, version: 3 }, { ...openingSave, levelDefinitionVersion: CAMPAIGN_STARS_REVISION + 1 }]) {
       expect(() => decodeCampaignSave(value)).toThrow(expect.objectContaining({ code: 'unsupported' }));
     }
     expect(() => decodeCampaignSave({ ...openingSave, levelDefinitionVersion: LATE_CAMPAIGN_REVISION }))
@@ -421,7 +424,7 @@ test.each([1, 2] as const)('old V%i won Level 49 continues into revised Level 50
   expect(active(session).state).toEqual(unpack(old.won49.attempt.state));
   expect(await session.advance()).toMatchObject({ status: 'saved' });
   expect(active(session).state).toEqual(createCampaignAttempt(50));
-  expect(storage.save.levelDefinitionVersion).toBe(2);
+  expect(storage.save.levelDefinitionVersion).toBe(CAMPAIGN_STARS_REVISION);
   expect(session.snapshot.progress).toEqual(progress);
 });
 
@@ -450,7 +453,8 @@ test('a captured pre-expansion Level 50 resumes, retries its original revision, 
   expect(active(session).state).toEqual(preExpansion.active.attempt.state);
   expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
   expect(active(session).state).toEqual(createCampaignAttempt(50, REVISED_CAMPAIGN_REVISION));
-  await play(session, solutions[49]);
+  const level50Archive = starsArchive.levels.find(({ level }) => level === 50)!;
+  await play(session, level50Archive.proof.moves as Shift[]);
   expect(active(session).state).toEqual(preExpansion.settled50.attempt.state);
   expect(await session.advance()).toMatchObject({ status: 'saved' });
   expect(storage.save).toMatchObject({ version: 2, levelDefinitionVersion: LATE_CAMPAIGN_REVISION, clearedThrough: 50 });
@@ -470,7 +474,7 @@ test('a captured pre-expansion Level 50 resumes, retries its original revision, 
 
 test('a revised blocked gesture writes nothing and revised replay rejects tampered saved state', async () => {
   const storage = new TestCampaignStorage();
-  const state = createCampaignAttempt(49);
+  const state = createCampaignAttempt(49, CAMPAIGN_SCORE_REVISION);
   storage.save = decodeCampaignSave({
     ...emptyCampaignSave(), levelDefinitionVersion: CAMPAIGN_SCORE_REVISION, clearedThrough: 48, revision: 500,
     attempt: { id: 500, state, shifts: [] },
@@ -617,4 +621,94 @@ test.each([...archivedScores, ...archivedDebuts])('progression into L$level star
   expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
   expect(storage.save.levelDefinitionVersion).toBe(revision);
   expect(active(session).state).toEqual(createCampaignAttempt(id));
+});
+
+test('a pre-edit active star save continues, reloads and retries with its original star accounting', async () => {
+  const { active: saved, nextShift, nextHash, openingHash } = starsArchive.oldSave;
+  const storage = new TestCampaignStorage();
+  storage.save = decodeCampaignSave(saved);
+  const backing = storage.connect();
+  let session = await CampaignSession.open(backing);
+  expect(active(session)).toEqual(saved.attempt);
+  expect(storage.writes).toHaveLength(0);
+  await play(session, [nextShift as Shift]);
+  session = await CampaignSession.open(backing);
+  expect(storage.save.levelDefinitionVersion).toBe(REVISED_CAMPAIGN_REVISION);
+  expect(hashAttempt(active(session).state)).toBe(nextHash);
+  expect(session.snapshot.progress).toMatchObject({ clearedThrough: 49, coinBalance: 880, wardrobe: saved.wardrobe });
+  expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  expect(storage.save.levelDefinitionVersion).toBe(REVISED_CAMPAIGN_REVISION);
+  expect(active(session).shifts).toEqual([]);
+  expect(hashAttempt(active(session).state)).toBe(openingHash);
+});
+
+test('revision 7 save, refill events, and reload agree and replay rejects forged star accounting', async () => {
+  const storage = new TestCampaignStorage();
+  storage.save = historicalSave(34, solutions[33], currentCampaignRevision(34));
+  const backing = storage.connect();
+  const session = await CampaignSession.open(backing);
+  expect(await session.advance()).toMatchObject({ status: 'saved' });
+  const opening = active(session).state;
+  const result = await session.shift(solutions[34][0]);
+  if (result.status !== 'saved' || !result.move) throw new Error('No persisted first star');
+  const save = storage.save;
+  const attempt = save.attempt!;
+  const state = attempt.state;
+  const board = state.board;
+  expect(save.levelDefinitionVersion).toBe(CAMPAIGN_STARS_REVISION);
+  expect(result.move.events.reduce(applyEvent, opening.board)).toEqual(board);
+  expect(result.move.state).toEqual(state);
+  expect(state.goals[0].collected).toBe(1);
+  expect(board.pieces.p37.starred).toBe(true);
+  const reloaded = await CampaignSession.open({ ...backing, read: async () => decodeCampaignSave(await backing.read()) });
+  expect(reloaded.snapshot).toEqual(session.snapshot);
+
+  const withPieces = (changes: typeof board.pieces): CampaignAttempt => ({
+    ...state, board: { ...board, pieces: { ...board.pieces, ...changes } },
+  });
+  const unmarked = { ...board.pieces.p37, starred: undefined };
+  const expectedRng = state.rng;
+  const initialId = board.cells.find(id => id && Number(id.slice(1)) < opening.nextId)!;
+  const otherRefill = board.cells.find(id => id && Number(id.slice(1)) >= opening.nextId && id !== 'p37')!;
+  const swappedIds = board.cells.filter((id): id is string => id !== null && Number(id.slice(1)) >= opening.nextId).slice(0, 2);
+  const [firstId, secondId] = swappedIds;
+  const forgedStates = [
+    { ...state, goals: [{ ...state.goals[0], collected: 0 }] },
+    withPieces({ p37: unmarked }),
+    withPieces({ p37: unmarked, [otherRefill]: { ...board.pieces[otherRefill], starred: true } }),
+    withPieces({ [initialId]: { ...board.pieces[initialId], starred: true } }),
+    { ...state, rng: expectedRng === 1 ? 2 : 1 },
+    { ...state, score: state.score + 1 },
+    { ...state, board: {
+      cells: board.cells.map(id => id === firstId ? secondId : id === secondId ? firstId : id),
+      pieces: { ...board.pieces,
+        [firstId]: { ...board.pieces[secondId], id: firstId },
+        [secondId]: { ...board.pieces[firstId], id: secondId } },
+    } },
+  ];
+  for (const forged of forgedStates) {
+    expect(() => decodeCampaignSave({ ...save, attempt: { ...attempt, state: forged } }))
+      .toThrow(expect.objectContaining({ code: 'corrupt' }));
+  }
+  expect(await reloaded.retryAttempt()).toMatchObject({ status: 'saved' });
+  expect(active(reloaded).state).toEqual(opening);
+  const again = await reloaded.shift(solutions[34][0]);
+  expect(again).toMatchObject({ status: 'saved', move: result.move });
+});
+
+test('the revision 6 finale still wins, parks and reopens its completed route', async () => {
+  const storage = new TestCampaignStorage();
+  const archived = starsArchive.levels.find(({ level }) => level === LAST_CAMPAIGN_LEVEL)!;
+  storage.save = historicalSave(LAST_CAMPAIGN_LEVEL, archived.proof.moves as Shift[], LATE_CAMPAIGN_REVISION);
+  const backing = storage.connect();
+  const session = await CampaignSession.open(backing);
+  expect(await session.advance()).toMatchObject({ status: 'saved' });
+  expect(storage.save).toMatchObject({
+    levelDefinitionVersion: LATE_CAMPAIGN_REVISION, attempt: null, clearedThrough: LAST_CAMPAIGN_LEVEL,
+  });
+  const reopened = await CampaignSession.open({ ...backing, read: async () => decodeCampaignSave(await backing.read()) });
+  expect(reopened.snapshot).toEqual(session.snapshot);
+  expect(reopened.snapshot).toMatchObject({
+    resume: { kind: 'complete' }, progress: { coinBalance: 1900, wardrobe: { bowTieOwned: true, bowTieEquipped: true } },
+  });
 });

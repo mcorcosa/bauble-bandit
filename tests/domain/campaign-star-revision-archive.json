@@ -1,0 +1,4824 @@
+{
+  "baselineCommit": "e5e34f6a9c5ddcb725b28da0ed0bc865ddd03202",
+  "historicalDefinitionsHash": "56fd9170365287bddd828a14911a1d0629de031e62fa80c5b2c461d2e919f3b9",
+  "historicalReplayHash": "7d5aa69406a4490493fa13b7cb045b031b5bca101ff3b00d52494081667a5050",
+  "historicalReplayTraceHash": "2c0fde4dc74257f8b1d8670f5ca187c7fdabb3e279e1cadde683a6a1eff25af1",
+  "levels": [
+    {
+      "level": 35,
+      "sourceRevision": 2,
+      "revision": 7,
+      "budget": 13,
+      "oldTarget": 1,
+      "target": 2,
+      "oldOpening": 1,
+      "opening": 1,
+      "cap": 2,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 11,
+      "longSwipes": 0,
+      "proof": {
+        "level": 35,
+        "budget": 13,
+        "targets": [
+          [
+            "stars",
+            1
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          1
+        ]
+      }
+    },
+    {
+      "level": 36,
+      "sourceRevision": 2,
+      "revision": 7,
+      "budget": 15,
+      "oldTarget": 1,
+      "target": 3,
+      "oldOpening": 1,
+      "opening": 1,
+      "cap": 2,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 6,
+      "longSwipes": 0,
+      "proof": {
+        "level": 36,
+        "budget": 15,
+        "targets": [
+          [
+            "stars",
+            1
+          ],
+          [
+            "cyan",
+            15
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          1,
+          15
+        ]
+      }
+    },
+    {
+      "level": 38,
+      "sourceRevision": 2,
+      "revision": 7,
+      "budget": 15,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 2,
+      "opening": 1,
+      "cap": 2,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 11,
+      "longSwipes": 0,
+      "proof": {
+        "level": 38,
+        "budget": 15,
+        "targets": [
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          2
+        ]
+      }
+    },
+    {
+      "level": 39,
+      "sourceRevision": 2,
+      "revision": 7,
+      "budget": 17,
+      "oldTarget": 1,
+      "target": 3,
+      "oldOpening": 1,
+      "opening": 1,
+      "cap": 2,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 9,
+      "longSwipes": 0,
+      "proof": {
+        "level": 39,
+        "budget": 17,
+        "targets": [
+          [
+            "yellow",
+            17
+          ],
+          [
+            "stars",
+            1
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          18,
+          1
+        ]
+      }
+    },
+    {
+      "level": 40,
+      "sourceRevision": 2,
+      "revision": 7,
+      "budget": 18,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 2,
+      "opening": 1,
+      "cap": 2,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 7,
+      "longSwipes": 0,
+      "proof": {
+        "level": 40,
+        "budget": 18,
+        "targets": [
+          [
+            "pink",
+            19
+          ],
+          [
+            "blue",
+            17
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          19,
+          18,
+          2
+        ]
+      }
+    },
+    {
+      "level": 45,
+      "sourceRevision": 4,
+      "revision": 7,
+      "budget": 18,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 2,
+      "opening": 1,
+      "cap": 2,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 7,
+      "longSwipes": 0,
+      "proof": {
+        "level": 45,
+        "budget": 18,
+        "targets": [
+          [
+            "stars",
+            2
+          ],
+          [
+            "points",
+            10500
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          2,
+          11751
+        ]
+      }
+    },
+    {
+      "level": 48,
+      "sourceRevision": 2,
+      "revision": 7,
+      "budget": 19,
+      "oldTarget": 1,
+      "target": 3,
+      "oldOpening": 1,
+      "opening": 1,
+      "cap": 2,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 4,
+      "longSwipes": 0,
+      "proof": {
+        "level": 48,
+        "budget": 19,
+        "targets": [
+          [
+            "green",
+            19
+          ],
+          [
+            "purple",
+            17
+          ],
+          [
+            "stars",
+            1
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          19,
+          18,
+          1
+        ]
+      }
+    },
+    {
+      "level": 49,
+      "sourceRevision": 4,
+      "revision": 7,
+      "budget": 19,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 2,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 6,
+      "longSwipes": 0,
+      "proof": {
+        "level": 49,
+        "budget": 19,
+        "targets": [
+          [
+            "stars",
+            2
+          ],
+          [
+            "points",
+            12500
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          3,
+          12851
+        ]
+      }
+    },
+    {
+      "level": 50,
+      "sourceRevision": 2,
+      "revision": 7,
+      "budget": 20,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 2,
+      "opening": 1,
+      "cap": 2,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 5,
+      "longSwipes": 0,
+      "proof": {
+        "level": 50,
+        "budget": 20,
+        "targets": [
+          [
+            "gray",
+            21
+          ],
+          [
+            "yellow",
+            19
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          21,
+          19,
+          2
+        ]
+      }
+    },
+    {
+      "level": 54,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 18,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 9,
+      "longSwipes": 0,
+      "proof": {
+        "level": 54,
+        "budget": 18,
+        "targets": [
+          [
+            "stars",
+            2
+          ],
+          [
+            "pink",
+            19
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          2,
+          19
+        ]
+      }
+    },
+    {
+      "level": 56,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 19,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 2,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 8,
+      "longSwipes": 1,
+      "proof": {
+        "level": 56,
+        "budget": 19,
+        "targets": [
+          [
+            "stars",
+            2
+          ],
+          [
+            "points",
+            11000
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          2,
+          11189
+        ]
+      }
+    },
+    {
+      "level": 58,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 20,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 3,
+      "longSwipes": 0,
+      "proof": {
+        "level": 58,
+        "budget": 20,
+        "targets": [
+          [
+            "purple",
+            23
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          23,
+          3
+        ]
+      }
+    },
+    {
+      "level": 60,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 21,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 9,
+      "longSwipes": 0,
+      "proof": {
+        "level": 60,
+        "budget": 21,
+        "targets": [
+          [
+            "red",
+            22
+          ],
+          [
+            "gray",
+            18
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          22,
+          18,
+          2
+        ]
+      }
+    },
+    {
+      "level": 61,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 18,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 14,
+      "longSwipes": 0,
+      "proof": {
+        "level": 61,
+        "budget": 18,
+        "targets": [
+          [
+            "stars",
+            3
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          3
+        ]
+      }
+    },
+    {
+      "level": 64,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 19,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 5,
+      "longSwipes": 0,
+      "proof": {
+        "level": 64,
+        "budget": 19,
+        "targets": [
+          [
+            "purple",
+            20
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          22,
+          3
+        ]
+      }
+    },
+    {
+      "level": 65,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 21,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 4,
+      "longSwipes": 0,
+      "proof": {
+        "level": 65,
+        "budget": 21,
+        "targets": [
+          [
+            "gray",
+            23
+          ],
+          [
+            "stars",
+            3
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          24,
+          3
+        ]
+      }
+    },
+    {
+      "level": 67,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 21,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 3,
+      "longSwipes": 7,
+      "proof": {
+        "level": 67,
+        "budget": 21,
+        "targets": [
+          [
+            "orange",
+            22
+          ],
+          [
+            "pink",
+            21
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          22,
+          21,
+          3
+        ]
+      }
+    },
+    {
+      "level": 68,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 21,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 13,
+      "longSwipes": 3,
+      "proof": {
+        "level": 68,
+        "budget": 21,
+        "targets": [
+          [
+            "stars",
+            3
+          ],
+          [
+            "points",
+            15000
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          3,
+          15201
+        ]
+      }
+    },
+    {
+      "level": 70,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 22,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 8,
+      "longSwipes": 0,
+      "proof": {
+        "level": 70,
+        "budget": 22,
+        "targets": [
+          [
+            "stars",
+            3
+          ],
+          [
+            "points",
+            13000
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          3,
+          13400
+        ]
+      }
+    },
+    {
+      "level": 73,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 20,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 6,
+      "longSwipes": 6,
+      "proof": {
+        "level": 73,
+        "budget": 20,
+        "targets": [
+          [
+            "stars",
+            3
+          ],
+          [
+            "pink",
+            23
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          3,
+          25
+        ]
+      }
+    },
+    {
+      "level": 74,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 21,
+      "oldTarget": 2,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 5,
+      "longSwipes": 5,
+      "proof": {
+        "level": 74,
+        "budget": 21,
+        "targets": [
+          [
+            "red",
+            24
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          24,
+          3
+        ]
+      }
+    },
+    {
+      "level": 75,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 22,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 5,
+      "longSwipes": 0,
+      "proof": {
+        "level": 75,
+        "budget": 22,
+        "targets": [
+          [
+            "cyan",
+            22
+          ],
+          [
+            "gray",
+            21
+          ],
+          [
+            "stars",
+            3
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          24,
+          21,
+          3
+        ]
+      }
+    },
+    {
+      "level": 78,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 22,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 7,
+      "longSwipes": 7,
+      "proof": {
+        "level": 78,
+        "budget": 22,
+        "targets": [
+          [
+            "stars",
+            3
+          ],
+          [
+            "yellow",
+            24
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 3
+          }
+        ],
+        "collected": [
+          3,
+          24
+        ]
+      }
+    },
+    {
+      "level": 80,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 22,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 13,
+      "longSwipes": 3,
+      "proof": {
+        "level": 80,
+        "budget": 22,
+        "targets": [
+          [
+            "stars",
+            3
+          ],
+          [
+            "points",
+            13500
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          3,
+          13626
+        ]
+      }
+    },
+    {
+      "level": 81,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 22,
+      "oldTarget": 2,
+      "target": 4,
+      "oldOpening": 2,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 6,
+      "longSwipes": 8,
+      "proof": {
+        "level": 81,
+        "budget": 22,
+        "targets": [
+          [
+            "stars",
+            2
+          ],
+          [
+            "yellow",
+            18
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -2
+          }
+        ],
+        "collected": [
+          2,
+          18
+        ]
+      }
+    },
+    {
+      "level": 83,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 22,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 4,
+      "longSwipes": 9,
+      "proof": {
+        "level": 83,
+        "budget": 22,
+        "targets": [
+          [
+            "pink",
+            24
+          ],
+          [
+            "purple",
+            20
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          24,
+          21,
+          3
+        ]
+      }
+    },
+    {
+      "level": 84,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 21,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 10,
+      "longSwipes": 0,
+      "proof": {
+        "level": 84,
+        "budget": 21,
+        "targets": [
+          [
+            "stars",
+            3
+          ],
+          [
+            "points",
+            14500
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 2
+          }
+        ],
+        "collected": [
+          3,
+          14720
+        ]
+      }
+    },
+    {
+      "level": 86,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 23,
+      "oldTarget": 2,
+      "target": 3,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 6,
+      "longSwipes": 8,
+      "proof": {
+        "level": 86,
+        "budget": 23,
+        "targets": [
+          [
+            "gray",
+            24
+          ],
+          [
+            "green",
+            21
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          25,
+          23,
+          3
+        ]
+      }
+    },
+    {
+      "level": 88,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 23,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 14,
+      "longSwipes": 6,
+      "proof": {
+        "level": 88,
+        "budget": 23,
+        "targets": [
+          [
+            "stars",
+            3
+          ],
+          [
+            "points",
+            10300
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          }
+        ],
+        "collected": [
+          3,
+          13338
+        ]
+      }
+    },
+    {
+      "level": 90,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 24,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 8,
+      "longSwipes": 6,
+      "proof": {
+        "level": 90,
+        "budget": 24,
+        "targets": [
+          [
+            "cyan",
+            26
+          ],
+          [
+            "stars",
+            3
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          26,
+          3
+        ]
+      }
+    },
+    {
+      "level": 91,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 21,
+      "oldTarget": 2,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 5,
+      "longSwipes": 7,
+      "proof": {
+        "level": 91,
+        "budget": 21,
+        "targets": [
+          [
+            "purple",
+            26
+          ],
+          [
+            "stars",
+            2
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 3
+          }
+        ],
+        "collected": [
+          26,
+          3
+        ]
+      }
+    },
+    {
+      "level": 93,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 24,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 7,
+      "longSwipes": 8,
+      "proof": {
+        "level": 93,
+        "budget": 24,
+        "targets": [
+          [
+            "red",
+            27
+          ],
+          [
+            "pink",
+            24
+          ],
+          [
+            "stars",
+            3
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          30,
+          25,
+          3
+        ]
+      }
+    },
+    {
+      "level": 94,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 20,
+      "oldTarget": 3,
+      "target": 5,
+      "oldOpening": 3,
+      "opening": 2,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 16,
+      "longSwipes": 0,
+      "proof": {
+        "level": 94,
+        "budget": 20,
+        "targets": [
+          [
+            "stars",
+            3
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          3
+        ]
+      }
+    },
+    {
+      "level": 95,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 24,
+      "oldTarget": 3,
+      "target": 5,
+      "oldOpening": 3,
+      "opening": 2,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 12,
+      "longSwipes": 0,
+      "proof": {
+        "level": 95,
+        "budget": 24,
+        "targets": [
+          [
+            "stars",
+            3
+          ],
+          [
+            "points",
+            11200
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          }
+        ],
+        "collected": [
+          3,
+          11875
+        ]
+      }
+    },
+    {
+      "level": 97,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 24,
+      "oldTarget": 3,
+      "target": 4,
+      "oldOpening": 3,
+      "opening": 1,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 4,
+      "longSwipes": 8,
+      "proof": {
+        "level": 97,
+        "budget": 24,
+        "targets": [
+          [
+            "orange",
+            26
+          ],
+          [
+            "blue",
+            25
+          ],
+          [
+            "stars",
+            3
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 5,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 2
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          }
+        ],
+        "collected": [
+          29,
+          30,
+          3
+        ]
+      }
+    },
+    {
+      "level": 99,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 24,
+      "oldTarget": 3,
+      "target": 5,
+      "oldOpening": 3,
+      "opening": 2,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 8,
+      "longSwipes": 8,
+      "proof": {
+        "level": 99,
+        "budget": 24,
+        "targets": [
+          [
+            "yellow",
+            27
+          ],
+          [
+            "stars",
+            3
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 3
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 2,
+            "offset": 3
+          },
+          {
+            "axis": "row",
+            "index": 4,
+            "offset": -2
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 5,
+            "offset": 1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": 2
+          }
+        ],
+        "collected": [
+          29,
+          3
+        ]
+      }
+    },
+    {
+      "level": 100,
+      "sourceRevision": 6,
+      "revision": 7,
+      "budget": 25,
+      "oldTarget": 3,
+      "target": 6,
+      "oldOpening": 3,
+      "opening": 2,
+      "cap": 3,
+      "maxPerAcceptedPlayingMove": 1,
+      "movesLeft": 10,
+      "longSwipes": 0,
+      "proof": {
+        "level": 100,
+        "budget": 25,
+        "targets": [
+          [
+            "stars",
+            3
+          ],
+          [
+            "points",
+            15000
+          ]
+        ],
+        "moves": [
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 0,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "row",
+            "index": 1,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 2,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": 1
+          },
+          {
+            "axis": "column",
+            "index": 3,
+            "offset": -1
+          },
+          {
+            "axis": "column",
+            "index": 4,
+            "offset": 1
+          }
+        ],
+        "collected": [
+          3,
+          15000
+        ]
+      }
+    }
+  ],
+  "oldSave": {
+    "active": {
+      "version": 2,
+      "levelDefinitionVersion": 2,
+      "revision": 322,
+      "clearedThrough": 49,
+      "attempt": {
+        "id": 321,
+        "state": {
+          "level": 50,
+          "definitionRevision": 2,
+          "board": {
+            "cells": [
+              "p0",
+              "p36",
+              "p37",
+              "p3",
+              "p4",
+              "p5",
+              "p6",
+              "p38",
+              "p39",
+              "p9",
+              "p10",
+              "p11",
+              "p12",
+              "p40",
+              "p41",
+              "p15",
+              "p16",
+              "p17",
+              "p18",
+              "p13",
+              "p20",
+              "p21",
+              "p22",
+              "p23",
+              "p24",
+              "p19",
+              "p26",
+              "p27",
+              "p28",
+              "p29",
+              "p30",
+              "p25",
+              "p32",
+              "p33",
+              "p34",
+              "p35"
+            ],
+            "pieces": {
+              "p0": {
+                "id": "p0",
+                "color": "purple",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p3": {
+                "id": "p3",
+                "color": "blue",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p4": {
+                "id": "p4",
+                "color": "gray",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p5": {
+                "id": "p5",
+                "color": "cyan",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p6": {
+                "id": "p6",
+                "color": "orange",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p9": {
+                "id": "p9",
+                "color": "cyan",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p10": {
+                "id": "p10",
+                "color": "yellow",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ],
+                "starred": true
+              },
+              "p11": {
+                "id": "p11",
+                "color": "green",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p12": {
+                "id": "p12",
+                "color": "yellow",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p13": {
+                "id": "p13",
+                "color": "blue",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p15": {
+                "id": "p15",
+                "color": "gray",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p16": {
+                "id": "p16",
+                "color": "pink",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p17": {
+                "id": "p17",
+                "color": "cyan",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p18": {
+                "id": "p18",
+                "color": "cyan",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p19": {
+                "id": "p19",
+                "color": "purple",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p20": {
+                "id": "p20",
+                "color": "purple",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p21": {
+                "id": "p21",
+                "color": "yellow",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ],
+                "locked": true
+              },
+              "p22": {
+                "id": "p22",
+                "color": "yellow",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p23": {
+                "id": "p23",
+                "color": "blue",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p24": {
+                "id": "p24",
+                "color": "red",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p25": {
+                "id": "p25",
+                "color": "orange",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p26": {
+                "id": "p26",
+                "color": "pink",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p27": {
+                "id": "p27",
+                "color": "gray",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p28": {
+                "id": "p28",
+                "color": "cyan",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p29": {
+                "id": "p29",
+                "color": "cyan",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p30": {
+                "id": "p30",
+                "color": "green",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p32": {
+                "id": "p32",
+                "color": "gray",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p33": {
+                "id": "p33",
+                "color": "blue",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p34": {
+                "id": "p34",
+                "color": "gray",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p35": {
+                "id": "p35",
+                "color": "orange",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p36": {
+                "id": "p36",
+                "color": "yellow",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p37": {
+                "id": "p37",
+                "color": "orange",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p38": {
+                "id": "p38",
+                "color": "red",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p39": {
+                "id": "p39",
+                "color": "cyan",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p40": {
+                "id": "p40",
+                "color": "green",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              },
+              "p41": {
+                "id": "p41",
+                "color": "yellow",
+                "kind": "base",
+                "footprint": [
+                  {
+                    "row": 0,
+                    "column": 0
+                  }
+                ]
+              }
+            }
+          },
+          "rng": 1149258823,
+          "nextId": 42,
+          "score": 1000,
+          "movesRemaining": 19,
+          "goals": [
+            {
+              "color": "gray",
+              "target": 21,
+              "collected": 3
+            },
+            {
+              "color": "yellow",
+              "target": 19,
+              "collected": 0
+            },
+            {
+              "kind": "stars",
+              "target": 2,
+              "collected": 1
+            }
+          ],
+          "outcome": {
+            "status": "playing"
+          }
+        },
+        "shifts": [
+          {
+            "axis": "column",
+            "index": 1,
+            "offset": 1
+          }
+        ]
+      },
+      "wardrobe": {
+        "bowTieOwned": true,
+        "bowTieEquipped": true
+      },
+      "attemptCosmeticWrites": 0
+    },
+    "nextShift": {
+      "axis": "row",
+      "index": 2,
+      "offset": 1
+    },
+    "nextHash": "15b603802036d051874c76c9353ade055c94cf4dcbe8497cef1d9ba997b7f648",
+    "openingHash": "c3a66c7513390a289a3a0d6d50301ad56d956557c6177484c3f9510cd0b11427"
+  }
+}

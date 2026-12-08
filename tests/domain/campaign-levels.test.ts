@@ -8,7 +8,7 @@ import {
 } from '../../src/domain/index';
 import {
   campaignAttemptRevision, campaignDefinition, campaignOpeningCue, campaignPolicy, currentCampaignRevision, LATE_CAMPAIGN_REVISION,
-  hasCampaignDefinition, CAMPAIGN_DEBUT_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, REVISED_CAMPAIGN_REVISION,
+  hasCampaignDefinition, CAMPAIGN_STARS_REVISION, CAMPAIGN_DEBUT_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, REVISED_CAMPAIGN_REVISION,
 } from '../../src/domain/campaignDifficulty';
 import type { LateCampaignLevelId } from '../../src/domain/campaignLevels';
 import { CAMPAIGN_TUNING, type RevisedCampaignLevel } from '../../src/domain/campaignTuning';
@@ -16,6 +16,13 @@ import replays from './campaign-winning-replays.json';
 import archivedMixed from './campaign-mixed-revision-2.json';
 import archivedScores from './campaign-score-revision-archive.json';
 import archivedDebuts from './campaign-debut-revision-archive.json';
+import starsArchive from './campaign-star-revision-archive.json';
+import { applyEvent } from '../../src/application/PlaySession';
+
+const historicalStarProofs = new Map(starsArchive.levels.map(row => [row.proof.level, row]));
+const preStarsProof = (level: number) => historicalStarProofs.get(level)?.proof ?? replays[level - 1];
+const preStarsRevision = (level: CampaignLevelId) =>
+  (historicalStarProofs.get(level)?.sourceRevision as 2 | 4 | 6 | undefined) ?? currentCampaignRevision(level);
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
@@ -77,8 +84,25 @@ test.each(replays)('L$level opens stable and replays to a win inside its move bu
       for (const piece of event.added) {
         expect(startingPalette).toContain(piece.color);
         expect(piece.locked).toBeUndefined();
-        expect(piece.starred).toBeUndefined();
+        if (piece.starred) expect(event.type).toBe('refill');
       }
+    }
+    const spawned = turn.events.flatMap(event => event.added.filter(piece => piece.starred));
+    const starGoal = turn.state.goals.find(goal => goal.kind === 'stars');
+    const beforeStars = Object.values(state.board.pieces).filter(piece => piece.starred);
+    const afterStars = Object.values(turn.state.board.pieces).filter(piece => piece.starred);
+    expect(turn.events.reduce(applyEvent, state.board)).toEqual(turn.state.board);
+    if (opening.definitionRevision === CAMPAIGN_STARS_REVISION && turn.state.outcome.status === 'playing') {
+      const room = Math.min(level <= 50 ? 2 : 3, starGoal!.target - starGoal!.collected);
+      const oldSurvivors = afterStars.filter(piece => Number(piece.id.slice(1)) < state.nextId);
+      expect(spawned.length).toBe(Number(oldSurvivors.length < room));
+      expect(afterStars.length).toBeLessThanOrEqual(Math.max(room, beforeStars.length));
+    } else {
+      expect(spawned).toHaveLength(0);
+    }
+    for (const piece of spawned) {
+      expect(Number(piece.id.slice(1))).toBeGreaterThanOrEqual(state.nextId);
+      expect(turn.state.board.pieces[piece.id]).toEqual(piece);
     }
     const cleared = turn.events.filter(event => event.type === 'clear').flatMap(event => event.removed);
     expect(new Set(cleared.map(piece => piece.id)).size).toBe(cleared.length);
@@ -114,11 +138,11 @@ test('current attempts keep score thresholds separate from color quotas on every
   expect(entries.filter(([id]) => hasCampaignDefinition(Number(id) as CampaignLevelId, CAMPAIGN_SCORE_REVISION))
     .map(([id]) => Number(id))).toEqual([24, 28, 45, 49]);
   expect(entries.filter(([id]) => currentCampaignRevision(Number(id) as CampaignLevelId) === CAMPAIGN_SCORE_REVISION)
-    .map(([id]) => Number(id))).toEqual([24, 28, 45, 49]);
+    .map(([id]) => Number(id))).toEqual([24, 28]);
   expect(CAMPAIGN_LEVELS[24].goals).toEqual([{ kind: 'points', target: 10500 }]);
   expect(CAMPAIGN_LEVELS[28].goals).toEqual([{ kind: 'points', target: 13000 }]);
-  expect(CAMPAIGN_LEVELS[45].goals).toEqual([{ kind: 'stars', target: 2 }, { kind: 'points', target: 10500 }]);
-  expect(CAMPAIGN_LEVELS[49].goals).toEqual([{ kind: 'stars', target: 2 }, { kind: 'points', target: 12500 }]);
+  expect(CAMPAIGN_LEVELS[45].goals).toEqual([{ kind: 'stars', target: 3 }, { kind: 'points', target: 10500 }]);
+  expect(CAMPAIGN_LEVELS[49].goals).toEqual([{ kind: 'stars', target: 3 }, { kind: 'points', target: 12500 }]);
 });
 
 const debutGoals = [
@@ -224,12 +248,12 @@ test.each(archivedScores)('L$level revision 4 changes only the threshold and kee
   expect(priorWon.outcome.status).toBe('won');
   expect(priorWon.goals.map(goal => goal.collected)).toEqual(collected);
 
-  const proof = replays[level - 1];
+  const proof = preStarsProof(level);
   expect(proof.moves.slice(0, continuation.prefixLength)).toEqual(moves.slice(0, continuation.prefixLength));
   expect(budget - proof.moves.length).toBeGreaterThanOrEqual(2);
   expect(budget - proof.moves.length).toBeLessThanOrEqual(5);
   let oldState = priorStart;
-  let currentState = createCampaignAttempt(id);
+  let currentState = createCampaignAttempt(id, CAMPAIGN_SCORE_REVISION);
   for (const shift of moves.slice(0, continuation.prefixLength) as Shift[]) {
     const oldTurn = accepted(oldState, shift);
     const newTurn = accepted(currentState, shift);
@@ -259,13 +283,13 @@ test('Level 16–50 tuning matches every approved plan row in objective order', 
     const { ice } = tuning;
     expect(ice ? ice.colors.length + ' · ' + ice.colors.map(title).join(', ') + ' (' + placements[ice.placement] + ')' : '0', id)
       .toBe(frozen);
-    const actualGoals = CAMPAIGN_LEVELS[level].goals.map(goal => {
+    const actualGoals = campaignDefinition(level, preStarsRevision(level)).goals.map(goal => {
       if (goal.kind === 'points') return goal.target.toLocaleString('en') + ' points';
       if (goal.kind === 'stars') return 'Collect ' + goal.target + (goal.target === 1 ? ' star' : ' stars') + ' (' + tuning.starsAtStart + ' marked at start)';
       return title(goal.color!) + ' ×' + goal.target;
     });
     const kind = (goal: string) => goal.endsWith(' points') ? 'points' : goal;
-    if (currentCampaignRevision(level) === CAMPAIGN_SCORE_REVISION) {
+    if (preStarsRevision(level) === CAMPAIGN_SCORE_REVISION) {
       expect(actualGoals.map(kind), id).toEqual(goals.split(' + ').map(kind));
     } else {
       expect(actualGoals.join(' + '), id).toBe(goals);
@@ -281,13 +305,14 @@ test('all 97 pre-expansion definitions and the first 50 replay entries match the
   const definitions = Array.from({ length: 50 }, (_, index) => {
     const level = (index + 1) as CampaignLevelId;
     return {
-      level, current: currentCampaignRevision(level),
+      level, current: preStarsRevision(level),
       revisions: ([1, 2, 3, 4, 5] as const).filter(revision => hasCampaignDefinition(level, revision))
         .map(revision => [revision, campaignDefinition(level, revision), campaignPolicy(level, revision)]),
     };
   });
   expect(hash(definitions)).toBe('9539c9b8f6ce315f0a92af91fd62061de93ea7339634682f211807d010850649');
-  expect(hash(replays.slice(0, 50))).toBe('5ecebc783f17204c342c06540064c0d5fd6ab85b286f96bb77b0f013ffaed383');
+  expect(hash(replays.slice(0, 50).map(({ level }) => preStarsProof(level))))
+    .toBe('5ecebc783f17204c342c06540064c0d5fd6ab85b286f96bb77b0f013ffaed383');
 });
 
 test('Levels 51–100 keep the planned palettes, ice placement, star counts, objective order and budgets', () => {
@@ -304,8 +329,8 @@ test('Levels 51–100 keep the planned palettes, ice placement, star counts, obj
   expect(rows).toHaveLength(50);
   for (const [, id, palette, frozen, specification, budget] of rows) {
     const level = Number(id) as LateCampaignLevelId;
-    const { goals, locked = [], starred = [], moveBudget } = campaignDefinition(level);
-    expect(currentCampaignRevision(level), id).toBe(LATE_CAMPAIGN_REVISION);
+    const { goals, locked = [], starred = [], moveBudget } = campaignDefinition(level, LATE_CAMPAIGN_REVISION);
+    expect(preStarsRevision(level), id).toBe(LATE_CAMPAIGN_REVISION);
     expect(hasCampaignDefinition(level, REVISED_CAMPAIGN_REVISION), id).toBe(false);
     expect(campaignPolicy(level, LATE_CAMPAIGN_REVISION).colors, id)
       .toEqual(allColors.filter(color => palette !== '8 without ' + color));
@@ -351,12 +376,12 @@ test('Levels 51–100 keep the planned palettes, ice placement, star counts, obj
   }
 });
 
-test('Level 100 visibly thaws on the first swipe and both distinct follow-ups win', () => {
+test('revision 6 Level 100 thaws on the first swipe and both archived follow-ups win', () => {
   const alternate = JSON.parse(readFileSync(new URL('./campaign-finale-replay.json', import.meta.url), 'utf8')) as typeof replays[number];
-  const primary = replays[99];
+  const primary = preStarsProof(100);
   expect(alternate.moves[0]).toEqual(primary.moves[0]);
   expect(alternate.moves[1]).not.toEqual(primary.moves[1]);
-  const opening = createCampaignAttempt(100);
+  const opening = createCampaignAttempt(100, LATE_CAMPAIGN_REVISION);
   const first = accepted(opening, alternate.moves[0] as Shift);
   expect(first.events.find(event => event.type === 'clear')!.removed.some(piece => piece.locked)).toBe(true);
   let state = first.state;
@@ -423,8 +448,8 @@ test.each([16, 21, 31, 35, 41] as const)('L%i cues its first teaching clear', le
   expect(campaignOpeningCue(retryCampaignAttempt(state))?.shift).toEqual(shift);
 });
 
-test.each([35, 36, 38, 39, 40, 45, 48, 49, 50] as const)('L%i starts with the planned marked pieces', level => {
-  const opening = createCampaignAttempt(level);
+test.each([35, 36, 38, 39, 40, 45, 48, 49, 50] as const)('historical L%i starts with its planned marked pieces', level => {
+  const opening = createCampaignAttempt(level, preStarsRevision(level));
   const marks = Object.values(opening.board.pieces).filter(piece => piece.starred);
   expect(marks).toHaveLength(CAMPAIGN_TUNING[level].starsAtStart!);
   if (level === 45) expect(marks.every(piece => !piece.locked)).toBe(true);
@@ -572,4 +597,104 @@ test('the same dead refill wins with its goal met and yields Retry with its goal
   expect(retry.state.goals[0].collected).toBe(0);
   expect(retry.state.outcome).toEqual({ status: 'retry', reason: 'no-legal-shifts' });
   expect(retryCampaignAttempt(retry.state)).toEqual(createCampaignAttempt(2));
+});
+
+test('preserves all revisions 1–6, prior winning proofs and their complete baseline traces', () => {
+  const traces = replays.map(({ level }) => {
+    const id = level as CampaignLevelId;
+    const revision = preStarsRevision(id);
+    const opening = createCampaignAttempt(id, revision);
+    let state = opening;
+    const proof = preStarsProof(level);
+    const steps = proof.moves.map(move => {
+      const turn = accepted(state, move as Shift);
+      state = turn.state;
+      return turn;
+    });
+    expect(state.outcome.status).toBe('won');
+    expect(state.goals.map(goal => goal.collected)).toEqual(proof.collected);
+    return { level, revision, replayHash: hash({ opening, steps }) };
+  });
+  const definitions = traces.map(({ level, revision }) => {
+    const id = level as CampaignLevelId;
+    return {
+      level, current: revision,
+      revisions: ([1, 2, 3, 4, 5, 6] as const).filter(n => hasCampaignDefinition(id, n))
+        .map(n => [n, campaignDefinition(id, n), campaignPolicy(id, n)]),
+    };
+  });
+  expect(hash(definitions)).toBe(starsArchive.historicalDefinitionsHash);
+  expect(hash(replays.map(({ level }) => preStarsProof(level)))).toBe(starsArchive.historicalReplayHash);
+  expect(hash(traces)).toBe(starsArchive.historicalReplayTraceHash);
+  expect(replays.filter(({ level }) => currentCampaignRevision(level as CampaignLevelId) === CAMPAIGN_STARS_REVISION)
+    .map(({ level }) => level)).toEqual(starsArchive.levels.map(({ level }) => level));
+});
+
+test.each(starsArchive.levels)('revision 7 L$level keeps the prior opening, refill and non-star rules within budget', row => {
+  const level = row.level as CampaignLevelId;
+  const revision = preStarsRevision(level);
+  const old = campaignDefinition(level, revision);
+  const current = campaignDefinition(level, CAMPAIGN_STARS_REVISION);
+  const proof = replays[level - 1];
+  expect(row.revision).toBe(CAMPAIGN_STARS_REVISION);
+  expect(old.goals.find(goal => goal.kind === 'stars')?.target).toBe(row.oldTarget);
+  expect(old.starred).toHaveLength(row.oldOpening);
+  expect(current.starred).toHaveLength(row.opening);
+  expect(current.starred).toEqual(old.starred?.slice(0, row.opening));
+  expect(current.goals).toEqual(old.goals.map(goal => goal.kind === 'stars' ? { ...goal, target: row.target } : goal));
+  expect(row.opening).toBeLessThan(row.target);
+  expect(row.oldOpening).toBeGreaterThanOrEqual(row.oldTarget);
+  expect(current.moveBudget).toBe(row.budget);
+  expect(current.moveBudget).toBe(old.moveBudget);
+  expect(current.opening).toEqual(old.opening);
+  expect(current.locked).toEqual(old.locked);
+  expect(current.refillSeed).toBe(old.refillSeed);
+  expect(current.cue).toEqual(level === 35 ? { ...old.cue, message: 'Match stars. More appear as baubles refill.' } : old.cue);
+  expect(campaignPolicy(level, CAMPAIGN_STARS_REVISION)).toEqual(campaignPolicy(level, revision));
+  expect(current.moveBudget - proof.moves.length).toBe(row.movesLeft);
+  expect(proof.moves.filter(move => Math.abs(move.offset) > 1)).toHaveLength(row.longSwipes);
+});
+
+test('Level 35 teaches a refill star that survives playback and can be collected on the next swipe', () => {
+  const opening = createCampaignAttempt(35);
+  const first = campaignOpeningCue(opening)!.shift;
+  const second = column(2, -1);
+  const rejected = attemptCampaignShift(opening, row(0, 0));
+  expect(rejected.accepted).toBe(false);
+  expect(rejected.state).toBe(opening);
+  const turn = accepted(rejected.state, first);
+  expect(turn.state.movesRemaining).toBe(12);
+  expect(turn.state.goals[0]).toEqual({ kind: 'stars', target: 2, collected: 1 });
+  expect(turn.events.find(event => event.type === 'clear')!.starsCollected).toBe(1);
+  expect(turn.events.at(-1)?.added.filter(piece => piece.starred).map(piece => piece.id)).toEqual(['p37']);
+  expect(turn.state.board.pieces.p37.starred).toBe(true);
+  expect(accepted(retryCampaignAttempt(turn.state), first)).toEqual(turn);
+  const oldTurn = accepted(createCampaignAttempt(35, REVISED_CAMPAIGN_REVISION), first);
+  expect([turn.state.rng, turn.state.nextId, turn.state.score]).toEqual([oldTurn.state.rng, oldTurn.state.nextId, oldTurn.state.score]);
+  expect(turn.state.board.cells).toEqual(oldTurn.state.board.cells);
+  const failed = accepted({ ...opening, movesRemaining: 1 }, first);
+  expect(failed.state.outcome).toEqual({ status: 'retry', reason: 'out-of-moves' });
+  expect(failed.state.board).toEqual(oldTurn.state.board);
+  const win = accepted(turn.state, second);
+  expect(win.state.movesRemaining).toBe(11);
+  expect(win.state.outcome.status).toBe('won');
+  expect(win.events.find(event => event.type === 'clear')!.removed).toContainEqual(turn.state.board.pieces.p37);
+  const lastMoveWin = accepted({ ...turn.state, movesRemaining: 1 }, second);
+  expect(lastMoveWin.state).toEqual({ ...win.state, movesRemaining: 0 });
+});
+
+test('a later cascade counts a refill star and a different refill identity keeps its badge through more cascades', () => {
+  const opening = createCampaignAttempt(40);
+  const [first, second] = replays[39].moves as Shift[];
+  const mid = accepted(opening, first).state;
+  const turn = accepted(mid, second);
+  expect(turn.cascades).toBe(7);
+  const clear = turn.events.find(event => event.type === 'clear' && event.starsCollected)!;
+  expect(clear.cascade).toBe(6);
+  expect(clear.removed.filter(piece => piece.starred)).toEqual([mid.board.pieces.p36]);
+  expect(turn.state.goals.find(goal => goal.kind === 'stars')?.collected).toBe(1);
+  const refill = turn.events.find(event => event.added.some(piece => piece.starred))!;
+  expect(refill).toMatchObject({ type: 'refill', cascade: 4 });
+  expect(refill.added.filter(piece => piece.starred)).toEqual([turn.state.board.pieces.p49]);
+  expect(turn.events.reduce(applyEvent, mid.board)).toEqual(turn.state.board);
 });

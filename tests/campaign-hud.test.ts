@@ -92,9 +92,9 @@ test('a current Level 49 board displays stars and points with the same per-goal 
   const hud = new BaubleCampaignHud(opening, art);
   expect(hud.root.getChildByLabel('campaign-goal:gray', true)).toBeNull();
   const goals = ['stars', 'points'].map(key => readGoal(hud, key));
-  expect(goals.map(({ count }) => count.text)).toEqual(['0/2', '0/12,500']);
+  expect(goals.map(({ count }) => count.text)).toEqual(['0/3', '0/12,500']);
   hud.update(won);
-  expect(goals.map(({ count }) => count.text)).toEqual(['2/2', '12,500/12,500']);
+  expect(goals.map(({ count }) => count.text)).toEqual(['3/3', '12,500/12,500']);
   expect(goals.every(({ count, check }) => count.style.fill !== BANDIT_INK && check?.visible)).toBe(true);
   hud.root.destroy({ children: true });
 });

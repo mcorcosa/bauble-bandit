@@ -3,9 +3,10 @@ import { nextRandom } from './random';
 import { advanceDirector, applyPressure, createDirector, DEFAULT_STARTING_COLORS, recordLock, collectStars, starSpawnCadence, levelMultiplier, colorsForLevel, lockCapForLevel, effectiveGameplayLevel, starsRequired, STAR_LEVEL_TUNING, type DirectorState, type StartingColorCount, type MaximumColorCount } from './director';
 import { calculateScore, type ClearScore } from './scoring';
 import { isLockPlacementEligible } from './lock-eligibility';
+import { BLAST_POINTS, boosterRewards, chainedBoosterBlasts, type BoosterBlast, type BoosterKind } from './boosters';
 import type { CampaignGoal, CampaignLevelId } from './campaignLevels';
 import {
-  campaignAttemptRevision, campaignDefinition, campaignPolicy, currentCampaignRevision, LEGACY_CAMPAIGN_REVISION,
+  campaignAttemptRevision, campaignDefinition, campaignPolicy, currentCampaignRevision, CAMPAIGN_STARS_REVISION, LEGACY_CAMPAIGN_REVISION,
   type CampaignDefinition, type CampaignDefinitionRevision,
 } from './campaignDifficulty';
 export { CAMPAIGN_LEVELS } from './campaignDifficulty';
@@ -33,6 +34,7 @@ export interface Piece {
   readonly kind: 'base';
   readonly locked?: boolean;
   readonly starred?: boolean;
+  readonly booster?: BoosterKind;
   readonly footprint: readonly Cell[];
 }
 export interface Board {
@@ -67,6 +69,8 @@ export interface ResolutionEvent {
   readonly added: readonly Piece[];
   readonly scoreDelta: number;
   readonly score?: ClearScore;
+  readonly boosterBlasts?: readonly BoosterBlast[];
+  readonly blastBonus?: number;
   readonly starsCollected?: number;
   readonly scoreTotal?: number;
   readonly directorBefore?: DirectorState;
@@ -77,7 +81,7 @@ export type ShiftResult =
   | { readonly accepted: false; readonly state: GameState; readonly attempted: Board; readonly events: readonly ResolutionEvent[]; readonly scoreDelta: 0; readonly reason: 'no-match' | 'locked' | 'game-over' }
   | { readonly accepted: true; readonly state: GameState; readonly events: readonly ResolutionEvent[]; readonly cascades: number; readonly scoreDelta: number; readonly lockEligible: boolean };
 
-type BoardState = Pick<GameState, 'board' | 'rng' | 'nextId' | 'score'>;
+export type BoardState = Pick<GameState, 'board' | 'rng' | 'nextId' | 'score'>;
 
 export type CampaignGoalProgress = CampaignGoal & {
   readonly collected: number;
@@ -160,10 +164,14 @@ export function findMatches(board: Board): readonly PieceId[] {
 }
 
 export function scoreMatches(board: Board, cascade = 1): ClearScore {
-  return calculateScore(findMatchGroups(board).map(ids => ({ ids, locksCleared: ids.filter(id => board.pieces[id].locked).length })), cascade);
+  return scoreGroups(board, findMatchGroups(board), cascade);
 }
 
-function isValidShift(shift: Shift): boolean {
+function scoreGroups(board: Board, groups: readonly (readonly PieceId[])[], cascade: number): ClearScore {
+  return calculateScore(groups.map(ids => ({ ids, locksCleared: ids.filter(id => board.pieces[id].locked).length })), cascade);
+}
+
+export function isValidShift(shift: Shift): boolean {
   return (shift.axis === 'row' || shift.axis === 'column') && Number.isInteger(shift.index) && shift.index >= 0 && shift.index < SIZE &&
     Number.isSafeInteger(shift.offset) && shift.offset !== 0;
 }
@@ -216,7 +224,7 @@ function diff(type: ResolutionEvent['type'], before: Board, after: Board, cascad
     scoreDelta: 0,
   };
 }
-const piece = (id: string, color: string): Piece => ({ id, color, kind: 'base', footprint: [{ row: 0, column: 0 }] });
+export const piece = (id: string, color: string): Piece => ({ id, color, kind: 'base', footprint: [{ row: 0, column: 0 }] });
 
 /** Creates a stable board with a legal move, consuming only the supplied RNG state. */
 export function createGame(seed: number, colors: readonly string[] = DEFAULT_COLORS, options: GameOptions = {}): GameState {
@@ -384,7 +392,8 @@ export function attemptCampaignShift(state: CampaignAttempt, shift: Shift): Camp
     return { accepted: false, state, attempted: state.board, events: [], reason: 'invalid-shift' };
   }
 
-  const policy = campaignPolicy(state.level, campaignAttemptRevision(state));
+  const revision = campaignAttemptRevision(state);
+  const policy = campaignPolicy(state.level, revision);
   // The shared resolver takes a nine-color palette and draws only from its active prefix.
   const colors = [...policy.colors, ...DEFAULT_COLORS.filter(color => !policy.colors.includes(color))];
   const resolved = resolveShift(state, shift, {
@@ -409,12 +418,46 @@ export function attemptCampaignShift(state: CampaignAttempt, shift: Shift): Camp
   else if (movesRemaining === 0) outcome = { status: 'retry', reason: 'out-of-moves' };
   else if (matchingShifts(resolved.state.board).next().done) outcome = { status: 'retry', reason: 'no-legal-shifts' };
 
+  const { events } = resolved;
+  let { board } = resolved.state;
+  const starGoal = goals.find(goal => goal.kind === 'stars');
+  if (revision === CAMPAIGN_STARS_REVISION && outcome.status === 'playing' && starGoal) {
+    const cap = state.level <= 50 ? 2 : 3;
+    const id = campaignRefillStar(board, state.nextId, Math.min(cap, starGoal.target - starGoal.collected));
+    if (id) {
+      const starred = { ...board.pieces[id], starred: true };
+      board = { ...board, pieces: { ...board.pieces, [id]: starred } };
+      // Publish the badge with the event that created its identity, even if it fell in a later cascade.
+      const refillIndex = events.findIndex(event => event.type === 'refill' && event.added.some(piece => piece.id === id));
+      const refill = events[refillIndex];
+      events[refillIndex] = { ...refill, added: refill.added.map(piece => piece.id === id ? starred : piece) };
+    }
+  }
+
   return {
     accepted: true,
-    state: { ...state, ...resolved.state, movesRemaining, goals, outcome },
-    events: resolved.events,
+    state: { ...state, ...resolved.state, board, movesRemaining, goals, outcome },
+    events,
     cascades: resolved.cascades,
   };
+}
+
+/** Select a surviving refill identity, preferring a visible one-cell match. */
+function campaignRefillStar(board: Board, firstRefillId: number, cap: number): PieceId | undefined {
+  if (Object.values(board.pieces).filter(piece => piece.starred).length >= cap) return;
+  const candidates = board.cells.filter((id): id is PieceId =>
+    id !== null && Number(id.slice(1)) >= firstRefillId && !board.pieces[id].locked && !board.pieces[id].starred);
+  if (!candidates.length) return;
+  for (const axis of ['row', 'column'] as const) for (let index = 0; index < SIZE; index++) {
+    const line = { axis, index };
+    if (isLineLocked(board, line)) continue;
+    for (const offset of [-1, 1]) {
+      const matches = findMatches(shiftBoard(board, { ...line, offset }));
+      const candidate = candidates.find(id => matches.includes(id));
+      if (candidate) return candidate;
+    }
+  }
+  return candidates[0];
 }
 
 /** Rejected attempts preserve the exact input state and RNG for rollback/replay. */
@@ -452,41 +495,61 @@ interface ShiftRules {
   readonly refillRerolls: RefillRerolls;
   readonly director?: DirectorState;
   readonly activeColors?: number;
+  readonly boosters?: { readonly swipeStart?: number };
 }
 
 /** Resolves a slide through every clear, gravity, and refill round. */
-function resolveShift(state: BoardState, shift: Shift, rules: ShiftRules) {
+export function resolveShift(state: BoardState, shift: Shift, rules: ShiftRules) {
   if (isLineLocked(state.board, shift)) {
     return { accepted: false, attempted: state.board, events: [diff('shift', state.board, state.board)], reason: 'locked' } as const;
   }
   let board = shiftBoard(state.board, shift);
   const events: ResolutionEvent[] = [diff('shift', state.board, board)];
-  let matches = findMatches(board);
-  if (!matches.length) return { accepted: false, attempted: board, events, reason: 'no-match' } as const;
+  let groups = findMatchGroups(board);
+  if (!groups.length) return { accepted: false, attempted: board, events, reason: 'no-match' } as const;
+  const rewards = rules.boosters ? boosterRewards(board, groups, shift, rules.boosters.swipeStart) : [];
 
   const advanced = rules.director && advanceDirector(rules.director);
   let director = advanced?.director;
   const activeColors = director?.activeColors ?? rules.activeColors ?? DEFAULT_STARTING_COLORS;
   const multiplier = rules.director?.maxColors === 9 ? levelMultiplier(rules.director.level) : 1;
   let rng = state.rng, nextId = state.nextId, cascades = 0, score = state.score, totalCleared = 0, locksCleared = 0, starsCollected = 0, groupCount = 0, starSpawned = false;
-  while (matches.length) {
+  while (groups.length) {
     if (++cascades > 1000) throw new Error('Cascade limit exceeded');
-    const baseScore = scoreMatches(board, cascades);
+    const baseScore = scoreGroups(board, groups, cascades);
     const delta = Math.round(baseScore.delta * Math.round(multiplier * 100) / 100);
     const breakdown: ClearScore = { ...baseScore, levelMultiplier: multiplier, levelBonus: delta - baseScore.delta, delta };
     groupCount += breakdown.groups.length;
-    const roundStars = matches.filter(id => board.pieces[id].starred).length;
+    const removed = new Set(groups.flat());
+    const genuineCount = removed.size;
+    const boosterBlasts = rules.boosters ? chainedBoosterBlasts(board, removed) : [];
+    for (const blast of boosterBlasts) {
+      for (const { row, column } of blast.cells) removed.add(board.cells[at(row, column)]!);
+    }
+    const blastBonus = (removed.size - genuineCount) * BLAST_POINTS;
+    const scoreDelta = breakdown.delta + blastBonus;
+    const removedIds = [...removed];
+    const roundStars = removedIds.filter(id => board.pieces[id].starred).length;
     starsCollected += roundStars;
-    score += breakdown.delta;
+    score += scoreDelta;
     if (!Number.isSafeInteger(score)) throw new Error('Score overflow');
-    totalCleared += matches.length;
-    locksCleared += matches.filter(id => board.pieces[id].locked).length;
-    const removed = new Set(matches);
-    const cleared: Board = {
-      cells: board.cells.map(id => id !== null && removed.has(id) ? null : id),
-      pieces: Object.fromEntries(Object.entries(board.pieces).filter(([id]) => !removed.has(id))),
-    };
-    events.push({ ...diff('clear', board, cleared, cascades), score: breakdown, starsCollected: roundStars, scoreDelta: breakdown.delta, scoreTotal: score });
+    totalCleared += removed.size;
+    locksCleared += removedIds.filter(id => board.pieces[id].locked).length;
+    const clearedCells = board.cells.map(id => id !== null && removed.has(id) ? null : id);
+    const clearedPieces = Object.fromEntries(Object.entries(board.pieces).filter(([id]) => !removed.has(id)));
+    if (cascades === 1) {
+      // The old bauble is scored and removed. Its replacement joins the board after this wave's blasts.
+      for (const { kind, anchor } of rewards) {
+        const index = at(anchor.row, anchor.column);
+        const id = `p${nextId++}`;
+        if (!Number.isSafeInteger(nextId) || Object.hasOwn(board.pieces, id)) throw new Error('Piece ID sequence exhausted or colliding');
+        clearedCells[index] = id;
+        clearedPieces[id] = { ...piece(id, board.pieces[board.cells[index]!].color), booster: kind };
+      }
+    }
+    const cleared: Board = { cells: clearedCells, pieces: clearedPieces };
+    events.push({ ...diff('clear', board, cleared, cascades), score: breakdown, starsCollected: roundStars, scoreDelta, scoreTotal: score,
+      ...(boosterBlasts.length ? { boosterBlasts, blastBonus } : {}) });
     const cells: (PieceId | null)[] = Array(SIZE * SIZE).fill(null);
     for (let column = 0; column < SIZE; column++) {
       let target = SIZE - 1;
@@ -506,7 +569,7 @@ function resolveShift(state: BoardState, shift: Shift, rules: ShiftRules) {
       board = allocated.board; director = allocated.director;
     }
     events.push(diff('refill', fallen, board, cascades));
-    matches = findMatches(board);
+    groups = findMatchGroups(board);
   }
   return { accepted: true, state: { board, rng, nextId, score }, events, cascades, director,
     placementAllowed: advanced?.placementAllowed, totalCleared, locksCleared, starsCollected, groupCount } as const;

@@ -2,6 +2,7 @@ import {
   LEGACY_CAMPAIGN_LEVELS, type CampaignColor, type CampaignLevelDefinition, type CampaignLevelId,
   type LateCampaignLevelId, type PreExpansionCampaignLevelId,
 } from './campaignLevels';
+import { CAMPAIGN_STARS } from './campaignStars';
 import { CAMPAIGN_OPENINGS } from './campaignOpenings';
 import { LATE_CAMPAIGN_OPENINGS } from './campaignLateOpenings';
 import { LATE_CAMPAIGN_TUNING } from './campaignLateTuning';
@@ -16,9 +17,10 @@ export const CAMPAIGN_GOALS_REVISION = 3;
 export const CAMPAIGN_SCORE_REVISION = 4;
 export const CAMPAIGN_DEBUT_REVISION = 5;
 export const LATE_CAMPAIGN_REVISION = 6;
+export const CAMPAIGN_STARS_REVISION = 7;
 const DEFINITION_REVISIONS = [
   LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, CAMPAIGN_DEBUT_REVISION,
-  LATE_CAMPAIGN_REVISION,
+  LATE_CAMPAIGN_REVISION, CAMPAIGN_STARS_REVISION,
 ] as const;
 export type CampaignDefinitionRevision = typeof DEFINITION_REVISIONS[number];
 
@@ -57,6 +59,10 @@ function isLateCampaignLevel(level: CampaignLevelId): level is LateCampaignLevel
 }
 
 export function currentCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
+  return CAMPAIGN_STARS[level] ? CAMPAIGN_STARS_REVISION : preStarsCampaignRevision(level);
+}
+
+function preStarsCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
   if (isLateCampaignLevel(level)) return LATE_CAMPAIGN_REVISION;
   if (Object.hasOwn(CAMPAIGN_REVISION_5_GOALS, level)) return CAMPAIGN_DEBUT_REVISION;
   if (Object.hasOwn(CAMPAIGN_REVISION_4_TARGETS, level)) return CAMPAIGN_SCORE_REVISION;
@@ -65,6 +71,7 @@ export function currentCampaignRevision(level: CampaignLevelId): CampaignDefinit
 }
 
 export function hasCampaignDefinition(level: CampaignLevelId, revision: CampaignDefinitionRevision): boolean {
+  if (revision === CAMPAIGN_STARS_REVISION) return Object.hasOwn(CAMPAIGN_STARS, level);
   if (revision === LATE_CAMPAIGN_REVISION) return Object.hasOwn(LATE_CAMPAIGN_OPENINGS, level);
   if (revision === LEGACY_CAMPAIGN_REVISION) return Object.hasOwn(LEGACY_CAMPAIGN_LEVELS, level);
   if (revision === REVISED_CAMPAIGN_REVISION) return isRevisedCampaignLevel(level);
@@ -81,6 +88,16 @@ export function campaignDefinition(
   level: CampaignLevelId, revision = currentCampaignRevision(level),
 ): CampaignDefinition {
   if (!hasCampaignDefinition(level, revision)) throw new Error('Unknown campaign level or definition revision');
+  if (revision === CAMPAIGN_STARS_REVISION) {
+    const prior = campaignDefinition(level, preStarsCampaignRevision(level));
+    const { target, openingStars } = CAMPAIGN_STARS[level]!;
+    return {
+      ...prior,
+      goals: prior.goals.map(goal => goal.kind === 'stars' ? { ...goal, target } : goal),
+      starred: prior.starred?.slice(0, openingStars),
+      ...(level === 35 && prior.cue ? { cue: { ...prior.cue, message: 'Match stars. More appear as baubles refill.' } } : {}),
+    };
+  }
   if (revision === LEGACY_CAMPAIGN_REVISION) return LEGACY_CAMPAIGN_LEVELS[level as PreExpansionCampaignLevelId];
   if (revision === LATE_CAMPAIGN_REVISION) {
     const lateLevel = level as LateCampaignLevelId;
@@ -106,6 +123,7 @@ export function campaignPolicy(level: CampaignLevelId, revision: CampaignDefinit
   readonly colors: readonly CampaignColor[];
   readonly refillRerolls: RefillRerolls;
 } {
+  if (revision === CAMPAIGN_STARS_REVISION) return campaignPolicy(level, preStarsCampaignRevision(level));
   if (revision === LATE_CAMPAIGN_REVISION && isLateCampaignLevel(level)) {
     const { excludedColor } = LATE_CAMPAIGN_TUNING[level];
     return { colors: DEFAULT_COLORS.filter(color => color !== excludedColor), refillRerolls: 1 };

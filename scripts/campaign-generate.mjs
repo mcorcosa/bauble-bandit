@@ -10,6 +10,7 @@ const continuationArchives = [
   'tests/domain/campaign-score-revision-archive.json',
   'tests/domain/campaign-debut-revision-archive.json',
 ];
+const starArchivePath = new URL('tests/domain/campaign-star-revision-archive.json', root);
 const openingsPath = new URL('src/domain/campaignOpenings.ts', root);
 const lateOpeningsPath = new URL('src/domain/campaignLateOpenings.ts', root);
 const finalePath = new URL('tests/domain/campaign-finale-replay.json', root);
@@ -31,6 +32,8 @@ const archivedProofs = new Map(JSON.parse(readFileSync(archivePath, 'utf8'))
   .map(({ snapshots, ...proof }) => [proof.level, proof]));
 const archivedContinuations = new Map(continuationArchives.flatMap(path => JSON.parse(readFileSync(new URL(path, root), 'utf8')))
   .map(({ snapshots, sourceRevision, continuation, ...proof }) => [proof.level, { proof, sourceRevision, continuation }]));
+const archivedStars = new Map(JSON.parse(readFileSync(starArchivePath, 'utf8')).levels
+  .map(({ proof, sourceRevision }) => [proof.level, { proof, sourceRevision }]));
 const scratch = new URL('scratch/campaign-progression-generation/', root);
 const searchPath = new URL('search.json', scratch);
 mkdirSync(scratch, { recursive: true });
@@ -390,6 +393,7 @@ function continuedProof(domain, opening, { proof, continuation: { prefixLength, 
 
 function currentProof(domain, level, input) {
   const opening = domain.createCampaignAttempt(level);
+  if (archivedStars.has(level)) return proofForOpening(domain, opening, existingProofs[level - 1].moves);
   const archived = archivedContinuations.get(level);
   return archived ? continuedProof(domain, opening, archived) : proofForOpening(domain, opening, input.moves);
 }
@@ -417,7 +421,7 @@ function regenerateAuthored(domain) {
         !isDeepStrictEqual(opening, domain.CAMPAIGN_OPENINGS[level]))) {
       throw new Error('Historical generation drifted from the accepted opening or proof for Level ' + level);
     }
-    proofs[level - 16] = archived || continued ? currentProof(domain, level, archived ?? generatedProof) : generatedProof;
+    proofs[level - 16] = archived || continued || archivedStars.has(level) ? currentProof(domain, level, archived ?? generatedProof) : generatedProof;
     search[level - 16] = { level, candidate, rollout, proofSeed, movesLeft: state.movesRemaining };
     writeFileSync(new URL('level-' + level + '.json', scratch), JSON.stringify({
       config, search: search[level - 16], opening, proof: generatedProof,
@@ -441,6 +445,8 @@ function verifyFixedOpenings(domain) {
     const continued = archivedContinuations.get(level);
     if (archived) verifyArchive(domain, archived, domain.REVISED_CAMPAIGN_REVISION);
     if (continued) verifyArchive(domain, continued.proof, continued.sourceRevision);
+    const starArchive = archivedStars.get(level);
+    if (starArchive) verifyArchive(domain, starArchive.proof, starArchive.sourceRevision);
     const current = currentProof(domain, level, archived ?? proof);
     if (mode === '--update-goals' && (archived || continued)) {
       if (!isDeepStrictEqual(current, proof)) updates.set(level, current);
@@ -452,7 +458,7 @@ function verifyFixedOpenings(domain) {
   if (selected === undefined || selected === domain.LAST_CAMPAIGN_LEVEL) {
     const alternate = JSON.parse(readFileSync(finalePath, 'utf8'));
     verifyArchive(domain, alternate, domain.LATE_CAMPAIGN_REVISION);
-    const primary = existingProofs.at(-1);
+    const primary = archivedStars.get(domain.LAST_CAMPAIGN_LEVEL).proof;
     if (!sameShift(primary.moves[0], alternate.moves[0]) || sameShift(primary.moves[1], alternate.moves[1])) {
       throw new Error('The finale proofs must share a first move and then diverge');
     }

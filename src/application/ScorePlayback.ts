@@ -5,11 +5,12 @@ export function scoreAwards(event: ResolutionEvent): number[] {
   const weights = score.groups.map(group =>
     (group.base * score.simultaneousMultiplier + group.locksCleared * 250) * score.cascadeMultiplier * score.levelMultiplier);
   const total = weights.reduce((a, b) => a + b, 0);
-  const exact = weights.map(weight => event.scoreDelta * weight / total);
+  const matchPoints = event.scoreDelta - (event.blastBonus ?? 0);
+  const exact = weights.map(weight => matchPoints * weight / total);
   const awards = exact.map(Math.floor);
   const order = exact.map((value, i) => ({ i, fraction: value - awards[i] }))
     .sort((a, b) => b.fraction - a.fraction || a.i - b.i);
-  const remainder = event.scoreDelta - awards.reduce((a, b) => a + b, 0);
+  const remainder = matchPoints - awards.reduce((a, b) => a + b, 0);
   for (let i = 0; i < remainder; i++) awards[order[i].i]++;
   return awards;
 }

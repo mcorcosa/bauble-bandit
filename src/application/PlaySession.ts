@@ -36,7 +36,7 @@ export function eventDuration(event: ResolutionEvent): number {
   if (event.type === 'clear') {
     const largest = Math.max(3, ...(event.score?.groups.map(group => group.ids.length) ?? []));
     const celebration = largest >= 5 ? 460 : largest === 4 ? 300 : 190;
-    return Math.max(celebration, event.removed.some(piece => piece.locked) ? 360 : 0);
+    return Math.max(celebration, event.removed.some(piece => piece.locked) ? 360 : 0, event.boosterBlasts?.length ? 460 : 0);
   }
   return event.type === 'director' || event.type === 'game-over' ? 0 : event.type === 'lock' ? LOCK_APPLICATION_MS : 230;
 }

@@ -39,6 +39,9 @@ interface ReplayStep {
 const DRAG_THRESHOLD = .14; // Board-cell units, independent of screen density.
 const SETTLE_SLIDE_MS = 130;
 
+type BoardAttempt = Pick<CampaignAttempt, 'board' | 'outcome'>;
+type BoardCue = Pick<NonNullable<ReturnType<typeof campaignOpeningCue>>, 'shift' | 'source' | 'destination'>;
+
 function dragShift(drag: Drag, axis: Shift['axis'], offset: number): Shift {
   return { axis, index: Math.floor(axis === 'row' ? drag.y : drag.x), offset };
 }
@@ -48,7 +51,7 @@ function nearestEquivalent(target: number, from: number): number {
 }
 
 /** The live board reads attempt state only after committed event playback settles. */
-export class CampaignPlayback {
+export class SlidePlayback<Attempt extends BoardAttempt> {
   readonly blockerBreaks = new BlockerBreakPlayback();
   readonly boardImpact = new BoardImpactPlayback();
   private readonly observers = new Set<PlaybackObserver>();
@@ -57,19 +60,20 @@ export class CampaignPlayback {
   private blocked?: BlockedLineReaction;
   private steps: ReplayStep[] = [];
   private elapsed = 0;
-  private settled: CampaignAttempt;
-  private committed?: CampaignAttempt;
+  private settled: Attempt;
+  private committed?: Attempt;
 
   constructor(
-    attempt: CampaignAttempt,
+    attempt: Attempt,
     private readonly canInput: () => boolean,
-    private readonly submit: (shift: Shift) => void,
+    private readonly submit: (shift: Shift, swipeStart: number) => void,
     private readonly reducedMotion = false,
+    private readonly openingCue?: (attempt: Attempt) => BoardCue | undefined,
   ) {
     this.settled = attempt;
   }
 
-  get state(): CampaignAttempt { return this.settled; }
+  get state(): Attempt { return this.settled; }
   get replaying(): boolean { return this.steps.length > 0; }
   get dragging(): boolean { return this.drag !== undefined; }
   private get locked(): boolean {
@@ -98,7 +102,7 @@ export class CampaignPlayback {
     }
     if (this.blocked) return { board, blocked: this.blocked };
 
-    const cue = !drag && !this.locked ? campaignOpeningCue(this.settled) : undefined;
+    const cue = !drag && !this.locked ? this.openingCue?.(this.settled) : undefined;
     if (cue) {
       const { shift, source, destination } = cue;
       return { board, hint: { shift, piece: board.cells[source]!, source, destination, elapsed: 0 } };
@@ -147,7 +151,7 @@ export class CampaignPlayback {
     const offset = Math.sign(drag.offset || 1) * Math.max(1, Math.round(Math.abs(drag.offset)));
     const shift = dragShift(drag, drag.axis, offset);
     if (!drag.blocked) this.released = { shift, offset: drag.offset, matches: drag.matches };
-    this.submit(shift);
+    this.submit(shift, drag.axis === 'row' ? drag.x : drag.y);
   }
 
   cancel(pointer?: number): void {
@@ -180,7 +184,7 @@ export class CampaignPlayback {
     this.steps = [{ board, after: board, duration: 200, slide: { shift, from, to } }];
   }
 
-  replay(move: CampaignShiftResult & { accepted: true }, shift: Shift): void {
+  replay(move: { readonly state: Attempt; readonly events: readonly ResolutionEvent[] }, shift: Shift): void {
     const release = this.released;
     this.discardReleasedSwipe();
     const from = release?.offset ?? 0;
@@ -239,5 +243,11 @@ export class CampaignPlayback {
     this.blockerBreaks.advance(milliseconds);
     this.boardImpact.advance(milliseconds);
     for (const observer of this.observers) observer.advance(milliseconds);
+  }
+}
+
+export class CampaignPlayback extends SlidePlayback<CampaignAttempt> {
+  constructor(attempt: CampaignAttempt, canInput: () => boolean, submit: (shift: Shift) => void, reducedMotion = false) {
+    super(attempt, canInput, shift => submit(shift), reducedMotion, campaignOpeningCue);
   }
 }

@@ -2,10 +2,12 @@ import { BLOCKED_LINE_MS, blockedLinePose } from '../application/BlockedLinePlay
 import { END_GAME_EMPTY_MS, terminalTile } from '../application/TerminalPlayback';
 import type { PlayFrame, PlaySession } from '../application/PlaySession';
 import { SIZE, levelMultiplier, starsRequired } from '../domain';
+import type { BoosterKind } from '../domain/boosters';
 import { tilePopPose } from './TilePopMotion';
 import { tileFallPose } from './TileFallMotion';
 export interface TileProjection {
   readonly id: string; readonly color: string; readonly locked: boolean; readonly starred: boolean;
+  readonly booster?: BoosterKind;
   readonly x: number; readonly y: number; readonly alpha: number; readonly scale: number;
   readonly stretchX: number; readonly stretchY: number;
   readonly lockAlpha: number;
@@ -61,6 +63,7 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
       }
     }
     const tile = () => ({ id, color: piece.color, locked: piece.locked === true, starred: piece.starred === true, x, y, alpha, scale, stretchX, stretchY, rotation, blockedAge,
+      ...(piece.booster ? { booster: piece.booster } : {}),
       lockAlpha: transition?.event.type === 'lock' && !board.pieces[id].locked && piece.locked ? transition.progress : 1 });
     if (preview && (preview.shift.axis === 'row' ? y : x) === preview.shift.index) {
       if (!reduced) {
@@ -100,12 +103,22 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
       tiles.push(tile());
     }
   });
+  if (transition?.event.type === 'clear' && !transition.anticipation) {
+    // Earned boosters are visible in their matched cells during the clear, before gravity begins.
+    for (const piece of transition.event.added) {
+      if (!piece.booster) continue;
+      const i = positions!.get(piece.id)!;
+      const scale = reduced ? 1 : .86 + .14 * Math.min(1, transition.progress * 3);
+      tiles.push({ id: piece.id, color: piece.color, locked: false, starred: false, booster: piece.booster,
+        x: i % SIZE, y: Math.floor(i / SIZE), alpha: 1, scale, stretchX: 1, stretchY: 1, rotation: 0, lockAlpha: 1 });
+    }
+  }
   if (transition?.event.type === 'refill') {
     const counts = Array<number>(SIZE).fill(0);
     for (const piece of transition.event.added) counts[positions!.get(piece.id)! % SIZE]++;
     for (const piece of transition.event.added) {
       const i = positions!.get(piece.id)!, pose = tileFallPose(transition.progress, counts[i % SIZE], reduced);
-      tiles.push({ id: piece.id, color: piece.color, locked: piece.locked === true, starred: piece.starred === true, x: i % SIZE,
+      tiles.push({ id: piece.id, color: piece.color, locked: piece.locked === true, starred: piece.starred === true, booster: piece.booster, x: i % SIZE,
         y: Math.floor(i / SIZE) + pose.y, alpha: pose.alpha, scale: 1, stretchX: pose.stretchX, stretchY: pose.stretchY, rotation: 0, lockAlpha: 1 });
     }
   }

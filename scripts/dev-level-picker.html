@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bauble Bandit Level Picker</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 100dvh; display: grid; grid-template-columns: minmax(16rem, 21rem) 1fr;
+        background: #f3eee8; color: #1c3e3a; font: 1rem/1.4 system-ui, sans-serif; }
+      aside { min-height: 0; display: flex; flex-direction: column; gap: .75rem; padding: 1rem;
+        background: #fffaf3; border-inline-end: 1px solid #d5c9b9; }
+      h1 { margin: 0; font-size: 1.25rem; }
+      p { margin: 0; font-size: .875rem; }
+      .picker-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+      label { display: flex; align-items: center; gap: .4rem; }
+      input { accent-color: #17645f; }
+      #picker-status:empty { display: none; }
+      #levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(3rem, 1fr)); align-content: start;
+        gap: .35rem; padding: .2rem; overflow: auto; }
+      button { min-height: 2.5rem; border: 1px solid #c7cfc2; border-radius: .4rem;
+        background: #fff; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+      button:hover { border-color: #17645f; }
+      button:disabled { opacity: .55; cursor: default; }
+      button[aria-pressed="true"] { background: #17645f; border-color: #17645f; color: #fff; }
+      #restart-practice { padding-inline: .55rem; font-size: .875rem; }
+      [hidden] { display: none !important; }
+      main { min-width: 0; min-height: 0; overflow: hidden; }
+      canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+      @media (max-width: 650px) {
+        body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+        aside { gap: .4rem; padding: .6rem; border-inline-end: 0; border-bottom: 1px solid #d5c9b9; }
+        #levels { max-height: min(16dvh, 8rem); }
+      }
+    </style>
+  </head>
+  <body>
+    <aside aria-label="Developer level selector">
+      <h1>Bauble Bandit Level Picker</h1>
+      <p>Practice resets when you switch levels, restart, or reload.</p>
+      <div class="picker-actions">
+        <label><input id="stars-only" type="checkbox" disabled /> <span id="star-filter-label">Star goals only</span></label>
+        <button id="restart-practice" type="button" disabled>Restart attempt</button>
+      </div>
+      <p id="picker-status" role="status">Loading level picker…</p>
+      <div id="levels" role="group" aria-label="Campaign levels"></div>
+    </aside>
+    <main id="practice"><canvas id="game" aria-label="Bauble Bandit practice board" hidden></canvas></main>
+    <script type="module" src="/scripts/dev-level-picker.ts"></script>
+  </body>
+</html>

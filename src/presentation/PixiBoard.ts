@@ -9,8 +9,10 @@ import { END_GAME_FALL_MS } from '../application/TerminalPlayback';
 import { lockPose } from './lockFeedback';
 import { MatchScores } from './MatchScores';
 import { MatchBurstFx } from './MatchBurstFx';
+import { BoosterEffects } from './BoosterEffects';
 import { Application, ColorMatrixFilter, Container, FederatedPointerEvent, Graphics, Rectangle, Sprite, Text, Texture, type GraphicsContext, type Ticker } from 'pixi.js';
 import type { PlaySession } from '../application/PlaySession';
+import type { BoosterKind } from '../domain/boosters';
 import { BOARD_CELL, GAME_LAYOUT, type LayoutRect } from './layout';
 import { WARM_LAYOUT } from './WarmLayout';
 import { projectTiles, type TileProjection } from './playProjection';
@@ -24,7 +26,7 @@ type BoardPlayback = Pick<PlaySession, 'begin' | 'move' | 'end' | 'cancel' | 'in
 const CELL = BOARD_CELL, EDGE = GAME_LAYOUT.board.width;
 const PERF_HUD_ENABLED = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('perf');
 export const TILE_CANVAS = BOARD_CELL;
-export const TILE_POOL_SIZE = 42; // 36 identities plus six clipped circular copies.
+export const TILE_POOL_SIZE = 42; // 36 identities plus six swipe copies or awards on the shifted line.
 export const LOCKED_SATURATION = 0.97;
 export const LOCK_ICE_CANVAS = 64;
 // Representative body tones sampled from the supplied PNGs; Bubbles uses its painter palette.
@@ -39,13 +41,14 @@ export function potentialWingColor(skin: SkinId, color: string): number {
   if (value === undefined) throw new Error('Missing wing body color: ' + skin + '/' + color);
   return value;
 }
-interface TileView { edgeContext: GraphicsContext; view: Container; shadow: Sprite; body: Sprite; lock: Sprite; star: Graphics; flash: Graphics; flecks: Graphics[]; wings: Graphics[]; potentialFrame: Graphics; grade: number }
+interface TileView { edgeContext: GraphicsContext; view: Container; shadow: Sprite; body: Sprite; lock: Sprite; star: Graphics; boosterOverlay?: Sprite; flash: Graphics; flecks: Graphics[]; wings: Graphics[]; potentialFrame: Graphics; grade: number }
 /** Projection only; textures are preloaded and display objects are bounded for the view lifetime. */
 export class PixiBoard {
   private readonly starArt=new CollectibleStarArt();
   private readonly root = new Container();
   private readonly tiles = new Container();
   private readonly matchBursts = new MatchBurstFx();
+  private readonly boosterEffects?: BoosterEffects;
   private scoresDetached = false;
   private flapTime = 0;
   private readonly scores: MatchScores;
@@ -92,7 +95,7 @@ export class PixiBoard {
     this.session.update(ticker.deltaMS); this.flapTime = (this.flapTime + ticker.deltaMS) % 520; this.draw();
     if (this.perfText) { this.perfFrames++; this.perfDrawMs += performance.now() - started; this.perfElapsed += ticker.deltaMS; this.updatePerf(); }
   };
-  constructor(private readonly app: Application, private readonly parent: Container, private readonly session: BoardPlayback, private readonly onFrame: () => void = () => {}, private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect) {
+  constructor(private readonly app: Application, private readonly parent: Container, private readonly session: BoardPlayback, private readonly onFrame: () => void = () => {}, private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect, private readonly boosterTextures?: Readonly<Record<BoosterKind, Texture>>) {
     this.bandit = art?.skin === 'bauble-bandit';
     this.boardLayout = layout ?? (this.bandit ? BANDIT_LAYOUT.board : art?.skin === 'soft-penguins' ? WARM_LAYOUT.board : GAME_LAYOUT.board);
     this.root.position.set(this.boardLayout.x, this.boardLayout.y);
@@ -113,6 +116,10 @@ export class PixiBoard {
     this.matchBursts.root.zIndex = .5;
     this.matchBursts.root.mask = this.burstMask;
     this.root.addChild(this.burstMask, this.matchBursts.root);
+    if (boosterTextures) {
+      this.boosterEffects = new BoosterEffects();
+      this.root.addChild(this.boosterEffects.root);
+    }
     this.breakFx = new BlockerBreakFx(session.blockerBreaks, art?.skin === 'bubbles', this.reduced, art?.texture('lock_overlay_ice'));
     this.breakMask.label = 'blocker-break-envelope';
     this.root.addChild(this.blockerMask, this.breakMask, this.breakFx.back, this.breakFx.front);
@@ -122,6 +129,9 @@ export class PixiBoard {
       const shadow = this.layer('tile_shadow_soft'), body = this.layer('piece_red'), lock = this.layer('lock_overlay_ice');
       const star = this.starArt.create();
       star.position.set(18,-18); star.label = 'piece-star';
+      const boosterOverlay = boosterTextures && new Sprite({
+        label: 'booster-overlay', texture: boosterTextures.bomb, anchor: .5, width: CELL, height: CELL, eventMode: 'none', visible: false,
+      });
       const flash = new Graphics();
       if (this.bandit) flash.ellipse(0, 1.8, 26.5, 26);
       else if (art?.skin === 'bubbles') flash.circle(0, 0, 30.5);
@@ -150,8 +160,10 @@ export class PixiBoard {
         .roundRect(-23.5, -23.5, 47, 47, 8).stroke({ color: 0xffffff, width: 3, alpha: .55 })
         .roundRect(-21, -21, 42, 42, 6).stroke({ color: 0xffffff, width: 3, alpha: .25 });
       potentialFrame.label = 'potential-match-frame'; potentialFrame.eventMode = 'none'; potentialFrame.alpha = this.bandit ? .85 : .38; potentialFrame.visible = false;
-      shadow.alpha = 0.6; view.eventMode = 'none'; view.addChild(shadow, body, ...wings, potentialFrame, lock, flash, ...flecks, star);
-      this.tiles.addChild(view); this.pool.push({ edgeContext: flash.context, view, shadow, body, lock, star, flash, flecks, wings, potentialFrame, grade:-1 });
+      shadow.alpha = 0.6; view.eventMode = 'none'; view.addChild(shadow, body);
+      if (boosterOverlay) view.addChild(boosterOverlay);
+      view.addChild(...wings, potentialFrame, lock, flash, ...flecks, star);
+      this.tiles.addChild(view); this.pool.push({ edgeContext: flash.context, view, shadow, body, lock, star, boosterOverlay, flash, flecks, wings, potentialFrame, grade:-1 });
     }
     if (!this.bandit) {
       const frame = art?.sprite('board_frame_ice', GAME_LAYOUT.frame.width) ?? new Sprite(Texture.EMPTY);
@@ -200,7 +212,7 @@ export class PixiBoard {
     sprite.label = id; sprite.anchor.set(0.5); sprite.width = sprite.height = TILE_CANVAS;
     return sprite;
   }
-  private tile(slot: TileView, { id, color, locked, starred, x, y, alpha, scale, stretchX, stretchY, lockAlpha, rotation, blockedAge }: TileProjection, potential: boolean): void {
+  private tile(slot: TileView, { id, color, locked, starred, booster, x, y, alpha, scale, stretchX, stretchY, lockAlpha, rotation, blockedAge }: TileProjection, potential: boolean): void {
     const previewColor = potentialWingColor(this.art?.skin ?? 'penguins', color);
     slot.potentialFrame.visible = potential; slot.potentialFrame.tint = this.bandit ? 0xffffff : previewColor;
     for (let i = 0; i < slot.wings.length; i++) {
@@ -221,6 +233,10 @@ export class PixiBoard {
       slot.body.filters = this.lockGrades[grade]; slot.grade = grade;
     }
     slot.star.visible = starred;
+    if (slot.boosterOverlay) {
+      slot.boosterOverlay.visible = !!booster;
+      if (booster) slot.boosterOverlay.texture = this.boosterTextures![booster];
+    }
     const pose = lockPose(progress, this.reduced, this.art?.skin === 'bubbles');
     slot.lock.visible = locked; slot.lock.alpha = pose.alpha;
     const breaking = this.session.blockerBreaks?.forId(id);
@@ -260,6 +276,7 @@ export class PixiBoard {
     this.root.position.set(layout.x + half - half * (impact.scaleX * cosine - impact.scaleY * sine) + impact.x,
       layout.y + half - half * (impact.scaleX * sine + impact.scaleY * cosine) + impact.y);
     this.matchBursts.update(frame, this.reduced);
+    this.boosterEffects?.update(frame.transition, this.reduced);
     const tiles = projectTiles(frame, this.reduced);
     this.perfTiles = tiles.length;
     const hint = frame.hint;

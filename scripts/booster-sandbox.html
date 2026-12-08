@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bauble Bandit Booster Sandbox</title>
+    <link rel="icon" href="/assets/bauble-bandit/favicon.png" />
+    <style>
+      @font-face { font-family: Fredoka; src: url('/assets/fonts/Fredoka.ttf'); font-weight: 300 700; font-display: swap; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f3eee8; color: #104f49; font: 1rem/1.35 Fredoka, system-ui, sans-serif; }
+      main { max-width: 48rem; margin: auto; padding: 1.2rem clamp(.8rem, 3vw, 2rem);
+        display: grid; column-gap: 1.5rem; grid-template-columns: minmax(0, 1fr) 15rem;
+        grid-template-areas: 'header header' 'score score' 'game legend'; align-items: start; }
+      header { grid-area: header; display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+      header img { display: block; width: clamp(8rem, 30vw, 12rem); height: auto; }
+      h1 { margin: 0; text-align: right; font-size: clamp(1.2rem, 4vw, 1.75rem); font-weight: 600; }
+      .scoreboard { grid-area: score; display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+        padding: .6rem .8rem; margin-block: .7rem; border: 1px solid #e0d1bf; border-radius: .9rem; background: #fffaf1; }
+      .points { display: flex; flex-wrap: wrap; column-gap: .7rem; align-items: baseline; font-variant-numeric: tabular-nums; }
+      .points strong { font-weight: 600; font-size: 1.22rem; }
+      .points span { color: #415f57; }
+      button { font: inherit; color: inherit; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #104f49; outline-offset: 3px; }
+      button:disabled { cursor: default; opacity: .7; }
+      #reset { white-space: nowrap; flex-shrink: 0; background: #17645f; color: #fff3dc;
+        border: 0; border-radius: .7rem; padding: .47rem .85rem; }
+      #reset:enabled:hover { background: #104f49; }
+      .game { grid-area: game; min-width: 0; }
+      #board { width: 100%; aspect-ratio: 1; background: #e8dfd3; border-radius: 1rem; overflow: hidden; }
+      canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }
+      #status { margin: 0; padding: .45rem .1rem; min-height: 2.8rem; }
+      aside { grid-area: legend; }
+      h2 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+      aside p { margin: .25rem 0 .65rem; }
+      .legend { display: grid; gap: .45rem; }
+      .legend button { display: grid; grid-template-columns: auto 1fr; gap: .48rem; align-items: center;
+        padding: .5rem .55rem; border: 1px solid #ddcdbb; border-radius: .75rem; background: #fffaf1; text-align: left; }
+      .legend button:enabled:hover { border-color: #17645f; background: #fff3dc; }
+      .legend strong, .legend small { display: block; }
+      .legend strong { font-weight: 600; }
+      .legend small { color: #415f57; font-size: .79rem; }
+      .booster-icon { display: block; width: 2.6rem; height: 2.6rem; }
+      @media (max-width: 620px) {
+        main { max-width: 31rem; padding-top: .65rem; grid-template-columns: 1fr;
+          grid-template-areas: 'header' 'score' 'game' 'legend'; }
+        .scoreboard { margin-block: .45rem; }
+      }
+      @media (max-width: 420px) {
+        .points { display: grid; line-height: 1.15; }
+        .points span { font-size: .85rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/assets/bauble-bandit/horizontal.png" alt="Bauble Bandit" />
+        <h1>Booster Sandbox</h1>
+      </header>
+      <div class="scoreboard">
+        <div class="points"><strong>Score <output id="score">0</output></strong><span>Goal <span id="goal"></span> · Unlimited moves</span></div>
+        <button id="reset" type="button" disabled>Reset board</button>
+      </div>
+      <section class="game" aria-label="Sandbox board">
+        <div id="board"><canvas id="game" aria-label="Slide a bauble row or column on the 6 by 6 board"></canvas></div>
+        <p id="status" role="status">Loading board…</p>
+      </section>
+      <aside aria-labelledby="legend-title">
+        <h2 id="legend-title">Try a booster</h2>
+        <p>Pick a hint below or slide freely. The first match wave earns boosters. Match a booster bauble or hit it with another booster to fire it.</p>
+        <div class="legend">
+          <button type="button" data-kind="bomb" aria-label="Show a Bauble Bomb move" disabled>
+            <img class="booster-icon" alt="" /><span><strong>Bauble Bomb</strong><small>5 together · Nearby cells</small></span>
+          </button>
+          <button type="button" data-kind="crossburst" aria-label="Show a Crossburst move" disabled>
+            <img class="booster-icon" alt="" /><span><strong>Crossburst</strong><small>6 together · Row and column</small></span>
+          </button>
+          <button type="button" data-kind="color-sweep" aria-label="Show a Color Sweep move" disabled>
+            <img class="booster-icon" alt="" /><span><strong>Color Sweep</strong><small>7+ together · Every bauble of its color</small></span>
+          </button>
+        </div>
+      </aside>
+    </main>
+    <script type="module" src="/scripts/booster-sandbox.ts"></script>
+  </body>
+</html>

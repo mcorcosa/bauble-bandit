@@ -1,6 +1,7 @@
 import { DEFAULT_COLORS, type Board, type ResolutionEvent } from '../domain';
 const SOUND_KEY = 'rowshift.sound.v1';
 const AUDIO_IDS: readonly string[] = [...DEFAULT_COLORS, 'lock-freeze', 'level-up-penguin', 'ice-break-penguin', 'blocked-nuh-uh', 'star-collect'];
+export type PreferenceStorage = () => Pick<Storage, 'getItem' | 'setItem'> | undefined;
 /** Approved recording derivatives; audio failure never gates gameplay. */
 export class GameSound {
   enabled = true;
@@ -15,8 +16,8 @@ export class GameSound {
   private readonly voices = new Map<AudioBufferSourceNode, GainNode>();
   private readonly weights = new Map<AudioBufferSourceNode, number>();
   private readonly voiceIds = new Map<AudioBufferSourceNode, string>();
-  constructor() {
-    try { this.enabled = globalThis.localStorage?.getItem(SOUND_KEY) !== 'off'; } catch { /* Optional preference. */ }
+  constructor(private readonly preferenceStorage: PreferenceStorage = () => globalThis.localStorage) {
+    try { this.enabled = this.preferenceStorage()?.getItem(SOUND_KEY) !== 'off'; } catch { /* Optional preference. */ }
   }
   unlock(): void {
     if (this.destroyed || !this.enabled || typeof AudioContext === 'undefined') return;
@@ -49,7 +50,7 @@ export class GameSound {
   }
   toggle(): void {
     this.enabled = !this.enabled;
-    try { globalThis.localStorage?.setItem(SOUND_KEY, this.enabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
+    try { this.preferenceStorage()?.setItem(SOUND_KEY, this.enabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
     if (!this.enabled) this.stop(); else this.unlock();
   }
   clear(event: ResolutionEvent, current: () => boolean = () => true): void {

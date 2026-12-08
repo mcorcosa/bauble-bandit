@@ -21,7 +21,7 @@ import { createBubbleArt } from './BubbleArt';
 import { loadWarmMorningArt } from './WarmMorningArt';
 import { WarmMorningHud, warmBackground } from './WarmMorningHud';
 import { WARM_LAYOUT } from './WarmLayout';
-import { GameSound } from './GameSound';
+import { GameSound, type PreferenceStorage } from './GameSound';
 import { readSkin, rememberSkin, SKINS, SKIN_NAMES, type SkinId } from './skinPreference';
 import type { PersonalRecordsStore } from '../platform/PersonalRecords';
 import type { LeaderboardEntry, Leaderboards } from '../platform/Leaderboards';
@@ -46,7 +46,7 @@ export class PixiShell implements Shell, CampaignShell {
   private warmHud?: WarmMorningHud;
   private scoreHud?: ScoreHud;
   private progressionHud?: ProgressionHud;
-  private readonly sound = new GameSound();
+  private readonly sound: GameSound;
   private readonly unlockSound = () => { if (!this.adSuspended && !this.backgrounded) this.sound.unlock(); };
   private unobserveSound?: () => void;
   private pausedScores?: { scores: MatchScores; skin?: SkinId; session: PlaySession };
@@ -74,10 +74,12 @@ export class PixiShell implements Shell, CampaignShell {
     private readonly features: UiFeatures = TEMPORARY_UI,
     brand?: BrandArt,
     defaultSkin?: SkinId,
-    private readonly banditFactory: () => Promise<PolarArt> = loadBaubleBanditArt) {
+    private readonly banditFactory: () => Promise<PolarArt> = loadBaubleBanditArt,
+    private readonly preferenceStorage?: PreferenceStorage) {
+    this.sound = new GameSound(preferenceStorage);
     this.brandArt = brand;
     this.penguinArt = art;
-    this.selectedSkin = !features.skinSelection && defaultSkin ? defaultSkin : readSkin(undefined, defaultSkin);
+    this.selectedSkin = !features.skinSelection && defaultSkin ? defaultSkin : readSkin(preferenceStorage, defaultSkin);
     this.content.eventMode = 'static';
     app.stage.addChild(this.content);
     // Pixi skips passive ancestor listeners; capture also survives child stopPropagation.
@@ -171,7 +173,7 @@ export class PixiShell implements Shell, CampaignShell {
           await (next === 'bauble-bandit' ? this.prepareBandit() : this.prepareSoft());
         }
         if (this.destroyed) return;
-        this.selectedSkin = next; this.applySkin(); rememberSkin(next); redraw();
+        this.selectedSkin = next; this.applySkin(); rememberSkin(next, this.preferenceStorage); redraw();
       } catch (error) {
         this.selectedSkin = previous; this.applySkin();
         if (!this.destroyed) this.error(error instanceof Error ? error.message : 'Skin could not load.', redraw);

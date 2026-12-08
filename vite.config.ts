@@ -1,14 +1,69 @@
 import { timingHandler } from './scripts/levelTimingServer';
 import { defineConfig } from 'vite';
 import { PUBLIC_TITLE } from './src/branding';
-import { appendFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import type { ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 
-export default defineConfig(({ mode }) => ({
+const pickerRoute = '/__dev/level-picker';
+const pickerScript = '/scripts/dev-level-picker.ts';
+const sandboxRoute = '/__dev/booster-sandbox';
+const sandboxScript = '/scripts/booster-sandbox.ts';
+
+function isLocalDevPath(rawPath: string): boolean {
+  let path = rawPath;
+  try { path = decodeURIComponent(rawPath); } catch { /* Deny malformed picker paths too. */ }
+  return path.startsWith(pickerRoute) || path.startsWith(sandboxRoute) ||
+    /(?:^|[/\\])(?:dev-level-picker|booster-sandbox)\.(?:html|ts)$/i.test(path);
+}
+
+function devPageNotFound(response: ServerResponse): void {
+  response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
+}
+
+export default defineConfig(({ command, mode }) => ({
   base: './',
   build: { outDir: mode === 'facebook' ? 'dist-facebook' : 'dist' },
   define: { __FACEBOOK__: JSON.stringify(mode === 'facebook') },
-  plugins: [{ name: 'level-timing-log', configureServer(server) {
+  plugins: [{
+    name: 'loopback-dev-pages',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const rawPath = (request.url ?? '/').split('?', 1)[0];
+        if (!isLocalDevPath(rawPath)) return next();
+
+        const host = request.headers.host ?? '';
+        const peer = request.socket.remoteAddress ?? '';
+        const loopback = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(host) &&
+          ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer);
+        const enabled = command === 'serve' && mode === 'development' && !server.config.isProduction && loopback;
+        const htmlPath = rawPath === pickerRoute ? 'scripts/dev-level-picker.html'
+          : rawPath === sandboxRoute ? 'scripts/booster-sandbox.html' : undefined;
+        const isScript = rawPath === pickerScript || rawPath === sandboxScript;
+        if (!enabled || !(htmlPath || isScript)) {
+          devPageNotFound(response);
+          return;
+        }
+        if (!htmlPath) return next();
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+          response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+          return;
+        }
+
+        const html = readFileSync(resolve(server.config.root, htmlPath), 'utf8');
+        void server.transformIndexHtml(rawPath, html).then(page => {
+          response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+          response.end(request.method === 'HEAD' ? undefined : page);
+        }, next);
+      });
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (isLocalDevPath((request.url ?? '/').split('?', 1)[0])) devPageNotFound(response);
+        else next();
+      });
+    },
+  }, { name: 'level-timing-log', configureServer(server) {
     if (mode !== 'facebook') server.middlewares.use('/__debug/level-timing', timingHandler(server.config.root));
   } }, {
     name: 'companion-debug-log',
