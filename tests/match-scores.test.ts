@@ -56,10 +56,14 @@ it('gives large awards stronger spring and accents, keeps peak bounds inside edg
     small.advance(70);large.advance(70);reduced.advance(70);
     expect(b.scale.y).toBeCloseTo(1.4);expect(b.scale.x).toBeCloseTo(1.3);expect(a.scale.y).toBeCloseTo(1.08);
     expect(Math.abs(b.rotation)).toBeLessThanOrEqual(5*Math.PI/180);
+    expect(large.labels()).toEqual([expect.objectContaining({ text: '+3000', scaleX: b.scale.x, scaleY: b.scale.y, rotation: b.rotation })]);
+    large.root.renderable = false;
+    expect(large.labels()[0]).toMatchObject({ text: '+3000', alpha: 1 });
     const bounds=b.getBounds();expect(bounds.minX).toBeGreaterThanOrEqual(0);expect(bounds.maxX).toBeLessThanOrEqual(360);expect(bounds.minY).toBeGreaterThanOrEqual(0);expect(bounds.maxY).toBeLessThanOrEqual(360);
     large.advance(150);expect(b.children.slice(0,6).every(c=>!c.visible)).toBe(true);expect(b.rotation).toBe(0);
     reduced.advance(150);expect(r.y).toBe(startY);expect(r.scale.x).toBe(1);
     large.advance(380);expect(b.visible).toBe(false);
+    expect(large.labels()).toHaveLength(0);
     small.destroy();medium.destroy();large.destroy();reduced.destroy();
   } finally {metrics.mockRestore();}
 });

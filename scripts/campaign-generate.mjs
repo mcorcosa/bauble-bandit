@@ -11,6 +11,7 @@ const continuationArchives = [
   'tests/domain/campaign-debut-revision-archive.json',
 ];
 const starArchivePath = new URL('tests/domain/campaign-star-revision-archive.json', root);
+const boosterArchivePath = new URL('tests/domain/campaign-booster-revision-archive.json', root);
 const openingsPath = new URL('src/domain/campaignOpenings.ts', root);
 const lateOpeningsPath = new URL('src/domain/campaignLateOpenings.ts', root);
 const finalePath = new URL('tests/domain/campaign-finale-replay.json', root);
@@ -19,12 +20,12 @@ const level47 = { openingSeed: 0x47f3a90d, pilotSeed: 0x47b0ad31, limit: 48, tri
 const config = { seed: 0xf043ae35, candidates: 320, lateCandidates: 640, rollouts: 16, branchWidth: 3, level47 };
 const mode = process.argv[2] ?? '--verify';
 const selected = process.argv[3] === undefined ? undefined : Number(process.argv[3].replace(/^--level=/, ''));
-const fixedMode = mode === '--verify-fixed' || mode === '--update-goals';
+const fixedMode = ['--verify-fixed', '--update-goals', '--update-boosters'].includes(mode);
 const lateMode = ['--write-expansion', '--resume-expansion', '--refine-expansion', '--pilot-expansion'].includes(mode);
 if ((!fixedMode && !lateMode && !['--verify', '--write'].includes(mode)) ||
     (selected !== undefined && (!Number.isInteger(selected) || selected < (fixedMode ? 1 : lateMode ? 51 : 16) ||
       selected > (fixedMode || lateMode ? 100 : priorLastLevel)))) {
-  throw new Error('Use --verify, --write, --verify-fixed, --update-goals, --write-expansion, --resume-expansion, --refine-expansion or --pilot-expansion, optionally followed by --level=N');
+  throw new Error('Use --verify, --write, --verify-fixed, --update-goals, --update-boosters, --write-expansion, --resume-expansion, --refine-expansion or --pilot-expansion, optionally followed by --level=N');
 }
 const original = readFileSync(fixturePath, 'utf8');
 const existingProofs = JSON.parse(original);
@@ -33,6 +34,8 @@ const archivedProofs = new Map(JSON.parse(readFileSync(archivePath, 'utf8'))
 const archivedContinuations = new Map(continuationArchives.flatMap(path => JSON.parse(readFileSync(new URL(path, root), 'utf8')))
   .map(({ snapshots, sourceRevision, continuation, ...proof }) => [proof.level, { proof, sourceRevision, continuation }]));
 const archivedStars = new Map(JSON.parse(readFileSync(starArchivePath, 'utf8')).levels
+  .map(({ proof, sourceRevision }) => [proof.level, { proof, sourceRevision }]));
+const archivedBoosters = new Map(JSON.parse(readFileSync(boosterArchivePath, 'utf8'))
   .map(({ proof, sourceRevision }) => [proof.level, { proof, sourceRevision }]));
 const scratch = new URL('scratch/campaign-progression-generation/', root);
 const searchPath = new URL('search.json', scratch);
@@ -393,9 +396,87 @@ function continuedProof(domain, opening, { proof, continuation: { prefixLength, 
 
 function currentProof(domain, level, input) {
   const opening = domain.createCampaignAttempt(level);
+  if (opening.definitionRevision === domain.CAMPAIGN_BOOSTERS_REVISION) {
+    return proofForOpening(domain, opening, existingProofs[level - 1].moves);
+  }
   if (archivedStars.has(level)) return proofForOpening(domain, opening, existingProofs[level - 1].moves);
   const archived = archivedContinuations.get(level);
   return archived ? continuedProof(domain, opening, archived) : proofForOpening(domain, opening, input.moves);
+}
+
+function playAvailableRoute(domain, opening, moves) {
+  let state = opening;
+  const earned = new Set(), fired = new Set(), used = [];
+  for (const shift of moves) {
+    const turn = domain.attemptCampaignShift(state, shift);
+    if (!turn.accepted) return;
+    used.push(shift);
+    for (const event of turn.events) {
+      for (const piece of event.added) if (piece.booster) earned.add(piece.booster);
+      for (const blast of event.boosterBlasts ?? []) fired.add(blast.kind);
+    }
+    state = turn.state;
+    if (state.outcome.status !== 'playing') break;
+  }
+  return { state, earned, fired, used };
+}
+
+function boosterPracticeProof(domain, opening, oldProof, current) {
+  const { level } = opening;
+  const cues = [];
+  let lesson = opening;
+  for (let cue = domain.campaignOpeningCue(lesson); cue; cue = domain.campaignOpeningCue(lesson)) {
+    const turn = domain.attemptCampaignShift(lesson, cue.shift);
+    if (!turn.accepted) throw new Error('Illegal authored cue on Level ' + level);
+    cues.push(cue.shift);
+    lesson = turn.state;
+  }
+
+  function acceptedProof(moves) {
+    if (!cues.every((shift, index) => moves[index] && sameShift(shift, moves[index]))) return;
+    const trial = playAvailableRoute(domain, opening, moves);
+    if (!trial || trial.state.outcome.status !== 'won') return;
+    if ((level === 4 || level === 5) && !trial.earned.has('bomb')) return;
+    if (level === 7 && !trial.fired.has('crossburst')) return;
+    if (level === 10 && trial.earned.size < 2) return;
+    if ([3, 6, 8, 9].includes(level) && trial.state.movesRemaining < 3) return;
+    if (level > 50 && Object.values(trial.state.board.pieces).some(piece => piece.locked)) return;
+    return proofForOpening(domain, opening, trial.used);
+  }
+
+  const saved = acceptedProof(oldProof.moves) ?? acceptedProof(current.moves);
+  if (saved) return saved;
+
+  const starts = cues.length ? [cues] : [[oldProof.moves[0]]];
+  if (!cues.length && level <= 50) starts.push([]);
+  if (level === 4 || level === 7 || level === 10) {
+    const kind = level === 4 ? 'bomb' : level === 7 ? 'crossburst' : 'color-sweep';
+    const earns = oneCellShifts.filter(shift => playAvailableRoute(domain, opening, [shift])?.earned.has(kind));
+    starts.unshift(...earns.map(shift => [shift]));
+  }
+  const shortSwipes = {
+    ...domain,
+    legalMoves: board => {
+      const legal = domain.legalMoves(board);
+      const short = legal.filter(({ offset }) => offset === 1 || offset === 5);
+      return short.length ? short : legal;
+    },
+  };
+  for (const prefix of starts) {
+    const start = playAvailableRoute(domain, opening, prefix)?.state;
+    if (!start) continue;
+    for (const decisions of [shortSwipes, domain]) {
+      for (let trial = 0; trial < 48; trial++) {
+        const moves = [...prefix];
+        const seed = campaignDecisionSeed(0xc0ad4811, level, trial);
+        const result = simulateCampaignAttempt(decisions, start, 'visible-goal-greedy', seed, shift => moves.push(shift));
+        if (result.outcome.status !== 'won') continue;
+        const proof = acceptedProof(moves);
+        if (proof) return proof;
+      }
+    }
+  }
+  throw new Error('No current campaign booster proof found for Level ' + level);
 }
 
 function verifyArchive(domain, proof, revision) {
@@ -421,7 +502,7 @@ function regenerateAuthored(domain) {
         !isDeepStrictEqual(opening, domain.CAMPAIGN_OPENINGS[level]))) {
       throw new Error('Historical generation drifted from the accepted opening or proof for Level ' + level);
     }
-    proofs[level - 16] = archived || continued || archivedStars.has(level) ? currentProof(domain, level, archived ?? generatedProof) : generatedProof;
+    proofs[level - 16] = currentProof(domain, level, archived ?? generatedProof);
     search[level - 16] = { level, candidate, rollout, proofSeed, movesLeft: state.movesRemaining };
     writeFileSync(new URL('level-' + level + '.json', scratch), JSON.stringify({
       config, search: search[level - 16], opening, proof: generatedProof,
@@ -447,6 +528,17 @@ function verifyFixedOpenings(domain) {
     if (continued) verifyArchive(domain, continued.proof, continued.sourceRevision);
     const starArchive = archivedStars.get(level);
     if (starArchive) verifyArchive(domain, starArchive.proof, starArchive.sourceRevision);
+    if (domain.currentCampaignRevision(level) === domain.CAMPAIGN_BOOSTERS_REVISION) {
+      const previous = archivedBoosters.get(level) ?? { proof, sourceRevision: domain.preBoostersCampaignRevision(level) };
+      verifyArchive(domain, previous.proof, previous.sourceRevision);
+      if (mode === '--update-boosters') {
+        const current = boosterPracticeProof(domain, domain.createCampaignAttempt(level), previous.proof, proof);
+        if (!isDeepStrictEqual(current, proof)) updates.set(level, current);
+        if (!isDeepStrictEqual(current, previous.proof)) archivedBoosters.set(level, previous);
+        else archivedBoosters.delete(level);
+        continue;
+      }
+    }
     const current = currentProof(domain, level, archived ?? proof);
     if (mode === '--update-goals' && (archived || continued)) {
       if (!isDeepStrictEqual(current, proof)) updates.set(level, current);
@@ -533,6 +625,13 @@ if (lateMode) {
       throw new Error('Unable to replace just the changed replay entries');
     }
     writeFileSync(fixturePath, updated);
+  }
+  if (mode === '--update-boosters') {
+    const history = [...archivedBoosters.values()].sort((a, b) => a.proof.level - b.proof.level);
+    const archive = history.map(({ sourceRevision, proof }) =>
+      '  { "sourceRevision": ' + sourceRevision + ', "proof": ' + formatReplays([proof]).trimStart() + ' }').join(',\n');
+    writeFileSync(boosterArchivePath, '[\n' + archive + '\n]\n');
+    console.log('Updated %d current proofs and retained %d affected historical routes', updates.size, history.length);
   }
   console.log('Verified fixed openings for ' + (selected === undefined ? 'all ' + existingProofs.length + ' levels' : 'Level ' + selected));
 } else {

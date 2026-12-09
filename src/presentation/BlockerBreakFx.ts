@@ -1,5 +1,6 @@
 import { Container, Graphics, GraphicsContext, Sprite, Texture } from 'pixi.js';
 import { BLOCKER_BREAK_POOL, BLOCKER_STRESS_MS, type BlockerBreakPlayback } from '../application/BlockerBreakPlayback';
+import type { BoardProjection } from './BaubleBoardPerspective';
 
 // These six fitted partitions cover the original shell exactly, without gaps/overlap.
 // The same internal cut topology drives the escalating cracks before release.
@@ -86,7 +87,7 @@ export class BlockerBreakFx {
     }
     this.update();
   }
-  update(): void {
+  update(projection?: BoardProjection): void {
     let any=false, flash=0;
     for(let i=0;i<this.pool.length;i++) {
       const view=this.pool[i], burst=this.model?.bursts[i];
@@ -94,7 +95,9 @@ export class BlockerBreakFx {
       view.back.visible=view.front.visible=active; any ||= active;
       if(!active || !burst) continue;
       const age=burst.age-BLOCKER_STRESS_MS, t=Math.min(1,age/900);
-      view.back.position.set(burst.x,burst.y); view.front.position.set(burst.x,burst.y);
+      const anchor=projection?.project(burst.x,burst.y);
+      view.back.position.set(anchor?.x??burst.x,anchor?.y??burst.y); view.front.position.copyFrom(view.back.position);
+      view.back.scale.set(anchor?.scale??1); view.front.scale.copyFrom(view.back.scale);
       flash=Math.max(flash,Math.max(0,1-age/60));
       view.glow.alpha=Math.max(0,1-age/160)*(this.reduced?.35:.75);
       const density=1/Math.sqrt(burst.count);

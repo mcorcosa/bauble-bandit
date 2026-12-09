@@ -1,7 +1,7 @@
 import { createServer } from 'vite';
 
 export async function withCampaignDomain(run) {
-  const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false }, appType: 'custom' });
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false, watch: null }, appType: 'custom' });
   try {
     const domain = await server.ssrLoadModule('/src/domain/index.ts');
     const difficulty = await server.ssrLoadModule('/src/domain/campaignDifficulty.ts');
@@ -9,7 +9,8 @@ export async function withCampaignDomain(run) {
     const openings = await server.ssrLoadModule('/src/domain/campaignOpenings.ts');
     const lateTuning = await server.ssrLoadModule('/src/domain/campaignLateTuning.ts');
     const lateOpenings = await server.ssrLoadModule('/src/domain/campaignLateOpenings.ts');
-    return await run({ ...domain, ...difficulty, ...tuning, ...openings, ...lateTuning, ...lateOpenings });
+    const boosters = await server.ssrLoadModule('/src/domain/boosters.ts');
+    return await run({ ...domain, ...difficulty, ...tuning, ...openings, ...lateTuning, ...lateOpenings, ...boosters });
   } finally {
     await server.close();
   }

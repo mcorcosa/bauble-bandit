@@ -8,6 +8,7 @@ import {
   asCampaignSaveError, BOW_TIE_COST, campaignProgress, campaignResume,
   type CampaignProgress, type CampaignResume, type CampaignSave, type CampaignSaveError, type CampaignWardrobeState,
 } from './CampaignProgress';
+import { campaignClearReward } from './CampaignReward';
 
 export interface CampaignSnapshot {
   readonly revision: number;
@@ -80,16 +81,20 @@ export class CampaignSession {
     const move = attemptCampaignShift(attempt.state, shift);
     if (!move.accepted) return { status: 'rejected', move: structuredClone(move) };
 
-    const clearedThrough = move.state.outcome.status === 'won' && move.state.level > this.save.clearedThrough
-      ? move.state.level : this.save.clearedThrough;
+    const firstClear = move.state.outcome.status === 'won' && move.state.level > this.save.clearedThrough;
+    const reward = firstClear ? campaignClearReward(move.state.score, move.state.movesRemaining) : undefined;
     return this.write({
       ...this.save,
       revision: revision + 1,
       attempt: {
         ...attempt, state: move.state,
         ...(attempt.shifts ? { shifts: [...attempt.shifts, { axis: shift.axis, index: shift.index, offset: shift.offset }] } : {}),
+        ...(reward ? { clearReceipt: { attemptId: attempt.id, coins: reward.coins } } : {}),
       },
-      clearedThrough,
+      ...(reward ? {
+        clearedThrough: move.state.level,
+        bonusCoins: (this.save.bonusCoins ?? 0) + reward.scoreCoins + reward.moveCoins,
+      } : {}),
     }, move);
   }
 

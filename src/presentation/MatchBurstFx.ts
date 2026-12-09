@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { PlayFrame } from '../application/PlaySession';
+import type { BoardProjection } from './BaubleBoardPerspective';
 
 /** At most nine disjoint groups of four fit on the board. All geometry is cached. */
 export class MatchBurstFx {
@@ -19,7 +20,7 @@ export class MatchBurstFx {
 
   constructor() { this.root.eventMode = 'none'; this.root.label = 'match-bursts'; }
 
-  update(frame: PlayFrame, reduced: boolean): void {
+  update(frame: PlayFrame, reduced: boolean, projection?: BoardProjection): void {
     for (const slot of this.pool) slot.view.visible = false;
     const transition = frame.transition;
     if (reduced || !transition || transition.anticipation || transition.event.type !== 'clear') return;
@@ -35,7 +36,10 @@ export class MatchBurstFx {
         const cell = frame.board.cells.indexOf(id);
         x += (cell % 6 + .5) * 60; y += (Math.floor(cell / 6) + .5) * 60;
       }
-      slot.view.position.set(x / group.ids.length, y / group.ids.length);
+      x /= group.ids.length; y /= group.ids.length;
+      const anchor = projection?.project(x, y);
+      slot.view.position.set(anchor?.x ?? x, anchor?.y ?? y);
+      slot.view.scale.set(anchor?.scale ?? 1);
       slot.view.visible = t > 0 && t < 1;
       const spread = 1 - (1 - t) ** 3;
       const fade = Math.sin(Math.PI * t) * (1 - t * .4);

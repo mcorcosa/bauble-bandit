@@ -34,12 +34,12 @@ const results = await withCampaignDomain(async domain => {
   if (endLevel > domain.LAST_CAMPAIGN_LEVEL) throw new Error('The range goes past Level ' + domain.LAST_CAMPAIGN_LEVEL);
   const rows = [], aggregates = [], definitions = [];
   for (let level = startLevel; level <= endLevel; level++) {
-    const revision = domain.currentCampaignRevision(level);
+    const revision = domain.preBoostersCampaignRevision(level);
     const definition = domain.campaignDefinition(level, revision);
     const { colors, refillRerolls } = domain.campaignPolicy(level, revision);
     const fingerprint = createHash('sha256').update(JSON.stringify({ definition, colors, refillRerolls })).digest('hex');
     definitions.push({ level, revision, fingerprint, colors, refillRerolls, refillSeed: definition.refillSeed, budget: definition.moveBudget });
-    const opening = domain.createCampaignAttempt(level);
+    const opening = domain.createCampaignAttempt(level, revision);
     for (const policy of Object.keys(policies)) {
       const group = [];
       for (let index = 0; index < attemptsPerLevelPerPolicy; index++) {

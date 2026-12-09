@@ -24,7 +24,7 @@ function goalWeight(domain, state, move, random) {
   random() * seedNoise + (pending.some(goal => goal.kind === 'points') ? domain.scoreMatches(shifted).delta * points : 0));
 }
 
-export function simulateCampaignAttempt(domain, opening, policy, seed, onShift) {
+export function simulateCampaignAttempt(domain, opening, policy, seed, onShift, onTurn) {
   const random = randomSource(seed);
   let state = opening;
   while (state.outcome.status === 'playing') {
@@ -43,6 +43,7 @@ export function simulateCampaignAttempt(domain, opening, policy, seed, onShift) 
     const turn = domain.attemptCampaignShift(state, move);
     if (!turn.accepted) throw new Error('Simulation selected an illegal shift for Level ' + opening.level);
     onShift?.({ ...move, offset: move.offset > 3 ? move.offset - 6 : move.offset });
+    onTurn?.(turn);
     state = turn.state;
   }
   return state;

@@ -4,7 +4,7 @@ import { PENGUIN_TEXTURES, PolarArt, type AssetSpec } from './PolarArt';
 
 export const BAUBLE_ASSETS = `${import.meta.env.BASE_URL}assets/bauble-bandit/`;
 
-const MATERIALS = {
+export const BAUBLE_MATERIALS = {
   red:    { body: 0xcc3835, lit: '#ec5758', shade: '#94221f', paint: '#f57976', marking: 'rings' },
   orange: { body: 0xdf6a24, lit: '#f98e4c', shade: '#a94b17', paint: '#ffb378', marking: 'petals' },
   yellow: { body: 0xe9ad28, lit: '#fac94e', shade: '#b67c19', paint: '#ffda67', marking: 'star' },
@@ -16,8 +16,8 @@ const MATERIALS = {
   gray:   { body: 0x6a7477, lit: '#929c9f', shade: '#454c4e', paint: '#b9bdbd', marking: 'diamonds' },
 } as const satisfies Record<typeof DEFAULT_COLORS[number], { body: number; lit: string; shade: string; paint: string; marking: string }>;
 
-type Material = typeof MATERIALS[keyof typeof MATERIALS];
-export const BAUBLE_COLORS = Object.fromEntries(DEFAULT_COLORS.map(color => [color, MATERIALS[color].body]));
+type Material = typeof BAUBLE_MATERIALS[keyof typeof BAUBLE_MATERIALS];
+export const BAUBLE_COLORS = Object.fromEntries(DEFAULT_COLORS.map(color => [color, BAUBLE_MATERIALS[color].body]));
 
 const BODY_X = 64, BODY_Y = 68, RX = 57, RY = 56;
 const TAU = Math.PI * 2;
@@ -27,7 +27,7 @@ function ellipse(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number
   ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
 }
 
-function paintMarking(ctx: CanvasRenderingContext2D, { marking, paint }: Material): void {
+export function paintBaubleMarking(ctx: CanvasRenderingContext2D, { marking, paint }: Material): void {
   ctx.fillStyle = ctx.strokeStyle = paint;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -143,7 +143,7 @@ function paintBauble(ctx: CanvasRenderingContext2D, material: Material): void {
   ctx.fillStyle = light;
   ctx.fillRect(-30, -30, 60, 60);
   ctx.restore();
-  paintMarking(ctx, material);
+  paintBaubleMarking(ctx, material);
   ctx.restore();
 
   const cap = ctx.createLinearGradient(58, 2, 62, 16);
@@ -221,7 +221,7 @@ export async function loadBaubleBanditArt(): Promise<PolarArt> {
     owned.push(texture);
     register(id, `procedural:${id}`, texture);
   };
-  for (const color of DEFAULT_COLORS) paint(PENGUIN_TEXTURES[color], ctx => paintBauble(ctx, MATERIALS[color]));
+  for (const color of DEFAULT_COLORS) paint(PENGUIN_TEXTURES[color], ctx => paintBauble(ctx, BAUBLE_MATERIALS[color]));
   paint('tile_shadow_soft', paintShadow);
   paint('lock_overlay_ice', paintLock);
   return new PolarArt({ version: 1, nominalDensity: 3, assets: specs }, textures, 'bauble-bandit', false, owned);

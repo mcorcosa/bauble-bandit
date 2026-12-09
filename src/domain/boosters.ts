@@ -2,6 +2,11 @@ import { SIZE, type Board, type Cell, type PieceId, type Shift } from './index';
 
 export type BoosterKind = 'bomb' | 'crossburst' | 'color-sweep';
 export const BLAST_POINTS = 100;
+export const BOOSTER_KINDS = ['bomb', 'crossburst', 'color-sweep'] as const;
+
+export type BoosterRules =
+  | { readonly campaignCeiling: BoosterKind }
+  | { readonly swipeStart?: number };
 
 interface BoosterReward {
   readonly kind: BoosterKind;
@@ -20,11 +25,14 @@ export function boosterForGroup(size: number): BoosterKind | undefined {
   if (size === 5) return 'bomb';
 }
 
-export function boosterRewards(board: Board, groups: readonly (readonly PieceId[])[], shift: Shift, swipeStart?: number): BoosterReward[] {
+export function boosterRewards(board: Board, groups: readonly (readonly PieceId[])[], shift: Shift, rules: BoosterRules): BoosterReward[] {
   const rowShift = shift.axis === 'row';
-  const start = swipeStart ?? (shift.offset > 0 ? 0 : SIZE);
+  // Campaign anchors use the lane midpoint with a row-major tie break. Sandbox anchors follow the pointer.
+  const campaign = 'campaignCeiling' in rules;
+  const start = campaign ? SIZE / 2 : rules.swipeStart ?? (shift.offset > 0 ? 0 : SIZE);
+  const maxSize = campaign ? 5 + BOOSTER_KINDS.indexOf(rules.campaignCeiling) : Infinity;
   return groups.flatMap(group => {
-    const kind = boosterForGroup(group.length);
+    const kind = boosterForGroup(Math.min(group.length, maxSize));
     if (!kind) return [];
     const lineCells = group.map(id => board.cells.indexOf(id)).map(toCell)
       .filter(cell => (rowShift ? cell.row : cell.column) === shift.index);

@@ -2,14 +2,16 @@ import { Graphics, GraphicsContext } from 'pixi.js';
 
 export const COLLECTIBLE_STAR_COLORS = { gold:0xffd34f, edge:0xa76c25, cream:0xfff7dc, highlight:0xfff1ad } as const;
 
+export const COLLECTIBLE_STAR_POINTS = Array.from({ length: 10 }, (_, i) => {
+  const angle = -Math.PI / 2 + i * Math.PI / 5, radius = i % 2 ? 5 : 10;
+  return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
+});
+
 /** One canonical silhouette/material, shared by a view's pooled markers. */
 export class CollectibleStarArt {
   readonly context = new GraphicsContext();
   constructor() {
-    const points=Array.from({length:10},(_,i)=>{
-      const angle=-Math.PI/2+i*Math.PI/5,radius=i%2?5:10;
-      return {x:Math.cos(angle)*radius,y:Math.sin(angle)*radius};
-    });
+    const points = COLLECTIBLE_STAR_POINTS;
     const path=()=>{
       for(let i=0;i<points.length;i++){
         const p=points[i],prev=points[(i+9)%10],next=points[(i+1)%10];

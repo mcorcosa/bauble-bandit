@@ -8,11 +8,13 @@ import {
 } from '../../src/domain/index';
 import {
   campaignAttemptRevision, campaignDefinition, campaignOpeningCue, campaignPolicy, currentCampaignRevision, LATE_CAMPAIGN_REVISION,
+  campaignReplenishesStars, preBoostersCampaignRevision, CAMPAIGN_BOOSTERS_REVISION,
   hasCampaignDefinition, CAMPAIGN_STARS_REVISION, CAMPAIGN_DEBUT_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, REVISED_CAMPAIGN_REVISION,
 } from '../../src/domain/campaignDifficulty';
 import type { LateCampaignLevelId } from '../../src/domain/campaignLevels';
 import { CAMPAIGN_TUNING, type RevisedCampaignLevel } from '../../src/domain/campaignTuning';
 import replays from './campaign-winning-replays.json';
+import { preBoostersProof } from './campaign-proof-history';
 import archivedMixed from './campaign-mixed-revision-2.json';
 import archivedScores from './campaign-score-revision-archive.json';
 import archivedDebuts from './campaign-debut-revision-archive.json';
@@ -20,9 +22,9 @@ import starsArchive from './campaign-star-revision-archive.json';
 import { applyEvent } from '../../src/application/PlaySession';
 
 const historicalStarProofs = new Map(starsArchive.levels.map(row => [row.proof.level, row]));
-const preStarsProof = (level: number) => historicalStarProofs.get(level)?.proof ?? replays[level - 1];
+const preStarsProof = (level: number) => historicalStarProofs.get(level)?.proof ?? preBoostersProof(level);
 const preStarsRevision = (level: CampaignLevelId) =>
-  (historicalStarProofs.get(level)?.sourceRevision as 2 | 4 | 6 | undefined) ?? currentCampaignRevision(level);
+  (historicalStarProofs.get(level)?.sourceRevision as 2 | 4 | 6 | undefined) ?? preBoostersCampaignRevision(level);
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
@@ -72,7 +74,7 @@ test.each(replays)('L$level opens stable and replays to a win inside its move bu
   let state = opening;
   moves.forEach((move, index) => {
     expect(Math.abs(move.offset)).toBeGreaterThan(0);
-    expect(Math.abs(move.offset)).toBeLessThanOrEqual(level === 47 || level > 50 ? 3 : 1);
+    expect(Math.abs(move.offset)).toBeLessThanOrEqual(3);
     const turn = accepted(state, move as Shift);
     expect(turn.state.movesRemaining).toBe(budget - index - 1);
     expect(turn.state.outcome.status).toBe(index === moves.length - 1 ? 'won' : 'playing');
@@ -92,10 +94,12 @@ test.each(replays)('L$level opens stable and replays to a win inside its move bu
     const beforeStars = Object.values(state.board.pieces).filter(piece => piece.starred);
     const afterStars = Object.values(turn.state.board.pieces).filter(piece => piece.starred);
     expect(turn.events.reduce(applyEvent, state.board)).toEqual(turn.state.board);
-    if (opening.definitionRevision === CAMPAIGN_STARS_REVISION && turn.state.outcome.status === 'playing') {
+    if (campaignReplenishesStars(opening.level, campaignAttemptRevision(opening)) && turn.state.outcome.status === 'playing') {
       const room = Math.min(level <= 50 ? 2 : 3, starGoal!.target - starGoal!.collected);
       const oldSurvivors = afterStars.filter(piece => Number(piece.id.slice(1)) < state.nextId);
-      expect(spawned.length).toBe(Number(oldSurvivors.length < room));
+      const survivingRefill = turn.events.some(event => event.type === 'refill' &&
+        event.added.some(piece => turn.state.board.pieces[piece.id]));
+      expect(spawned.length).toBe(Number(oldSurvivors.length < room && survivingRefill));
       expect(afterStars.length).toBeLessThanOrEqual(Math.max(room, beforeStars.length));
     } else {
       expect(spawned).toHaveLength(0);
@@ -122,8 +126,13 @@ test.each(replays)('L$level opens stable and replays to a win inside its move bu
 });
 
 test('preserves the exact accepted Level 1–15 definitions and proof entries', () => {
-  expect(hash(Object.values(CAMPAIGN_LEVELS).slice(0, 15))).toBe('4b8660564791112c844b59c3a426e3629e52ba7692edcbb69f4abaaa765d2d5a');
-  expect(hash(replays.slice(0, 15))).toBe('0a0c97319a825e4e47c370503277b5901a675ef9fd5c054c3e14c6c62575dd45');
+  expect(hash(replays.slice(0, 15).map(({ level: n }) => {
+    const level = n as CampaignLevelId;
+    return campaignDefinition(level, preBoostersCampaignRevision(level));
+  }))).toBe('4b8660564791112c844b59c3a426e3629e52ba7692edcbb69f4abaaa765d2d5a');
+  expect(hash(replays.slice(0, 15).map(({ level }) => preBoostersProof(level))))
+    .toBe('0a0c97319a825e4e47c370503277b5901a675ef9fd5c054c3e14c6c62575dd45');
+  expect(replays.slice(0, 2)).toEqual([preBoostersProof(1), preBoostersProof(2)]);
 });
 
 test('current attempts keep score thresholds separate from color quotas on every level', () => {
@@ -133,11 +142,11 @@ test('current attempts keep score thresholds separate from color quotas on every
     expect(hasCampaignDefinition(Number(id) as CampaignLevelId, CAMPAIGN_GOALS_REVISION), id)
       .toBe(archivedMixed.some(proof => proof.level === Number(id)));
   }
-  expect(entries.filter(([id]) => currentCampaignRevision(Number(id) as CampaignLevelId) === CAMPAIGN_GOALS_REVISION)
+  expect(entries.filter(([id]) => preBoostersCampaignRevision(Number(id) as CampaignLevelId) === CAMPAIGN_GOALS_REVISION)
     .map(([id]) => Number(id))).toEqual([26, 30, 37, 47]);
   expect(entries.filter(([id]) => hasCampaignDefinition(Number(id) as CampaignLevelId, CAMPAIGN_SCORE_REVISION))
     .map(([id]) => Number(id))).toEqual([24, 28, 45, 49]);
-  expect(entries.filter(([id]) => currentCampaignRevision(Number(id) as CampaignLevelId) === CAMPAIGN_SCORE_REVISION)
+  expect(entries.filter(([id]) => preBoostersCampaignRevision(Number(id) as CampaignLevelId) === CAMPAIGN_SCORE_REVISION)
     .map(([id]) => Number(id))).toEqual([24, 28]);
   expect(CAMPAIGN_LEVELS[24].goals).toEqual([{ kind: 'points', target: 10500 }]);
   expect(CAMPAIGN_LEVELS[28].goals).toEqual([{ kind: 'points', target: 13000 }]);
@@ -185,7 +194,7 @@ test.each(debutGoals)('L$level gives its unchanged teaching swipe credit toward 
   expect(CAMPAIGN_LEVELS[(level + 1) as CampaignLevelId].goals).toEqual([{ color, target: followUpTarget }]);
   const oldOpening = createCampaignAttempt(level, REVISED_CAMPAIGN_REVISION);
   const opening = createCampaignAttempt(level);
-  expect(campaignAttemptRevision(opening)).toBe(CAMPAIGN_DEBUT_REVISION);
+  expect(campaignAttemptRevision(opening)).toBe(CAMPAIGN_BOOSTERS_REVISION);
   expect(campaignPolicy(level, CAMPAIGN_DEBUT_REVISION)).toEqual(campaignPolicy(level, REVISED_CAMPAIGN_REVISION));
   const cue = campaignOpeningCue(opening)!;
   expect(cue).toEqual(campaignOpeningCue(oldOpening));
@@ -210,7 +219,7 @@ test.each(archivedMixed)('L$level keeps its exact revision 2 rules and uses the 
   expect(campaignPolicy(id, CAMPAIGN_GOALS_REVISION)).toEqual(campaignPolicy(id, REVISED_CAMPAIGN_REVISION));
   let newState = createCampaignAttempt(id, CAMPAIGN_GOALS_REVISION);
   let oldState = createCampaignAttempt(id, REVISED_CAMPAIGN_REVISION);
-  const revisionThreeProof = archivedScores.find(proof => proof.level === level) ?? replays[level - 1];
+  const revisionThreeProof = archivedScores.find(proof => proof.level === level) ?? preBoostersProof(level);
   expect(revisionThreeProof.moves).toEqual(moves.slice(0, revisionThreeProof.moves.length));
   for (const [index, move] of moves.entries()) {
     expect(oldState.outcome.status).toBe('playing');
@@ -490,8 +499,8 @@ test('L2 wraps column 2 down one space to join the visible blue pair', () => {
   expect(turn.state.outcome).toEqual({ status: 'playing' });
 });
 
-test('L4 column 3 up clears blue and enables the green clear on column 4 up', () => {
-  const opening = createCampaignAttempt(4);
+test('historical L4 column 3 up clears blue and enables the green clear on column 4 up', () => {
+  const opening = createCampaignAttempt(4, preBoostersCampaignRevision(4));
   const greenSlide = column(4, -1);
   const early = attemptCampaignShift(opening, greenSlide);
   expect(early).toMatchObject({ accepted: false, reason: 'no-match' });
@@ -626,7 +635,7 @@ test('preserves all revisions 1–6, prior winning proofs and their complete bas
   expect(hash(definitions)).toBe(starsArchive.historicalDefinitionsHash);
   expect(hash(replays.map(({ level }) => preStarsProof(level)))).toBe(starsArchive.historicalReplayHash);
   expect(hash(traces)).toBe(starsArchive.historicalReplayTraceHash);
-  expect(replays.filter(({ level }) => currentCampaignRevision(level as CampaignLevelId) === CAMPAIGN_STARS_REVISION)
+  expect(replays.filter(({ level }) => preBoostersCampaignRevision(level as CampaignLevelId) === CAMPAIGN_STARS_REVISION)
     .map(({ level }) => level)).toEqual(starsArchive.levels.map(({ level }) => level));
 });
 
@@ -635,7 +644,7 @@ test.each(starsArchive.levels)('revision 7 L$level keeps the prior opening, refi
   const revision = preStarsRevision(level);
   const old = campaignDefinition(level, revision);
   const current = campaignDefinition(level, CAMPAIGN_STARS_REVISION);
-  const proof = replays[level - 1];
+  const proof = preBoostersProof(level);
   expect(row.revision).toBe(CAMPAIGN_STARS_REVISION);
   expect(old.goals.find(goal => goal.kind === 'stars')?.target).toBe(row.oldTarget);
   expect(old.starred).toHaveLength(row.oldOpening);
@@ -684,8 +693,8 @@ test('Level 35 teaches a refill star that survives playback and can be collected
 });
 
 test('a later cascade counts a refill star and a different refill identity keeps its badge through more cascades', () => {
-  const opening = createCampaignAttempt(40);
-  const [first, second] = replays[39].moves as Shift[];
+  const opening = createCampaignAttempt(40, CAMPAIGN_STARS_REVISION);
+  const [first, second] = preBoostersProof(40).moves as Shift[];
   const mid = accepted(opening, first).state;
   const turn = accepted(mid, second);
   expect(turn.cascades).toBe(7);

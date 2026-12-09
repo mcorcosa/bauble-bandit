@@ -3,10 +3,11 @@ import { nextRandom } from './random';
 import { advanceDirector, applyPressure, createDirector, DEFAULT_STARTING_COLORS, recordLock, collectStars, starSpawnCadence, levelMultiplier, colorsForLevel, lockCapForLevel, effectiveGameplayLevel, starsRequired, STAR_LEVEL_TUNING, type DirectorState, type StartingColorCount, type MaximumColorCount } from './director';
 import { calculateScore, type ClearScore } from './scoring';
 import { isLockPlacementEligible } from './lock-eligibility';
-import { BLAST_POINTS, boosterRewards, chainedBoosterBlasts, type BoosterBlast, type BoosterKind } from './boosters';
+import { BLAST_POINTS, boosterRewards, chainedBoosterBlasts, type BoosterBlast, type BoosterKind, type BoosterRules } from './boosters';
 import type { CampaignGoal, CampaignLevelId } from './campaignLevels';
 import {
-  campaignAttemptRevision, campaignDefinition, campaignPolicy, currentCampaignRevision, CAMPAIGN_STARS_REVISION, LEGACY_CAMPAIGN_REVISION,
+  campaignAttemptRevision, campaignBoosterCeiling, campaignDefinition, campaignPolicy, campaignReplenishesStars,
+  currentCampaignRevision, LEGACY_CAMPAIGN_REVISION,
   type CampaignDefinition, type CampaignDefinitionRevision,
 } from './campaignDifficulty';
 export { CAMPAIGN_LEVELS } from './campaignDifficulty';
@@ -384,7 +385,9 @@ export function retryCampaignAttempt(state: CampaignAttempt): CampaignAttempt {
 }
 
 /** Applies one slide. Counts every target removal before deciding the settled outcome. */
-export function attemptCampaignShift(state: CampaignAttempt, shift: Shift): CampaignShiftResult {
+export function attemptCampaignShift(
+  state: CampaignAttempt, shift: Shift, options?: { readonly disableBoosters: true },
+): CampaignShiftResult {
   if (state.outcome.status !== 'playing') {
     return { accepted: false, state, attempted: state.board, events: [], reason: 'finished' };
   }
@@ -394,10 +397,12 @@ export function attemptCampaignShift(state: CampaignAttempt, shift: Shift): Camp
 
   const revision = campaignAttemptRevision(state);
   const policy = campaignPolicy(state.level, revision);
+  const campaignCeiling = options?.disableBoosters ? undefined : campaignBoosterCeiling(state.level, revision);
   // The shared resolver takes a nine-color palette and draws only from its active prefix.
   const colors = [...policy.colors, ...DEFAULT_COLORS.filter(color => !policy.colors.includes(color))];
   const resolved = resolveShift(state, shift, {
     colors, activeColors: policy.colors.length, refillRerolls: policy.refillRerolls,
+    ...(campaignCeiling ? { boosters: { campaignCeiling } } : {}),
   });
   if (!resolved.accepted) {
     return { ...resolved, state };
@@ -421,7 +426,7 @@ export function attemptCampaignShift(state: CampaignAttempt, shift: Shift): Camp
   const { events } = resolved;
   let { board } = resolved.state;
   const starGoal = goals.find(goal => goal.kind === 'stars');
-  if (revision === CAMPAIGN_STARS_REVISION && outcome.status === 'playing' && starGoal) {
+  if (campaignReplenishesStars(state.level, revision) && outcome.status === 'playing' && starGoal) {
     const cap = state.level <= 50 ? 2 : 3;
     const id = campaignRefillStar(board, state.nextId, Math.min(cap, starGoal.target - starGoal.collected));
     if (id) {
@@ -446,7 +451,7 @@ export function attemptCampaignShift(state: CampaignAttempt, shift: Shift): Camp
 function campaignRefillStar(board: Board, firstRefillId: number, cap: number): PieceId | undefined {
   if (Object.values(board.pieces).filter(piece => piece.starred).length >= cap) return;
   const candidates = board.cells.filter((id): id is PieceId =>
-    id !== null && Number(id.slice(1)) >= firstRefillId && !board.pieces[id].locked && !board.pieces[id].starred);
+    id !== null && Number(id.slice(1)) >= firstRefillId && !board.pieces[id].locked && !board.pieces[id].starred && !board.pieces[id].booster);
   if (!candidates.length) return;
   for (const axis of ['row', 'column'] as const) for (let index = 0; index < SIZE; index++) {
     const line = { axis, index };
@@ -495,7 +500,7 @@ interface ShiftRules {
   readonly refillRerolls: RefillRerolls;
   readonly director?: DirectorState;
   readonly activeColors?: number;
-  readonly boosters?: { readonly swipeStart?: number };
+  readonly boosters?: BoosterRules;
 }
 
 /** Resolves a slide through every clear, gravity, and refill round. */
@@ -507,7 +512,7 @@ export function resolveShift(state: BoardState, shift: Shift, rules: ShiftRules)
   const events: ResolutionEvent[] = [diff('shift', state.board, board)];
   let groups = findMatchGroups(board);
   if (!groups.length) return { accepted: false, attempted: board, events, reason: 'no-match' } as const;
-  const rewards = rules.boosters ? boosterRewards(board, groups, shift, rules.boosters.swipeStart) : [];
+  const rewards = rules.boosters ? boosterRewards(board, groups, shift, rules.boosters) : [];
 
   const advanced = rules.director && advanceDirector(rules.director);
   let director = advanced?.director;

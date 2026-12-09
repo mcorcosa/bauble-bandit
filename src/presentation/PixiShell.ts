@@ -3,17 +3,21 @@ import { PUBLIC_TITLE } from '../branding';
 import { loadBrandArt, type BrandArt } from './BrandArt';
 import { ScoreHud } from './ScoreHud';
 import { ProgressionHud } from './ProgressionHud';
-import { preloadScoreFont, type MatchScores } from './MatchScores';
-import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, type Texture } from 'pixi.js';
+import { preloadScoreFont, MatchScores } from './MatchScores';
+import { Application, Assets, Container, Graphics, Polygon, Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import type { PauseMode, Shell } from '../application/Boot';
 import type { CampaignBoardControls, CampaignBoardView, CampaignShell } from '../application/CampaignBoot';
-import { WARDROBE_UNLOCK_LEVEL, type CampaignProgress } from '../application/CampaignProgress';
+import type { CampaignProgress } from '../application/CampaignProgress';
 import type { CampaignSession } from '../application/CampaignSession';
 import { LAST_CAMPAIGN_LEVEL } from '../domain/campaignLevels';
 import { campaignOpeningCue } from '../domain/campaignDifficulty';
+import type { BoosterKind } from '../domain/boosters';
 import { TEMPORARY_UI, type UiFeatures } from '../application/features';
 import type { PlaySession } from '../application/PlaySession';
 import { PixiBoard } from './PixiBoard';
+import type { CampaignBoardLayer } from './BaubleBoard3D';
+import type { BoardProjection } from './BaubleBoardPerspective';
+import { campaignUiCorners, campaignUiPanel, campaignUiX } from './BaubleCampaignPerspective';
 import { GAME_LAYOUT, LOGICAL_SCREEN, type LayoutRect } from './layout';
 import { gameplayHud } from './playProjection';
 import { loadPolarArt, type PolarArt } from './PolarArt';
@@ -31,6 +35,7 @@ import { BaubleBanditHud, BANDIT_FONT, banditVignette } from './BaubleBanditHud'
 import { BANDIT_CAMPAIGN_LAYOUT, BANDIT_CREAM, BANDIT_INK, BANDIT_LAYOUT, BANDIT_PAPER, BANDIT_TEAL } from './BaubleBanditLayout';
 
 import { BaubleCampaignHud } from './BaubleCampaignHud';
+import { BaubleCampaignResult } from './BaubleCampaignResult';
 import { BAUBLE_WARDROBE_SIZE, BaubleWardrobe, createWardrobeMenuCat } from './BaubleWardrobe';
 
 type ControlIcon = 'back' | 'pause' | 'restart' | 'play';
@@ -39,10 +44,12 @@ type ControlIcon = 'back' | 'pause' | 'restart' | 'play';
 export class PixiShell implements Shell, CampaignShell {
   private readonly resultBests = new WeakMap<PlaySession, { bestScore: number; highestLevel: number; maxCombo: number }>();
   private readonly resultDances = new WeakMap<Container, { startedAt: number; view: Container; scaleX: number; scaleY: number }>();
-  private readonly reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  private readonly motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  private readonly reducedMotion = this.motionPreference?.matches ?? false;
   private leaderboardData?: { records?: PersonalRecordsStore; leaderboards?: Leaderboards; name?: string };
   private readonly content = new Container();
   private playView?: PixiBoard;
+  private campaignLayer?: CampaignBoardLayer | null;
   private warmHud?: WarmMorningHud;
   private scoreHud?: ScoreHud;
   private progressionHud?: ProgressionHud;
@@ -75,7 +82,9 @@ export class PixiShell implements Shell, CampaignShell {
     brand?: BrandArt,
     defaultSkin?: SkinId,
     private readonly banditFactory: () => Promise<PolarArt> = loadBaubleBanditArt,
-    private readonly preferenceStorage?: PreferenceStorage) {
+    private readonly preferenceStorage?: PreferenceStorage,
+    private readonly createCampaignLayer?: () => CampaignBoardLayer | undefined,
+    private readonly campaignBoosterTextures?: Readonly<Record<BoosterKind, Texture>>) {
     this.sound = new GameSound(preferenceStorage);
     this.brandArt = brand;
     this.penguinArt = art;
@@ -261,13 +270,17 @@ export class PixiShell implements Shell, CampaignShell {
     parent.addChild(text);
     return text;
   }
-  private button(label: string, y: number, action: () => void, bounds: LayoutRect = { x: 35, y, width: 320, height: 54 }, parent = this.content, icon?: ControlIcon, square = false, secondary = false): Container {
+  private button(label: string, y: number, action: () => void, bounds: LayoutRect = { x: 35, y, width: 320, height: 54 }, parent = this.content, icon?: ControlIcon, square = false, secondary = false, projection?: BoardProjection): Container {
     if (this.soft || this.bandit) { square = false; if (icon !== 'play') icon = undefined; }
     const button = new Container();
     button.position.set(bounds.x, bounds.y);
     button.label = `control:${label}`;
-    const banditSkin = this.bandit ? new Graphics().roundRect(0, 2, bounds.width, bounds.height, 17)
-      .fill({ color: 0x614936, alpha: .15 }).roundRect(0, 0, bounds.width, bounds.height, 17).fill(secondary ? 0xfff9ef : BANDIT_TEAL) : undefined;
+    const banditSkin = this.bandit ? new Graphics() : undefined;
+    if (banditSkin) {
+      campaignUiPanel(banditSkin, { ...bounds, y: bounds.y + 2 }, 17, projection, bounds.x, bounds.y)
+        .fill({ color: 0x614936, alpha: .15 });
+      campaignUiPanel(banditSkin, bounds, 17, projection, bounds.x, bounds.y).fill(secondary ? 0xfff9ef : BANDIT_TEAL);
+    }
     if (secondary) banditSkin?.stroke({ color: 0xd9c4a8, width: 1 });
     const skin = banditSkin ?? (this.art ? (square ? this.art.sprite(icon === 'back' ? 'button_home' : 'button_ice_square', Math.min(bounds.width, bounds.height))
       : this.art.slice('button_ice_wide_9s', bounds.width, bounds.height))
@@ -278,7 +291,8 @@ export class PixiShell implements Shell, CampaignShell {
       const text = new Text({ text: this.soft && label === '‹ Menu' ? 'Menu' : label, resolution: this.textResolution, style: { fontFamily: this.soft || this.bandit ? BANDIT_FONT : 'Arial, sans-serif', fontWeight: this.soft || this.bandit ? '500' : 'normal', fontSize: this.bandit && bounds.width < 120 ? 15 : this.soft || this.bandit ? 17 : 19, fill: this.bandit ? (secondary ? BANDIT_INK : BANDIT_CREAM) : this.soft ? 0x604e47 : 0xf6f1df,
         ...(this.soft || this.bandit || this.art?.skin === 'bubbles' ? {} : { stroke: { color: 0x08394f, width: 3 } }) } });
       text.label = 'control-caption';
-      text.anchor.set(0.5); text.position.set(bounds.width / 2, bounds.height / 2); button.addChild(text);
+      const centerX = campaignUiX(projection, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2) - bounds.x;
+      text.anchor.set(0.5); text.position.set(centerX, bounds.height / 2); button.addChild(text);
       if (icon === 'play') {
         const glyphWidth = 12, gap = 8;
         const play = new Graphics().moveTo(0, -8).lineTo(glyphWidth, 0).lineTo(0, 8).closePath()
@@ -302,10 +316,13 @@ export class PixiShell implements Shell, CampaignShell {
       glyph.position.set(square ? bounds.width / 2 : 28, bounds.height / 2); glyph.eventMode = 'none'; button.addChild(glyph);
       }
     }
-    const focus = new Graphics().roundRect(1, 1, bounds.width - 2, bounds.height - 2, this.bandit ? 17 : 12).stroke({ width: 2, color: this.bandit ? 0xeecf9e : this.soft ? 0x697e94 : 0xb9f5ff });
+    const focusBounds = { x: bounds.x + 1, y: bounds.y + 1, width: bounds.width - 2, height: bounds.height - 2 };
+    const focus = campaignUiPanel(new Graphics(), focusBounds, this.bandit ? 17 : 12, projection, bounds.x, bounds.y)
+      .stroke({ width: 2, color: this.bandit ? 0xeecf9e : this.soft ? 0x697e94 : 0xb9f5ff });
     focus.visible = false; focus.eventMode = 'none'; button.addChild(focus);
     button.eventMode = 'static';
-    button.hitArea = new Rectangle(0, 0, bounds.width, bounds.height);
+    button.hitArea = projection ? new Polygon(campaignUiCorners(projection, bounds, bounds.x, bounds.y).flatMap(({ x, y }) => [x, y]))
+      : new Rectangle(0, 0, bounds.width, bounds.height);
     button.cursor = 'pointer';
     button.on('pointertap', action);
     button.on('pointerdown', () => { skin.tint = 0xb3dbe8; });
@@ -388,8 +405,9 @@ export class PixiShell implements Shell, CampaignShell {
   }
   campaignBoard(view: CampaignBoardView): void {
     this.screen('', '', false);
+    if (this.campaignLayer === undefined) this.campaignLayer = this.createCampaignLayer?.() ?? null;
     const { playback } = view;
-    const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt);
+    const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, this.campaignLayer?.mascot);
     const footer = new Container({ label: 'campaign-controls' });
     this.content.addChild(hud.root);
     this.unobserveSound = playback.observePlayback({
@@ -399,51 +417,65 @@ export class PixiShell implements Shell, CampaignShell {
     });
     let lastAttempt: typeof playback.state | undefined;
     let lastControls: CampaignBoardControls | undefined;
-    this.playView = new PixiBoard(this.app, this.content, playback, () => {
+    let lastProjection: BoardProjection | undefined;
+    let result: BaubleCampaignResult | undefined;
+    this.playView = new PixiBoard(this.app, this.content, playback, projection => {
+      const reduced = this.motionPreference?.matches ?? this.reducedMotion;
+      const { deltaMS } = this.app.ticker;
+      if (result) result.update(deltaMS, reduced);
+      else if (playback.state.outcome.status !== 'won') hud.updateMascot(deltaMS, reduced, !!projection);
       const controls = view.controls();
-      if (lastAttempt === playback.state && lastControls?.busy === controls.busy && lastControls.error === controls.error
+      if (lastAttempt === playback.state && (result || lastProjection === projection) && lastControls?.busy === controls.busy && lastControls.error === controls.error
         && lastControls.notice === controls.notice && lastControls.unlocked === controls.unlocked
         && lastControls.coinBalance === controls.coinBalance) return;
       lastAttempt = playback.state;
       lastControls = controls;
-      hud.update(lastAttempt);
-      this.campaignFooter(footer, view, controls);
-    }, this.art, undefined, BANDIT_CAMPAIGN_LAYOUT.board);
+      lastProjection = projection;
+      hud.update(lastAttempt, projection);
+      if (lastAttempt.outcome.status === 'won') {
+        if (!result) {
+          for (const child of footer.removeChildren()) child.destroy({ children: true });
+          result = new BaubleCampaignResult(lastAttempt, controls.clearReward, reduced, this.textResolution);
+          const modal = result.root;
+          footer.addChild(modal);
+          if (controls.clearReward?.fresh && !reduced) this.sound.starCollect(() => !modal.destroyed && !this.backgrounded);
+        }
+        result.setActions(controls, view, (label, run, bounds, parent, secondary) => {
+          this.button(label, bounds.y, run, bounds, parent, undefined, false, secondary);
+        });
+      } else {
+        this.campaignFooter(footer, view, controls, projection);
+      }
+    }, this.art, new MatchScores(this.art?.skin, undefined, true), BANDIT_CAMPAIGN_LAYOUT.board,
+    this.campaignBoosterTextures, this.campaignLayer ?? undefined);
     this.content.addChild(footer);
     this.layout();
   }
 
-  private campaignFooter(footer: Container, view: CampaignBoardView, controls: CampaignBoardControls): void {
+  private campaignFooter(footer: Container, view: CampaignBoardView, controls: CampaignBoardControls, projection?: BoardProjection): void {
     for (const child of footer.removeChildren()) child.destroy({ children: true });
-    const { level, outcome } = view.playback.state;
+    const { outcome } = view.playback.state;
     const { statusY, controlsY } = BANDIT_CAMPAIGN_LAYOUT;
-    const status = (message: string) => this.label(message, statusY, BANDIT_INK, 16, footer);
+    const status = (message: string) => {
+      const text = this.label(message, statusY, BANDIT_INK, 16, footer);
+      if (projection) text.style.wordWrapWidth = campaignUiX(projection, 366, statusY) - campaignUiX(projection, 24, statusY);
+    };
     const action = (label: string, x: number, width: number, run: () => void, secondary = false) =>
-      this.button(label, controlsY, run, { x, y: controlsY, width, height: 48 }, footer, undefined, false, secondary);
+      this.button(label, controlsY, run, { x, y: controlsY, width, height: 48 }, footer, undefined, false, secondary, projection);
     if (controls.busy) {
       status(view.playback.replaying ? '' : 'Saving campaign…');
     } else if (controls.error) {
       status(controls.error);
       action('Retry save', 35, 320, view.retrySave);
-    } else if (outcome.status === 'won') {
-      const clearMessage = 'Level ' + level + ' cleared';
-      status(level === WARDROBE_UNLOCK_LEVEL && controls.coinBalance > 0
-        ? clearMessage + ' · ' + controls.coinBalance + ' coins' : clearMessage);
-      if (controls.unlocked) {
-        const label = level === LAST_CAMPAIGN_LEVEL ? 'Campaign Results'
-          : level === WARDROBE_UNLOCK_LEVEL ? 'Continue to Level 6' : 'Next Level';
-        action(label, 16, 207, view.advance);
-        action('Cat Wardrobe', 233, 141, view.wardrobe, true);
-      } else {
-        action('Next Level', 16, 230, view.advance);
-        action('Retry', 256, 118, view.retryAttempt, true);
-      }
     } else if (outcome.status === 'retry') {
       status(outcome.reason === 'out-of-moves' ? 'Out of moves' : 'No matches available');
       action('Retry', 35, 320, view.retryAttempt);
     } else {
       status(controls.notice ?? campaignOpeningCue(view.playback.state)?.message ?? 'Slide a row or column.');
-      action('Pause', 16, 85, view.pause, true);
+      action('Pause', 16, 85, () => {
+        this.playView?.cancelInput();
+        view.pause();
+      }, true);
       const soundLabel = () => this.sound.enabled ? 'Sound on' : 'Sound off';
       const sound = action(soundLabel(), 264, 110, () => {
         this.sound.toggle();
@@ -788,7 +820,7 @@ export class PixiShell implements Shell, CampaignShell {
     this.progressionHud?.destroy();this.progressionHud=undefined;
     this.warmHud?.destroy(); this.warmHud = undefined; this.sound.destroy();
     this.destroyed = true; this.pausedScores?.scores.destroy(); this.pausedScores = undefined;
-    this.playView?.destroy(); this.app.renderer.off('resize', this.resized);
+    this.playView?.destroy(); this.campaignLayer?.destroy(); this.app.renderer.off('resize', this.resized);
     this.app.renderer.runners?.resolutionChange.remove(this);
     this.content.destroy({ children: true }); this.bubbleArt?.destroy(); this.softArt?.destroy(); this.banditArt?.destroy(); this.brandArt?.destroy();
   }

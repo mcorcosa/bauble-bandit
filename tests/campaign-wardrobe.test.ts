@@ -42,7 +42,7 @@ class MemoryCampaignStorage {
 
 function openLevelFive() {
   const opening = {
-    ...emptyCampaignSave(), clearedThrough: 4, revision: 19, attempt: { id: 19, state: createCampaignAttempt(5) },
+    ...emptyCampaignSave(), clearedThrough: 4, revision: 19, attempt: { id: 19, state: createCampaignAttempt(5, 1) },
   };
   return new MemoryCampaignStorage(decodeCampaignSave(opening));
 }
@@ -51,8 +51,8 @@ async function clearLevelFive(session: CampaignSession) {
   for (const shift of levelFiveWin) expect(await session.shift(shift)).toMatchObject({ status: 'saved' });
 }
 
-function asV1({ wardrobe: _wardrobe, attemptCosmeticWrites: _count, ...save }: CampaignSave) {
-  return { ...save, version: 1 };
+function asV1({ wardrobe: _wardrobe, attemptCosmeticWrites: _count, bonusCoins: _bonus, attempt, ...save }: CampaignSave) {
+  return { ...save, version: 1, attempt: attempt && { id: attempt.id, state: attempt.state } };
 }
 
 test('gates purchase and equip on the real Level 5 clear, then charges once without equipping', async () => {
@@ -65,7 +65,7 @@ test('gates purchase and equip on the real Level 5 clear, then charges once with
   expect(session.snapshot).toEqual(locked);
   await clearLevelFive(session);
   const won = session.snapshot;
-  expect(won.progress).toMatchObject({ coinBalance: 100, wardrobe: notOwned, unlocks: { catWardrobe: true } });
+  expect(won.progress).toMatchObject({ coinBalance: 126, wardrobe: notOwned, unlocks: { catWardrobe: true } });
   expect(await session.setBowTieEquipped(true)).toEqual({ status: 'wardrobe-unowned' });
 
   const buy = session.buyBowTie();
@@ -74,7 +74,7 @@ test('gates purchase and equip on the real Level 5 clear, then charges once with
   expect(await session.buyBowTie()).toEqual({ status: 'not-applicable' });
   expect(session.snapshot.revision).toBe(won.revision + 1);
   expect(session.snapshot.resume).toEqual(won.resume);
-  expect(session.snapshot.progress).toMatchObject({ coinBalance: 0, wardrobe: owned });
+  expect(session.snapshot.progress).toMatchObject({ coinBalance: 26, wardrobe: owned });
 });
 
 test('serializes competing purchases and protects equip from an older client', async () => {
@@ -85,7 +85,7 @@ test('serializes competing purchases and protects equip from an older client', a
   const results = await Promise.all([a.buyBowTie(), b.buyBowTie()]);
   expect(results.map(x => x.status).sort()).toEqual(['saved', 'stale']);
   expect(a.snapshot).toEqual(b.snapshot);
-  expect(a.snapshot.progress).toMatchObject({ coinBalance: 0, wardrobe: owned });
+  expect(a.snapshot.progress).toMatchObject({ coinBalance: 26, wardrobe: owned });
 
   await a.setBowTieEquipped(true);
   expect(await b.retryAttempt()).toMatchObject({ status: 'stale' });
@@ -93,7 +93,7 @@ test('serializes competing purchases and protects equip from an older client', a
   expect(await b.setBowTieEquipped(false)).toMatchObject({ status: 'saved' });
   expect(await b.setBowTieEquipped(false)).toEqual({ status: 'not-applicable' });
   expect((await CampaignSession.open(storage.connect())).snapshot.progress).toMatchObject({
-    coinBalance: 0, wardrobe: owned,
+    coinBalance: 26, wardrobe: owned,
   });
 });
 
@@ -125,7 +125,7 @@ test.each(['precommit', 'postcommit', 'superseded'] as const)('recovers the same
   }
   expect(await buyer.retryPendingSave()).toMatchObject({
     status: failure === 'superseded' ? 'superseded' : 'saved',
-    snapshot: { progress: { coinBalance: 0, wardrobe: failure === 'superseded' ? equipped : owned } },
+    snapshot: { progress: { coinBalance: 26, wardrobe: failure === 'superseded' ? equipped : owned } },
   });
   expect(operations).toEqual([operations[0], operations[0]]);
   expect((await CampaignSession.open(backing)).snapshot).toEqual(buyer.snapshot);
@@ -149,13 +149,13 @@ test('cosmetic writes preserve the exact attempt and refill continuation through
   expect(session.snapshot.resume).toEqual({ kind: 'attempt', attempt });
   expect(await session.shift(levelFiveWin[1])).toMatchObject({ status: 'saved', move: expectedMove });
   for (const shift of levelFiveWin.slice(2)) await session.shift(shift);
-  expect(session.snapshot.progress).toMatchObject({ coinBalance: 0, wardrobe: equipped });
+  expect(session.snapshot.progress).toMatchObject({ coinBalance: 26, wardrobe: equipped });
   await session.advance();
   expect(storage.save.attemptCosmeticWrites).toBe(0);
   expect(await session.setBowTieEquipped(false)).toMatchObject({ status: 'saved' });
   session = await CampaignSession.open(storage.connect());
   expect(session.snapshot.resume).toMatchObject({ kind: 'attempt', attempt: { state: createCampaignAttempt(6) } });
-  expect(session.snapshot.progress).toMatchObject({ coinBalance: 0, wardrobe: owned });
+  expect(session.snapshot.progress).toMatchObject({ coinBalance: 26, wardrobe: owned });
 });
 
 test('accepts V1 attempts and materializes a parked Level 6 with unchanged progress before the first clear', async () => {
@@ -171,8 +171,10 @@ test('accepts V1 attempts and materializes a parked Level 6 with unchanged progr
 
   for (const shift of levelFiveWin.slice(1)) await session.shift(shift);
   const legacyWin = asV1(storage.save);
-  expect(decodeCampaignSave(legacyWin)).toEqual(storage.save);
-  const parked = { ...storage.save, revision: storage.save.revision + 1, attempt: null };
+  const historicalWin = decodeCampaignSave(legacyWin);
+  expect(historicalWin.attempt?.clearReceipt).toBeUndefined();
+  expect(historicalWin.attempt?.state).toEqual(storage.save.attempt?.state);
+  const parked = { ...historicalWin, revision: historicalWin.revision + 1, attempt: null };
   const legacyRoute = asV1(parked);
   expect(decodeCampaignSave(legacyRoute)).toEqual(parked);
   const backing = new MemoryCampaignStorage(decodeCampaignSave(legacyRoute)).connect();
@@ -189,7 +191,7 @@ test('accepts V1 attempts and materializes a parked Level 6 with unchanged progr
   const levelSixWin = replays[5].moves as readonly Shift[];
   for (const shift of levelSixWin) expect(await migrated.shift(shift)).toMatchObject({ status: 'saved' });
   const reloaded = await CampaignSession.open(backing);
-  expect(reloaded.snapshot.progress).toMatchObject({ clearedThrough: 6, coinBalance: 20, nextLevel: 7, wardrobe: owned });
+  expect(reloaded.snapshot.progress).toMatchObject({ clearedThrough: 6, coinBalance: 57, nextLevel: 7, wardrobe: owned });
   expect(await reloaded.retryAttempt()).toMatchObject({ status: 'saved' });
   for (const shift of levelSixWin) expect(await reloaded.shift(shift)).toMatchObject({ status: 'saved' });
   expect(reloaded.snapshot.progress).toEqual(migrated.snapshot.progress);

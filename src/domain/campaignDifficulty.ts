@@ -1,15 +1,17 @@
 import {
-  LEGACY_CAMPAIGN_LEVELS, type CampaignColor, type CampaignLevelDefinition, type CampaignLevelId,
+  LAST_CAMPAIGN_LEVEL, LEGACY_CAMPAIGN_LEVELS, type CampaignColor, type CampaignLevelDefinition, type CampaignLevelId,
   type LateCampaignLevelId, type PreExpansionCampaignLevelId,
 } from './campaignLevels';
 import { CAMPAIGN_STARS } from './campaignStars';
+import { CAMPAIGN_BOOSTER_OPENINGS } from './campaignBoosterOpenings';
 import { CAMPAIGN_OPENINGS } from './campaignOpenings';
 import { LATE_CAMPAIGN_OPENINGS } from './campaignLateOpenings';
 import { LATE_CAMPAIGN_TUNING } from './campaignLateTuning';
 import {
   CAMPAIGN_REVISION_3_GOALS, CAMPAIGN_REVISION_4_TARGETS, CAMPAIGN_REVISION_5_GOALS, CAMPAIGN_TUNING, type RevisedCampaignLevel,
 } from './campaignTuning';
-import { DEFAULT_COLORS, type CampaignAttempt, type RefillRerolls, type Shift } from './index';
+import { DEFAULT_COLORS, attemptCampaignShift, createCampaignAttempt, type CampaignAttempt, type RefillRerolls, type Shift } from './index';
+import type { BoosterKind } from './boosters';
 
 export const LEGACY_CAMPAIGN_REVISION = 1;
 export const REVISED_CAMPAIGN_REVISION = 2;
@@ -18,9 +20,10 @@ export const CAMPAIGN_SCORE_REVISION = 4;
 export const CAMPAIGN_DEBUT_REVISION = 5;
 export const LATE_CAMPAIGN_REVISION = 6;
 export const CAMPAIGN_STARS_REVISION = 7;
+export const CAMPAIGN_BOOSTERS_REVISION = 8;
 const DEFINITION_REVISIONS = [
   LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, CAMPAIGN_DEBUT_REVISION,
-  LATE_CAMPAIGN_REVISION, CAMPAIGN_STARS_REVISION,
+  LATE_CAMPAIGN_REVISION, CAMPAIGN_STARS_REVISION, CAMPAIGN_BOOSTERS_REVISION,
 ] as const;
 export type CampaignDefinitionRevision = typeof DEFINITION_REVISIONS[number];
 
@@ -59,10 +62,14 @@ function isLateCampaignLevel(level: CampaignLevelId): level is LateCampaignLevel
 }
 
 export function currentCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
+  return level >= 3 ? CAMPAIGN_BOOSTERS_REVISION : preBoostersCampaignRevision(level);
+}
+
+export function preBoostersCampaignRevision(level: CampaignLevelId): Exclude<CampaignDefinitionRevision, typeof CAMPAIGN_BOOSTERS_REVISION> {
   return CAMPAIGN_STARS[level] ? CAMPAIGN_STARS_REVISION : preStarsCampaignRevision(level);
 }
 
-function preStarsCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
+function preStarsCampaignRevision(level: CampaignLevelId): Exclude<CampaignDefinitionRevision, typeof CAMPAIGN_BOOSTERS_REVISION> {
   if (isLateCampaignLevel(level)) return LATE_CAMPAIGN_REVISION;
   if (Object.hasOwn(CAMPAIGN_REVISION_5_GOALS, level)) return CAMPAIGN_DEBUT_REVISION;
   if (Object.hasOwn(CAMPAIGN_REVISION_4_TARGETS, level)) return CAMPAIGN_SCORE_REVISION;
@@ -71,6 +78,7 @@ function preStarsCampaignRevision(level: CampaignLevelId): CampaignDefinitionRev
 }
 
 export function hasCampaignDefinition(level: CampaignLevelId, revision: CampaignDefinitionRevision): boolean {
+  if (revision === CAMPAIGN_BOOSTERS_REVISION) return level >= 3 && level <= LAST_CAMPAIGN_LEVEL;
   if (revision === CAMPAIGN_STARS_REVISION) return Object.hasOwn(CAMPAIGN_STARS, level);
   if (revision === LATE_CAMPAIGN_REVISION) return Object.hasOwn(LATE_CAMPAIGN_OPENINGS, level);
   if (revision === LEGACY_CAMPAIGN_REVISION) return Object.hasOwn(LEGACY_CAMPAIGN_LEVELS, level);
@@ -88,6 +96,13 @@ export function campaignDefinition(
   level: CampaignLevelId, revision = currentCampaignRevision(level),
 ): CampaignDefinition {
   if (!hasCampaignDefinition(level, revision)) throw new Error('Unknown campaign level or definition revision');
+  if (revision === CAMPAIGN_BOOSTERS_REVISION) {
+    const prior = campaignDefinition(level, preBoostersCampaignRevision(level));
+    const authored = CAMPAIGN_BOOSTER_OPENINGS[level];
+    if (!authored) return prior;
+    const { opening, refillSeed, lesson } = authored;
+    return { ...prior, opening, refillSeed, ...(lesson ? { cue: lesson[0] } : {}) };
+  }
   if (revision === CAMPAIGN_STARS_REVISION) {
     const prior = campaignDefinition(level, preStarsCampaignRevision(level));
     const { target, openingStars } = CAMPAIGN_STARS[level]!;
@@ -123,6 +138,7 @@ export function campaignPolicy(level: CampaignLevelId, revision: CampaignDefinit
   readonly colors: readonly CampaignColor[];
   readonly refillRerolls: RefillRerolls;
 } {
+  if (revision === CAMPAIGN_BOOSTERS_REVISION) return campaignPolicy(level, preBoostersCampaignRevision(level));
   if (revision === CAMPAIGN_STARS_REVISION) return campaignPolicy(level, preStarsCampaignRevision(level));
   if (revision === LATE_CAMPAIGN_REVISION && isLateCampaignLevel(level)) {
     const { excludedColor } = LATE_CAMPAIGN_TUNING[level];
@@ -133,22 +149,56 @@ export function campaignPolicy(level: CampaignLevelId, revision: CampaignDefinit
   return { colors: DEFAULT_COLORS.slice(0, size), refillRerolls: 1 };
 }
 
-export const CAMPAIGN_LEVELS: Readonly<Record<CampaignLevelId, CampaignDefinition>> = {
-  ...LEGACY_CAMPAIGN_LEVELS,
-  ...Object.fromEntries(Object.keys(CAMPAIGN_OPENINGS).map(key => {
+export function campaignBoosterCeiling(level: CampaignLevelId, revision: CampaignDefinitionRevision): BoosterKind | undefined {
+  if (revision !== CAMPAIGN_BOOSTERS_REVISION || level < 3) return;
+  if (level < 6) return 'bomb';
+  if (level < 8) return 'crossburst';
+  return 'color-sweep';
+}
+
+export function campaignReplenishesStars(level: CampaignLevelId, revision: CampaignDefinitionRevision): boolean {
+  return revision === CAMPAIGN_STARS_REVISION ||
+    (revision === CAMPAIGN_BOOSTERS_REVISION && preBoostersCampaignRevision(level) === CAMPAIGN_STARS_REVISION);
+}
+
+export const CAMPAIGN_LEVELS = Object.fromEntries(
+  Object.keys(LEGACY_CAMPAIGN_LEVELS).concat(Object.keys(LATE_CAMPAIGN_OPENINGS)).map(key => {
     const level = Number(key) as CampaignLevelId;
     return [level, campaignDefinition(level)];
-  })),
-  ...Object.fromEntries(Object.keys(LATE_CAMPAIGN_OPENINGS).map(key => {
-    const level = Number(key) as LateCampaignLevelId;
-    return [level, campaignDefinition(level)];
-  })) as Record<LateCampaignLevelId, CampaignDefinition>,
-};
+  }),
+) as Readonly<Record<CampaignLevelId, CampaignDefinition>>;
 
 export function campaignOpeningCue(state: CampaignAttempt): CampaignCue | undefined {
-  const definition = campaignDefinition(state.level, campaignAttemptRevision(state));
-  if (state.outcome.status !== 'playing' || state.movesRemaining !== definition.moveBudget) return;
+  if (state.outcome.status !== 'playing') return;
+  const { level } = state;
+  const revision = campaignAttemptRevision(state);
+  if (revision === CAMPAIGN_BOOSTERS_REVISION && CAMPAIGN_BOOSTER_OPENINGS[level]?.lesson) {
+    return boosterLessonCue(state);
+  }
+  const definition = campaignDefinition(level, revision);
+  if (state.movesRemaining !== definition.moveBudget) return;
   return definition.cue ?? LEGACY_CUES[state.level];
+}
+
+const lessonStates = new Map<CampaignLevelId, readonly { before: CampaignAttempt; cue: CampaignCue }[]>();
+
+/** Use the authored cue only while the saved attempt is at the corresponding lesson position. */
+function boosterLessonCue(state: CampaignAttempt): CampaignCue | undefined {
+  let steps = lessonStates.get(state.level);
+  if (!steps) {
+    let before = createCampaignAttempt(state.level, CAMPAIGN_BOOSTERS_REVISION);
+    const authoredSteps = [];
+    for (const cue of CAMPAIGN_BOOSTER_OPENINGS[state.level]?.lesson ?? []) {
+      authoredSteps.push({ before, cue });
+      const turn = attemptCampaignShift(before, cue.shift);
+      if (!turn.accepted) break;
+      before = turn.state;
+    }
+    lessonStates.set(state.level, authoredSteps);
+    steps = authoredSteps;
+  }
+  return steps.find(({ before }) => before.movesRemaining === state.movesRemaining && before.rng === state.rng &&
+    before.nextId === state.nextId && before.board.cells.every((id, i) => id === state.board.cells[i]))?.cue;
 }
 
 export function campaignTerminalResult(state: CampaignAttempt) {

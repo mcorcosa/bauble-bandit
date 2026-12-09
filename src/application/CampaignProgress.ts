@@ -3,18 +3,21 @@ import {
   nextRandom, type Board, type CampaignAttempt, type CampaignLevelId, type Shift,
 } from '../domain/index';
 import {
-  campaignDefinition, campaignPolicy, hasCampaignDefinition, isCampaignDefinitionRevision,
-  CAMPAIGN_STARS_REVISION, LATE_CAMPAIGN_REVISION, LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION,
+  campaignBoosterCeiling, campaignDefinition, campaignPolicy, campaignReplenishesStars, hasCampaignDefinition, isCampaignDefinitionRevision,
+  CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STARS_REVISION, LATE_CAMPAIGN_REVISION, LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION,
   type CampaignDefinition, type CampaignDefinitionRevision,
 } from '../domain/campaignDifficulty';
+import { BOOSTER_KINDS, type BoosterKind } from '../domain/boosters';
 import { PRE_EXPANSION_LAST_LEVEL } from '../domain/campaignLevels';
+import { campaignClearReward, FIRST_CLEAR_BASE_COINS } from './CampaignReward';
 
 export const CAMPAIGN_SAVE_VERSION = 2;
 
 const LEGACY_LAST_LEVEL = 5;
 export const WARDROBE_UNLOCK_LEVEL = 5;
-const COINS_PER_FIRST_CLEAR = 20;
 export const BOW_TIE_COST = 100;
+// Storage ceiling above the maximum reward allowed by the authored move budgets and score validation.
+const MAX_BONUS_COINS_PER_CLEAR = 100_000_000;
 
 export interface SavedCampaignAttempt {
   /** The committed revision that created this attempt. */
@@ -22,6 +25,8 @@ export interface SavedCampaignAttempt {
   readonly state: CampaignAttempt;
   /** Accepted shifts let revised saves verify the settled state against the original refill stream. */
   readonly shifts?: readonly Shift[];
+  /** The active first-clear payout. Its metrics live on the settled attempt. */
+  readonly clearReceipt?: { readonly attemptId: number; readonly coins: number };
 }
 
 export interface CampaignWardrobeState {
@@ -35,6 +40,8 @@ export interface CampaignSave {
   readonly revision: number;
   /** Each consecutive first clear contributes one reward. */
   readonly clearedThrough: 0 | CampaignLevelId;
+  /** Coins earned above the historical 20 per clear. Older saves omit this field. */
+  readonly bonusCoins?: number;
   readonly attempt: SavedCampaignAttempt | null;
   readonly wardrobe: CampaignWardrobeState;
   /** Cosmetic writes since this attempt was created. Its identity and state stay intact. */
@@ -86,7 +93,8 @@ export function campaignProgress(save: CampaignSave): CampaignProgress {
   const unlocked = clearedThrough >= WARDROBE_UNLOCK_LEVEL;
   return {
     clearedThrough,
-    coinBalance: clearedThrough * COINS_PER_FIRST_CLEAR - (save.wardrobe.bowTieOwned ? BOW_TIE_COST : 0),
+    coinBalance: clearedThrough * FIRST_CLEAR_BASE_COINS + (save.bonusCoins ?? 0)
+      - (save.wardrobe.bowTieOwned ? BOW_TIE_COST : 0),
     wardrobe: { ...save.wardrobe },
     unlocks: { mainMenu: unlocked, catWardrobe: unlocked },
     nextLevel: clearedThrough === LAST_CAMPAIGN_LEVEL ? null : (clearedThrough + 1) as CampaignLevelId,
@@ -113,6 +121,7 @@ function corrupt(): never {
 
 function validateAttempt(
   value: unknown, revision: number, clearedThrough: number, cosmeticWrites: number, definitionRevision: CampaignDefinitionRevision,
+  bonusCoins: number | undefined,
 ): void {
   if (!isRecord(value) || !isInteger(value.id, 1, revision) || !isRecord(value.state)) corrupt();
   const state = value.state;
@@ -133,8 +142,9 @@ function validateAttempt(
   const clearedPieces = state.nextId - SIZE * SIZE;
   const spent = definition.moveBudget - state.movesRemaining;
   const policy = campaignPolicy(level, definitionRevision);
-  const replenishesStars = definitionRevision === CAMPAIGN_STARS_REVISION;
-  const board = validateBoard(state.board, state.nextId, definition, policy.colors, replenishesStars);
+  const replenishesStars = campaignReplenishesStars(level, definitionRevision);
+  const boosterCeiling = campaignBoosterCeiling(level, definitionRevision);
+  const board = validateBoard(state.board, state.nextId, definition, policy.colors, replenishesStars, boosterCeiling);
   const openingStarsRemoved = (definition.starred?.length ?? 0) - Object.values(board.pieces).filter(piece => piece.starred).length;
   let colorsCollected = 0;
   let metGoals = true;
@@ -157,6 +167,13 @@ function validateAttempt(
   }
 
   const outcome = state.outcome;
+  if (value.clearReceipt !== undefined) {
+    const receipt = value.clearReceipt;
+    const { coins, scoreCoins, moveCoins } = campaignClearReward(state.score, state.movesRemaining);
+    const currentBonus = scoreCoins + moveCoins;
+    if (!isRecord(receipt) || receipt.attemptId !== value.id || receipt.coins !== coins || bonusCoins === undefined ||
+        !isInteger(bonusCoins - currentBonus, 0, (clearedThrough - 1) * MAX_BONUS_COINS_PER_CLEAR) || !metGoals) corrupt();
+  }
   if (metGoals) {
     if (outcome.status !== 'won' || outcome.reason !== undefined || state.level !== clearedThrough) corrupt();
     return;
@@ -195,12 +212,14 @@ function validateRevisedReplay(
       state.board.cells.some((id, index) => {
         if (id === null || id !== replayed.board.cells[index]) return true;
         const piece = state.board.pieces[id], expected = replayed.board.pieces[id];
-        return piece.color !== expected.color || piece.starred !== expected.starred || piece.locked !== expected.locked;
+        return piece.color !== expected.color || piece.starred !== expected.starred ||
+          piece.locked !== expected.locked || piece.booster !== expected.booster;
       })) corrupt();
 }
 
 function validateBoard(
   value: unknown, nextId: number, definition: CampaignDefinition, palette: readonly string[], replenishesStars: boolean,
+  boosterCeiling?: BoosterKind,
 ): Board {
   if (!isRecord(value) || !Array.isArray(value.cells) || !isRecord(value.pieces)) corrupt();
   const opening = definition.opening.flat();
@@ -210,7 +229,9 @@ function validateBoard(
     const piece = value.pieces[id];
     const validateOpeningStar = index < opening.length || !replenishesStars;
     if (!isRecord(piece) || typeof piece.color !== 'string' || !palette.includes(piece.color) ||
-        (index < opening.length && piece.color !== opening[index]) ||
+        (index < opening.length && (piece.color !== opening[index] || piece.booster !== undefined)) ||
+        (piece.booster !== undefined && !BOOSTER_KINDS.some((kind, order) =>
+          kind === piece.booster && boosterCeiling !== undefined && order <= BOOSTER_KINDS.indexOf(boosterCeiling))) ||
         piece.locked !== (definition.locked?.includes(index) ? true : undefined) ||
         (validateOpeningStar && piece.starred !== (definition.starred?.includes(index) ? true : undefined)) ||
         !Array.isArray(piece.footprint) ||
@@ -248,14 +269,18 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
       !isInteger(attemptCosmeticWrites, 0, value.revision - 1) ||
       (attemptCosmeticWrites > 0 && !wardrobe.bowTieOwned)) corrupt();
 
+  const { bonusCoins } = value;
+  if (bonusCoins !== undefined && (legacy || !isInteger(bonusCoins, 0, value.clearedThrough * MAX_BONUS_COINS_PER_CLEAR))) corrupt();
+
   if (value.attempt === null) {
     const historicalEnd = (value.clearedThrough === LEGACY_LAST_LEVEL || value.clearedThrough === PRE_EXPANSION_LAST_LEVEL) &&
       definitionRevision <= REVISED_CAMPAIGN_REVISION;
     const currentEnd = value.clearedThrough === LAST_CAMPAIGN_LEVEL &&
-      (definitionRevision === LATE_CAMPAIGN_REVISION || definitionRevision === CAMPAIGN_STARS_REVISION);
+      (definitionRevision === LATE_CAMPAIGN_REVISION || definitionRevision === CAMPAIGN_STARS_REVISION ||
+        definitionRevision === CAMPAIGN_BOOSTERS_REVISION);
     if ((!historicalEnd && !currentEnd) || attemptCosmeticWrites !== 0) corrupt();
   } else {
-    validateAttempt(value.attempt, value.revision, value.clearedThrough, attemptCosmeticWrites, definitionRevision);
+    validateAttempt(value.attempt, value.revision, value.clearedThrough, attemptCosmeticWrites, definitionRevision, bonusCoins);
   }
 
   return legacy

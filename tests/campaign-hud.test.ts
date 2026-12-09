@@ -4,8 +4,11 @@ import { attemptCampaignShift, createCampaignAttempt, retryCampaignAttempt, type
 import { REVISED_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import { BaubleCampaignHud } from '../src/presentation/BaubleCampaignHud';
 import { BANDIT_INK } from '../src/presentation/BaubleBanditLayout';
+import { BAUBLE_PERSPECTIVE } from '../src/presentation/BaubleBoardPerspective';
+import { campaignUiCorners, campaignUiX } from '../src/presentation/BaubleCampaignPerspective';
 import { PENGUIN_TEXTURES, PolarArt, type AssetSpec } from '../src/presentation/PolarArt';
 import replays from './domain/campaign-winning-replays.json';
+import { preBoostersProof } from './domain/campaign-proof-history';
 import archivedMixed from './domain/campaign-mixed-revision-2.json';
 
 const assets = ['bandit_tree', 'tile_shadow_soft', 'companion_bandit', ...Object.values(PENGUIN_TEXTURES)]
@@ -21,9 +24,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-function play(level: CampaignLevelId, archived = false) {
-  const opening = createCampaignAttempt(level, archived ? REVISED_CAMPAIGN_REVISION : undefined);
-  const proof = archived ? archivedMixed.find(entry => entry.level === level)! : replays[level - 1];
+function play(level: CampaignLevelId, archive?: 'mixed' | 'legacy') {
+  const opening = createCampaignAttempt(level, archive === 'mixed' ? REVISED_CAMPAIGN_REVISION : archive === 'legacy' ? 1 : undefined);
+  const proof = archive === 'mixed' ? archivedMixed.find(entry => entry.level === level)!
+    : archive === 'legacy' ? preBoostersProof(level) : replays[level - 1];
   const won = (proof.moves as Shift[]).reduce((state, shift) => {
     const turn = attemptCampaignShift(state, shift);
     if (!turn.accepted) throw new Error('Rejected campaign HUD replay move');
@@ -40,7 +44,7 @@ function readGoal(hud: BaubleCampaignHud, key: string) {
 }
 
 test('caps the archived Level 49 three-goal HUD while retaining raw progress', () => {
-  const { opening, won } = play(49, true);
+  const { opening, won } = play(49, 'mixed');
   const hud = new BaubleCampaignHud(opening, art);
   hud.update(won);
   const goals = ['stars', 'gray', 'points'].map(key => readGoal(hud, key));
@@ -100,11 +104,48 @@ test('a current Level 49 board displays stars and points with the same per-goal 
 });
 
 test('a rebuilt legacy HUD shows the original three goals with individual green completion marks', () => {
-  const { won } = play(7);
+  const { won } = play(7, 'legacy');
   const hud = new BaubleCampaignHud(structuredClone(won), art);
   const goals = ['orange', 'red', 'purple'].map(key => readGoal(hud, key));
   expect(goals.map(({ count }) => count.text)).toEqual(['13/13', '14/14', '12/12']);
   expect(goals.every(({ count, check }) => count.style.fill !== BANDIT_INK && check?.visible)).toBe(true);
   expect(hud.root.children.some(child => child instanceof Text && child.text === 'Collect')).toBe(true);
+  hud.root.destroy({ children: true });
+});
+
+test('campaign panels follow the tray rails with upright, spaced goals and restore their flat layout on fallback', () => {
+  const { opening, won } = play(49, 'mixed');
+  const hud = new BaubleCampaignHud(opening, art);
+  const flatX = readGoal(hud, 'stars').count.x;
+  const flatBar = hud.root.getChildByLabel('campaign-goals-panel')!;
+  const flatWidth = flatBar.width;
+  const corners = campaignUiCorners(BAUBLE_PERSPECTIVE, { x: 16, y: 157, width: 358, height: 43 });
+  expect(corners[1].x - corners[0].x).toBeLessThan(corners[2].x - corners[3].x);
+  expect(campaignUiX(BAUBLE_PERSPECTIVE, 16, 179)).toBeGreaterThan(campaignUiX(BAUBLE_PERSPECTIVE, 16, 608));
+  hud.update(won, BAUBLE_PERSPECTIVE);
+  const goals = ['stars', 'gray', 'points'].map(key => readGoal(hud, key));
+  expect(goals.map(({ count }) => count.text)).toEqual(['2/2', '19/19', '7,400/7,400']);
+  expect(flatBar.width).toBeLessThan(flatWidth);
+  for (const [i, { count, check }] of goals.entries()) {
+    expect(count.rotation).toBe(0);
+    expect(count.skew.x).toBe(0);
+    if (i < goals.length - 1) expect(check!.x + check!.width).toBeLessThan(goals[i + 1].count.x - goals[i + 1].count.width / 2);
+  }
+  hud.update(opening);
+  expect(readGoal(hud, 'stars').count.x).toBe(flatX);
+  expect(flatBar.width).toBe(flatWidth);
+  hud.root.destroy({ children: true });
+});
+
+test('a late campaign level and its move count fit the narrowed header badges', () => {
+  const attempt = createCampaignAttempt(100);
+  const hud = new BaubleCampaignHud(attempt, art);
+  hud.update(attempt, BAUBLE_PERSPECTIVE);
+  const level = hud.root.getChildByLabel('campaign-level') as Text;
+  const moves = hud.root.getChildByLabel('campaign-moves') as Text;
+  expect(level.text).toBe('Level 100');
+  expect(level.x + level.width / 2 + 10).toBeLessThan(moves.x - moves.width / 2);
+  expect(Number(level.style.fontSize)).toBeGreaterThanOrEqual(13);
+  expect(Number(moves.style.fontSize)).toBeGreaterThanOrEqual(13);
   hud.root.destroy({ children: true });
 });

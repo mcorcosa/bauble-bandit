@@ -5,6 +5,9 @@ import { SIZE, levelMultiplier, starsRequired } from '../domain';
 import type { BoosterKind } from '../domain/boosters';
 import { tilePopPose } from './TilePopMotion';
 import { tileFallPose } from './TileFallMotion';
+
+export const TILE_POOL_SIZE = SIZE * (SIZE + 1); // Board identities plus one line of wrap copies or awards.
+
 export interface TileProjection {
   readonly id: string; readonly color: string; readonly locked: boolean; readonly starred: boolean;
   readonly booster?: BoosterKind;
@@ -13,6 +16,41 @@ export interface TileProjection {
   readonly lockAlpha: number;
   readonly rotation: number;
   readonly blockedAge?: number;
+  readonly wrap?: { readonly travel: number; readonly tuck: number; readonly insetX: number; readonly insetY: number };
+  readonly matchGlow?: number;
+}
+
+const WRAP_DESCENT_CELLS = .49;
+const WRAP_SHRINK_CELLS = .19;
+const MATCH_PREVIEW_RANGE = .14;
+
+function smoothStep(value: number): number {
+  return value * value * (3 - 2 * value);
+}
+
+/** Curve the visible copies under the rim; use the game's existing preview IDs to light matches. */
+export function projectBaublePreview(tiles: readonly TileProjection[], { preview, potentialMatches }: Pick<PlayFrame, 'preview' | 'potentialMatches'>, reduced = false): readonly TileProjection[] {
+  if (!preview) return tiles;
+  const { shift, offset } = preview;
+  const row = shift.axis === 'row';
+  const error = Math.abs(offset - Math.round(offset));
+  const intensity = smoothStep(Math.max(0, 1 - error / MATCH_PREVIEW_RANGE));
+  return tiles.map(tile => {
+    const moving = !reduced && (row ? tile.y : tile.x) === shift.index;
+    const center = (row ? tile.x : tile.y) + .5;
+    const edgeDistance = Math.min(center, SIZE - center);
+    const travel = moving ? Math.max(0, 1 - Math.max(0, edgeDistance) / WRAP_DESCENT_CELLS) : 0;
+    // Let the visible arc lead, then pull the shell down quickly at the crossing.
+    const tuck = .32 * travel + .68 * travel ** 5;
+    const matchGlow = potentialMatches?.includes(tile.id) ? intensity * (1 - tuck) : 0;
+    if (!travel && !matchGlow) return tile;
+    // Bend inward before dropping. Near the seam the center is still on the tray side of the lip.
+    const inset = (center < SIZE / 2 ? 1 : -1) * .26 * travel ** 2;
+    const wrap = travel ? { travel, tuck, insetX: row ? inset : 0, insetY: row ? 0 : inset } : undefined;
+    const shrink = travel ? smoothStep(Math.max(0, 1 - Math.max(0, edgeDistance) / WRAP_SHRINK_CELLS)) : 0;
+    const lift = reduced ? 0 : .075 * matchGlow;
+    return { ...tile, wrap, matchGlow, scale: tile.scale * (1 - .52 * shrink + lift) };
+  });
 }
 /** One projection per visible identity/circular copy. Metadata replacements never spawn tiles. */
 export function projectTiles({ board, preview, transition, terminal, blocked, hint }: PlayFrame, reduced = false): TileProjection[] {

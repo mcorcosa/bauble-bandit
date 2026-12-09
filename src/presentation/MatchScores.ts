@@ -4,6 +4,7 @@ import { Container, DOMAdapter, Graphics, Text } from 'pixi.js';
 import type { Board, ResolutionEvent } from '../domain';
 import type { PlaybackObserver } from '../application/PlaySession';
 import type { SkinId } from './skinPreference';
+import type { BoardProjection } from './BaubleBoardPerspective';
 
 let fontReady: Promise<void> | undefined;
 /** Locally bundled OFL font; preload before creating any score Text. */
@@ -23,10 +24,15 @@ export function scoreEmphasis(points: number): number {
 }
 interface Slot {
   root: Container; number: Text; rim: Text; accents: Graphics[];
-  age: number; lifetime: number; x: number; y: number; wave: number;
+  age: number; lifetime: number; x: number; y: number; posedY: number; wave: number; color: number;
   emphasis: number; width: number; height: number; travel: number;
   burst: boolean; accentCount: number; radiusX: number; radiusY: number; direction: number;
 }
+export interface MatchScoreLabel {
+  readonly text: string; readonly size: number; readonly color: number; readonly alpha: number;
+  readonly x: number; readonly y: number; readonly scaleX: number; readonly scaleY: number; readonly rotation: number;
+}
+export const MATCH_SCORE_POOL_SIZE = 24;
 const CREAM = 0xfff3d1;
 function deeperHue(color: number): number {
   return (Math.round((color >> 16 & 255) * .48) << 16)
@@ -36,13 +42,15 @@ function deeperHue(color: number): number {
 export class MatchScores implements PlaybackObserver {
   readonly root = new Container();
   private readonly pool: Slot[] = [];
+  private projection?: BoardProjection;
   private wave = 0;
   constructor(_skin: SkinId = 'penguins',
-    private readonly reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false) {
+    private readonly reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+    private readonly showBlastPoints = false) {
     this.root.label = 'match-scores';
     this.root.eventMode = 'none';
     this.root.zIndex = 3;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < MATCH_SCORE_POOL_SIZE; i++) {
       const root = new Container();
       const style = { fontFamily: ['Rowshift Fredoka', 'Comic Sans MS', 'cursive'],
         fontWeight: '600' as const, fontSize: 24, align: 'center' as const };
@@ -59,8 +67,8 @@ export class MatchScores implements PlaybackObserver {
       root.visible = false;
       root.eventMode = 'none';
       this.root.addChild(root);
-      this.pool.push({ root, number, rim, accents, age: 0, lifetime: 450, x: 0, y: 0,
-        wave: 0, emphasis: 0, width: 0, height: 0, travel: 0, burst: false, accentCount: 0,
+      this.pool.push({ root, number, rim, accents, age: 0, lifetime: 450, x: 0, y: 0, posedY: 0,
+        wave: 0, color: 0, emphasis: 0, width: 0, height: 0, travel: 0, burst: false, accentCount: 0,
         radiusX: 0, radiusY: 0, direction: 1 });
     }
   }
@@ -69,21 +77,27 @@ export class MatchScores implements PlaybackObserver {
     // Clear starts are >=650ms apart; even the largest award ends at600ms.
     for (const slot of this.pool) if (slot.wave < this.wave - 1) slot.root.visible = false;
     const awards = scoreAwards(event);
-    event.score!.groups.forEach((group, i) => {
+    const labels = event.score!.groups.map(({ ids }, i) => ({
+      points: awards[i], cells: ids.map(id => board.cells.indexOf(id)), color: COLORS[board.pieces[ids[0]].color],
+    }));
+    if (this.showBlastPoints && event.blastBonus && event.boosterBlasts?.length) {
+      const { row, column } = event.boosterBlasts[0].origin;
+      labels.push({ points: event.blastBonus, cells: [row * 6 + column], color: 0xfbb557 });
+    }
+    labels.forEach(({ points, cells, color }, i) => {
       const slot = this.pool.find(item => !item.root.visible)!;
-      const cells = group.ids.map(id => board.cells.indexOf(id));
-      const color = COLORS[board.pieces[group.ids[0]].color];
-      slot.emphasis = scoreEmphasis(awards[i]);
+      slot.color = color;
+      slot.emphasis = scoreEmphasis(points);
       slot.age = 0;
       slot.lifetime = 450 + 150 * slot.emphasis;
       slot.travel = this.reduced ? 0 : 12 + 6 * slot.emphasis;
       slot.wave = this.wave;
-      slot.burst = !this.reduced && awards[i] >= 1000;
-      slot.accentCount = slot.burst ? awards[i] >= 2500 ? 6 : 4 : 0;
+      slot.burst = !this.reduced && points >= 1000;
+      slot.accentCount = slot.burst ? points >= 2500 ? 6 : 4 : 0;
       slot.direction = i % 2 ? 1 : -1;
-      const size = Math.min(48, 24 + 20 * Math.log(Math.max(300, awards[i]) / 300) / Math.log(2500 / 300));
+      const size = Math.min(48, 24 + 20 * Math.log(Math.max(300, points) / 300) / Math.log(2500 / 300));
       for (const text of [slot.rim, slot.number]) {
-        text.text = '+' + awards[i];
+        text.text = '+' + points;
         text.style.fontSize = size;
         text.style.fill = color;
         text.y = 0;
@@ -100,7 +114,7 @@ export class MatchScores implements PlaybackObserver {
         accent.tint = index % 2 ? CREAM : color;
         const angle = (index / Math.max(1, slot.accentCount) * Math.PI * 2) - Math.PI / 2;
         accent.rotation = angle;
-        accent.scale.set(awards[i] >= 2500 ? 1.2 : .9);
+        accent.scale.set(points >= 2500 ? 1.2 : .9);
         accent.position.set(Math.cos(angle) * (slot.radiusX + 10), Math.sin(angle) * (slot.radiusY + 10));
       });
       const bounds = slot.root.getLocalBounds();
@@ -136,6 +150,21 @@ export class MatchScores implements PlaybackObserver {
     }
     this.paint();
   }
+  setProjection(projection: BoardProjection | undefined): void {
+    if (this.projection === projection) return;
+    this.projection = projection;
+    this.paint();
+  }
+  labels(): readonly MatchScoreLabel[] {
+    const labels: MatchScoreLabel[] = [];
+    for (const slot of this.pool) if (slot.root.visible && slot.root.alpha > .005) {
+      labels.push({
+        text: slot.number.text, size: Number(slot.number.style.fontSize), color: slot.color, alpha: slot.root.alpha,
+        x: slot.x, y: slot.posedY, scaleX: slot.root.scale.x, scaleY: slot.root.scale.y, rotation: slot.root.rotation,
+      });
+    }
+    return labels;
+  }
   private paint(): void {
     for (const slot of this.pool) if (slot.root.visible) {
       const time = slot.age, emphasis = slot.emphasis;
@@ -158,7 +187,10 @@ export class MatchScores implements PlaybackObserver {
       slot.root.rotation = this.reduced || time >= 180 ? 0
         : slot.direction * 5 * emphasis * Math.PI / 180 * Math.cos(Math.PI * time / 100) * (1 - time / 180);
       const drift = Math.max(0, (time - 120) / (slot.lifetime - 120));
-      slot.root.position.set(slot.x, slot.y - slot.travel * (1 - (1 - drift) ** 2));
+      const y = slot.y - slot.travel * (1 - (1 - drift) ** 2);
+      slot.posedY = y;
+      const anchor = this.projection?.project(slot.x, y);
+      slot.root.position.set(anchor?.x ?? slot.x, anchor?.y ?? y);
       slot.root.alpha = (this.reduced ? Math.min(1, time / 50) : 1)
         * (1 - Math.max(0, (time - (slot.lifetime - (160 + 20 * emphasis))) / (160 + 20 * emphasis)) ** 2);
       for (let index = 0; index < slot.accents.length; index++) {

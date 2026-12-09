@@ -1,5 +1,6 @@
 import { PUBLIC_TITLE } from '../branding';
-import type { Shift } from '../domain';
+import type { CampaignAttempt, ResolutionEvent, Shift } from '../domain';
+import type { BoosterKind } from '../domain/boosters';
 import type { CampaignStore } from '../platform/CampaignSave';
 import { WARDROBE_UNLOCK_LEVEL, type CampaignProgress } from './CampaignProgress';
 import { CampaignPlayback } from './CampaignPlayback';
@@ -11,6 +12,7 @@ export interface CampaignBoardControls {
   readonly notice?: string;
   readonly unlocked: boolean;
   readonly coinBalance: number;
+  readonly clearReward?: { readonly coins: number; readonly fresh: boolean };
 }
 
 export interface CampaignBoardView {
@@ -40,16 +42,24 @@ interface Command {
 
 type CampaignScreen = 'startup' | 'board' | 'pause' | 'menu' | 'wardrobe' | 'end';
 
+const BOOSTER_NOTICES: Readonly<Record<BoosterKind, string>> = {
+  bomb: 'Match the Bomb to blast nearby baubles.',
+  crossburst: 'Match the Crossburst to clear its row and column.',
+  'color-sweep': 'Match the Sweep to clear every bauble of its color.',
+};
+
 /** Standalone routes backed by the same committed session used by the Wardrobe. */
 export class CampaignBoot {
   private session?: CampaignSession;
   private playback?: CampaignPlayback;
   private progress?: CampaignProgress;
+  private clearReward?: CampaignBoardControls['clearReward'];
   private screen: CampaignScreen = 'startup';
   private active = true;
   private busy = false;
   private pending?: { readonly command: Command; readonly error: string };
   private notice?: string;
+  private readonly seenBoosters = new Set<BoosterKind>();
 
   constructor(
     private readonly store: CampaignStore,
@@ -83,6 +93,8 @@ export class CampaignBoot {
     const session = this.session!;
     const { resume, progress } = session.snapshot;
     this.progress = progress;
+    const receipt = resume.kind === 'attempt' ? resume.attempt.clearReceipt : undefined;
+    this.clearReward = receipt && { coins: receipt.coins, fresh: false };
     if (resume.kind === 'level') {
       this.screen = 'startup';
       await this.execute({ action: () => session.start() });
@@ -115,6 +127,7 @@ export class CampaignBoot {
         notice: this.notice,
         unlocked: !playback.replaying && this.progress!.unlocks.mainMenu,
         coinBalance: playback.replaying ? 0 : this.progress!.coinBalance,
+        clearReward: playback.state.outcome.status === 'won' ? this.clearReward : undefined,
       }),
       pause: () => {
         if (!canAct() || playback.state.outcome.status !== 'playing') return;
@@ -157,7 +170,7 @@ export class CampaignBoot {
     this.shell.campaignMenu(progress, () => {
       if (!this.canAct('menu')) return;
       const { resume } = session.snapshot;
-      if (resume.kind === 'attempt' && resume.attempt.state.outcome.status === 'won') {
+      if (resume.kind === 'attempt' && resume.attempt.state.outcome.status === 'won' && !resume.attempt.clearReceipt) {
         void this.execute({ action: () => session.advance() });
       } else {
         void this.showResume();
@@ -222,12 +235,30 @@ export class CampaignBoot {
       this.playback?.reject(command.shift, result.move.reason);
     } else if (result.status === 'saved' && result.move && command.shift) {
       this.progress = result.snapshot.progress;
+      const { resume } = result.snapshot;
+      const receipt = resume.kind === 'attempt' ? resume.attempt.clearReceipt : undefined;
+      this.clearReward = receipt && { coins: receipt.coins, fresh: true };
+      this.notice = this.firstBoosterNotice(result.move.state, result.move.events);
       this.playback?.replay(result.move, command.shift);
     } else {
       this.playback?.discardReleasedSwipe();
       if (result.status === 'saved' || result.status === 'stale' || result.status === 'superseded') {
         if (result.status !== 'saved') this.notice = 'Campaign updated from another tab.';
         await this.showResume();
+      }
+    }
+  }
+
+  private firstBoosterNotice(state: CampaignAttempt, events: readonly ResolutionEvent[]): string | undefined {
+    for (const event of events) {
+      if (event.type !== 'clear') continue;
+      for (const { id, booster } of event.added) {
+        if (!booster || this.seenBoosters.has(booster)) continue;
+        if (state.level <= 10) this.seenBoosters.add(booster);
+        else if (state.outcome.status === 'playing' && state.board.pieces[id]) {
+          this.seenBoosters.add(booster);
+          return BOOSTER_NOTICES[booster];
+        }
       }
     }
   }

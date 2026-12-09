@@ -38,7 +38,12 @@ async function main(): Promise<void> {
   if (__FACEBOOK__) Assets.setPreferences({ preferWorkers: false });
   const app = new Application();
   await app.init({ canvas, resizeTo: window, background: BANDIT_PAPER, antialias: true, autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, 2) });
-  const shell = new PixiShell(app, undefined, undefined, undefined, undefined, undefined, 'bauble-bandit');
+  const campaign3D = __FACEBOOK__ ? undefined : await import('./presentation/BaubleBoard3D').catch(() => undefined);
+  const createCampaign3D = await campaign3D?.prepareBaubleBoard3D();
+  const campaignBoosterArt = __FACEBOOK__ ? undefined : await import('./presentation/BaubleCampaignBoosterArt')
+    .then(({ loadCampaignBoosterArt }) => loadCampaignBoosterArt());
+  const shell = new PixiShell(app, undefined, undefined, undefined, undefined, undefined, 'bauble-bandit',
+    undefined, undefined, createCampaign3D, campaignBoosterArt);
   await shell.preload();
   if (!__FACEBOOK__) {
     const platform = new LocalPlatform({

@@ -16,70 +16,123 @@
   {
     "level": 3, "budget": 9, "targets": [["yellow",6],["green",6]],
     "moves": [
-      {"axis": "column", "index": 1, "offset": -1}, {"axis": "column", "index": 2, "offset": -1}, {"axis": "row", "index": 1, "offset": -1}
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":4,"offset":1}
     ],
-    "collected": [7,6]
+    "collected": [8,14]
   },
   {
     "level": 4, "budget": 11, "targets": [["green",9],["purple",6]],
     "moves": [
-      {"axis": "column", "index": 3, "offset": -1}, {"axis": "column", "index": 4, "offset": -1}, {"axis": "column", "index": 4, "offset": 1},
-      {"axis": "column", "index": 3, "offset": 1}, {"axis": "row", "index": 0, "offset": 1}, {"axis": "column", "index": 3, "offset": 1},
-      {"axis": "row", "index": 3, "offset": -1}, {"axis": "column", "index": 2, "offset": 1}
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":5,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":0,"offset":1}
     ],
-    "collected": [9,11]
+    "collected": [9,6]
   },
   {
     "level": 5, "budget": 14, "targets": [["red",9],["blue",9],["purple",6]],
     "moves": [
-      {"axis": "row", "index": 4, "offset": -1}, {"axis": "row", "index": 1, "offset": 1}, {"axis": "column", "index": 1, "offset": -1},
-      {"axis": "row", "index": 4, "offset": 1}, {"axis": "column", "index": 1, "offset": -1}, {"axis": "column", "index": 0, "offset": 1},
-      {"axis": "column", "index": 0, "offset": 1}, {"axis": "row", "index": 4, "offset": 1}, {"axis": "column", "index": 4, "offset": 1}
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":1,"offset":-1}
     ],
     "collected": [9,9,13]
   },
   {
     "level": 6, "budget": 12, "targets": [["orange",13],["red",18]],
     "moves": [
-      {"axis": "column", "index": 1, "offset": 1}, {"axis": "column", "index": 5, "offset": 1}, {"axis": "column", "index": 1, "offset": 1},
-      {"axis": "row", "index": 1, "offset": -1}, {"axis": "row", "index": 3, "offset": 1}, {"axis": "row", "index": 4, "offset": 1}
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"row","index":5,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":1,"offset":1}
     ],
-    "collected": [16,18]
+    "collected": [16,19]
   },
   {
     "level": 7, "budget": 12, "targets": [["orange",13],["red",14],["purple",12]],
     "moves": [
-      {"axis": "row", "index": 3, "offset": 1}, {"axis": "column", "index": 2, "offset": 1}, {"axis": "row", "index": 1, "offset": 1},
-      {"axis": "column", "index": 2, "offset": 1}, {"axis": "column", "index": 2, "offset": 1}, {"axis": "row", "index": 0, "offset": 1}
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":0,"offset":1}
     ],
-    "collected": [14,20,12]
+    "collected": [27,14,22]
   },
   {
     "level": 8, "budget": 13, "targets": [["blue",14],["red",16],["orange",10]],
     "moves": [
-      {"axis": "column", "index": 4, "offset": -1}, {"axis": "row", "index": 3, "offset": -1}, {"axis": "row", "index": 2, "offset": 1},
-      {"axis": "row", "index": 3, "offset": 1}, {"axis": "column", "index": 5, "offset": 1}, {"axis": "row", "index": 3, "offset": 1},
-      {"axis": "row", "index": 5, "offset": -1}
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":1}
     ],
-    "collected": [18,16,20]
+    "collected": [14,17,20]
   },
   {
     "level": 9, "budget": 15, "targets": [["orange",16],["green",19]],
     "moves": [
-      {"axis": "row", "index": 5, "offset": -1}, {"axis": "column", "index": 1, "offset": 1}, {"axis": "column", "index": 4, "offset": 1},
-      {"axis": "column", "index": 3, "offset": -1}, {"axis": "row", "index": 3, "offset": 1}, {"axis": "column", "index": 4, "offset": 1},
-      {"axis": "row", "index": 3, "offset": 1}, {"axis": "column", "index": 4, "offset": 1}, {"axis": "column", "index": 3, "offset": -1}
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":0,"offset":-1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":3,"offset":1}
     ],
-    "collected": [20,20]
+    "collected": [18,19]
   },
   {
     "level": 10, "budget": 13, "targets": [["blue",11],["purple",15],["red",11]],
     "moves": [
-      {"axis": "column", "index": 4, "offset": 1}, {"axis": "row", "index": 4, "offset": 1}, {"axis": "column", "index": 1, "offset": -1},
-      {"axis": "column", "index": 0, "offset": 1}, {"axis": "row", "index": 4, "offset": 1}, {"axis": "column", "index": 0, "offset": -1},
-      {"axis": "row", "index": 4, "offset": -1}
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":2,"offset":-1}
     ],
-    "collected": [24,15,18]
+    "collected": [13,16,27]
   },
   {
     "level": 11, "budget": 12, "targets": [["yellow",12],["blue",17],["red",9]],
@@ -92,10 +145,19 @@
   {
     "level": 12, "budget": 12, "targets": [["red",14],["purple",15]],
     "moves": [
-      {"axis": "row", "index": 2, "offset": 1}, {"axis": "column", "index": 4, "offset": 1}, {"axis": "row", "index": 3, "offset": -1},
-      {"axis": "row", "index": 4, "offset": 1}, {"axis": "row", "index": 4, "offset": 1}, {"axis": "row", "index": 3, "offset": 1}
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":1}
     ],
-    "collected": [15,23]
+    "collected": [15,26]
   },
   {
     "level": 13, "budget": 12, "targets": [["green",14],["yellow",16],["orange",10]],
@@ -156,15 +218,18 @@
     "moves": [
       {"axis":"row","index":2,"offset":1},
       {"axis":"column","index":4,"offset":1},
-      {"axis":"row","index":2,"offset":-1},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"column","index":0,"offset":1},
-      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":5,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
       {"axis":"column","index":1,"offset":-1},
-      {"axis":"column","index":3,"offset":1}
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":-1}
     ],
-    "collected": [15,12]
+    "collected": [16,16]
   },
   {
     "level": 19, "budget": 14, "targets": [["blue",16],["red",14]],
@@ -233,16 +298,18 @@
     "level": 23, "budget": 14, "targets": [["cyan",17],["blue",14]],
     "moves": [
       {"axis":"column","index":0,"offset":-1},
-      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
       {"axis":"column","index":4,"offset":-1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"column","index":0,"offset":-1},
       {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
       {"axis":"row","index":1,"offset":-1},
-      {"axis":"column","index":3,"offset":1},
-      {"axis":"column","index":4,"offset":-1}
+      {"axis":"column","index":1,"offset":-1}
     ],
-    "collected": [18,16]
+    "collected": [19,17]
   },
   {
     "level": 24, "budget": 13, "targets": [["points",10500]],
@@ -264,17 +331,18 @@
     "level": 25, "budget": 15, "targets": [["blue",18],["orange",14]],
     "moves": [
       {"axis":"column","index":1,"offset":1},
-      {"axis":"row","index":0,"offset":1},
       {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":0,"offset":1},
       {"axis":"row","index":4,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
       {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
       {"axis":"row","index":3,"offset":-1},
       {"axis":"row","index":3,"offset":-1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"row","index":3,"offset":-1}
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":0,"offset":-1},
+      {"axis":"column","index":4,"offset":1}
     ],
-    "collected": [21,16]
+    "collected": [18,14]
   },
   {
     "level": 26, "budget": 16, "targets": [["green",16],["cyan",14]],
@@ -299,16 +367,17 @@
       {"axis":"row","index":3,"offset":1},
       {"axis":"row","index":2,"offset":-1},
       {"axis":"column","index":5,"offset":-1},
-      {"axis":"row","index":2,"offset":1},
       {"axis":"column","index":4,"offset":-1},
       {"axis":"row","index":2,"offset":-1},
       {"axis":"row","index":3,"offset":1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"column","index":3,"offset":1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"column","index":3,"offset":1}
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":1}
     ],
-    "collected": [16,17]
+    "collected": [18,21]
   },
   {
     "level": 28, "budget": 15, "targets": [["points",13000]],
@@ -610,22 +679,23 @@
       {"axis":"column","index":1,"offset":1},
       {"axis":"row","index":2,"offset":1},
       {"axis":"column","index":3,"offset":-1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":5,"offset":-1},
       {"axis":"column","index":1,"offset":-1},
-      {"axis":"column","index":2,"offset":-1},
-      {"axis":"column","index":0,"offset":-1},
-      {"axis":"column","index":0,"offset":-1},
       {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"row","index":3,"offset":3},
+      {"axis":"column","index":3,"offset":-1},
       {"axis":"column","index":3,"offset":1},
-      {"axis":"column","index":3,"offset":-1},
-      {"axis":"column","index":3,"offset":-1},
-      {"axis":"row","index":5,"offset":-1},
-      {"axis":"row","index":3,"offset":-1},
-      {"axis":"row","index":3,"offset":-1},
-      {"axis":"row","index":3,"offset":-1}
+      {"axis":"row","index":2,"offset":-2},
+      {"axis":"row","index":0,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":1}
     ],
-    "collected": [18,16]
+    "collected": [18,19]
   },
   {
     "level": 47, "budget": 18, "targets": [["gray",20],["pink",17]],
@@ -714,41 +784,46 @@
     "level": 51, "budget": 17, "targets": [["cyan",20],["pink",18]],
     "moves": [
       {"axis":"column","index":3,"offset":-1},
-      {"axis":"column","index":1,"offset":2},
-      {"axis":"row","index":3,"offset":-2},
-      {"axis":"row","index":2,"offset":-2},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":4,"offset":1},
       {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":3,"offset":-1},
       {"axis":"column","index":3,"offset":1},
-      {"axis":"row","index":4,"offset":-1},
-      {"axis":"column","index":3,"offset":2},
-      {"axis":"column","index":0,"offset":-1}
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":1,"offset":1}
     ],
-    "collected": [20,18]
+    "collected": [21,18]
   },
   {
     "level": 52, "budget": 19, "targets": [["purple",21],["red",17]],
     "moves": [
       {"axis":"column","index":2,"offset":-1},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"column","index":1,"offset":1},
-      {"axis":"column","index":4,"offset":-1},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"column","index":2,"offset":1},
       {"axis":"row","index":3,"offset":-1},
-      {"axis":"column","index":1,"offset":1},
-      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":1,"offset":-2},
+      {"axis":"row","index":3,"offset":2},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"column","index":4,"offset":-2},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":3,"offset":-2},
       {"axis":"column","index":2,"offset":1},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"column","index":1,"offset":1},
-      {"axis":"column","index":5,"offset":-1},
-      {"axis":"row","index":3,"offset":-1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"column","index":2,"offset":-1},
-      {"axis":"row","index":3,"offset":1}
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"column","index":0,"offset":2},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":5,"offset":3},
+      {"axis":"row","index":0,"offset":-2},
+      {"axis":"row","index":2,"offset":-2},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"column","index":2,"offset":1}
     ],
-    "collected": [21,18]
+    "collected": [23,18]
   },
   {
     "level": 53, "budget": 18, "targets": [["gray",20]],
@@ -792,25 +867,24 @@
     "level": 55, "budget": 19, "targets": [["yellow",22],["green",20]],
     "moves": [
       {"axis":"row","index":2,"offset":-1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"column","index":0,"offset":1},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":1,"offset":1},
       {"axis":"column","index":3,"offset":-1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"column","index":5,"offset":-1},
-      {"axis":"column","index":1,"offset":1},
-      {"axis":"row","index":2,"offset":1},
-      {"axis":"column","index":4,"offset":-1},
-      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"column","index":4,"offset":2},
       {"axis":"row","index":4,"offset":1},
-      {"axis":"row","index":2,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"row","index":2,"offset":1},
-      {"axis":"column","index":4,"offset":1}
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":5,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":2,"offset":-1}
     ],
-    "collected": [24,21]
+    "collected": [24,20]
   },
   {
     "level": 56, "budget": 19, "targets": [["stars",3],["points",11000]],
@@ -833,26 +907,24 @@
     "level": 57, "budget": 19, "targets": [["gray",22],["pink",20],["yellow",16]],
     "moves": [
       {"axis":"row","index":4,"offset":-1},
-      {"axis":"column","index":3,"offset":1},
       {"axis":"column","index":1,"offset":2},
-      {"axis":"column","index":5,"offset":2},
-      {"axis":"row","index":3,"offset":-2},
-      {"axis":"column","index":2,"offset":3},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"row","index":5,"offset":2},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"column","index":1,"offset":3},
-      {"axis":"row","index":0,"offset":-1},
-      {"axis":"row","index":2,"offset":3},
       {"axis":"column","index":3,"offset":2},
-      {"axis":"column","index":3,"offset":-2},
-      {"axis":"row","index":0,"offset":-1},
-      {"axis":"row","index":2,"offset":-1},
-      {"axis":"row","index":2,"offset":-1},
-      {"axis":"column","index":3,"offset":1},
-      {"axis":"column","index":1,"offset":1}
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"column","index":4,"offset":-2},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"column","index":1,"offset":3},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"row","index":1,"offset":3},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"row","index":3,"offset":3},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":4,"offset":2},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"column","index":4,"offset":3}
     ],
-    "collected": [24,23,19]
+    "collected": [22,22,17]
   },
   {
     "level": 58, "budget": 20, "targets": [["purple",23],["stars",3]],
@@ -860,20 +932,22 @@
       {"axis":"column","index":2,"offset":1},
       {"axis":"column","index":3,"offset":1},
       {"axis":"column","index":5,"offset":-1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"column","index":1,"offset":1},
       {"axis":"column","index":3,"offset":-1},
       {"axis":"column","index":4,"offset":1},
-      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"row","index":2,"offset":1},
       {"axis":"column","index":2,"offset":-1},
-      {"axis":"row","index":0,"offset":1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"column","index":5,"offset":1},
-      {"axis":"column","index":1,"offset":1},
       {"axis":"row","index":4,"offset":-1},
-      {"axis":"row","index":1,"offset":1},
-      {"axis":"row","index":1,"offset":1}
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":0,"offset":-1}
     ],
     "collected": [23,3]
   },
@@ -1022,20 +1096,23 @@
     "level": 66, "budget": 20, "targets": [["points",13500]],
     "moves": [
       {"axis":"column","index":1,"offset":-1},
-      {"axis":"row","index":4,"offset":2},
-      {"axis":"column","index":3,"offset":3},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"row","index":2,"offset":2},
-      {"axis":"row","index":0,"offset":-2},
-      {"axis":"column","index":0,"offset":3},
-      {"axis":"column","index":3,"offset":-1},
-      {"axis":"column","index":0,"offset":-2},
-      {"axis":"column","index":5,"offset":-1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":4,"offset":3},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"row","index":3,"offset":-2},
       {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
       {"axis":"row","index":1,"offset":-1},
-      {"axis":"row","index":2,"offset":1}
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":3},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":1,"offset":1}
     ],
-    "collected": [15550]
+    "collected": [13663]
   },
   {
     "level": 67, "budget": 21, "targets": [["orange",22],["pink",21],["stars",3]],
@@ -1079,28 +1156,28 @@
     "level": 69, "budget": 21, "targets": [["red",24],["blue",22],["yellow",19]],
     "moves": [
       {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"column","index":3,"offset":-2},
+      {"axis":"row","index":1,"offset":-2},
+      {"axis":"column","index":1,"offset":-2},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"row","index":1,"offset":2},
+      {"axis":"row","index":3,"offset":-2},
+      {"axis":"column","index":3,"offset":3},
+      {"axis":"row","index":0,"offset":-2},
+      {"axis":"column","index":4,"offset":2},
+      {"axis":"row","index":1,"offset":2},
+      {"axis":"column","index":1,"offset":-1},
       {"axis":"row","index":4,"offset":-1},
-      {"axis":"column","index":0,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"row","index":4,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"column","index":4,"offset":-1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"row","index":3,"offset":-1},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"row","index":1,"offset":1},
-      {"axis":"column","index":5,"offset":1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"row","index":2,"offset":1},
-      {"axis":"column","index":0,"offset":1},
-      {"axis":"row","index":0,"offset":1},
-      {"axis":"row","index":3,"offset":-1},
-      {"axis":"column","index":0,"offset":1}
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"row","index":5,"offset":-2},
+      {"axis":"column","index":4,"offset":2},
+      {"axis":"row","index":4,"offset":3},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":3},
+      {"axis":"column","index":2,"offset":2}
     ],
-    "collected": [24,24,23]
+    "collected": [24,23,21]
   },
   {
     "level": 70, "budget": 22, "targets": [["stars",4],["points",13000]],
@@ -1126,21 +1203,24 @@
     "level": 71, "budget": 19, "targets": [["blue",22],["cyan",20]],
     "moves": [
       {"axis":"column","index":3,"offset":-1},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"row","index":2,"offset":-1},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"column","index":0,"offset":-1},
-      {"axis":"column","index":0,"offset":1},
+      {"axis":"column","index":2,"offset":3},
+      {"axis":"column","index":1,"offset":3},
+      {"axis":"column","index":1,"offset":2},
+      {"axis":"row","index":3,"offset":-2},
+      {"axis":"row","index":1,"offset":2},
+      {"axis":"column","index":1,"offset":2},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"column","index":2,"offset":3},
+      {"axis":"row","index":4,"offset":3},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":4,"offset":2},
       {"axis":"row","index":3,"offset":-1},
-      {"axis":"row","index":5,"offset":-1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"row","index":4,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"column","index":4,"offset":1}
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":1,"offset":2},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":2}
     ],
     "collected": [23,21]
   },
@@ -1216,23 +1296,26 @@
     "moves": [
       {"axis":"row","index":2,"offset":-1},
       {"axis":"column","index":4,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"row","index":1,"offset":1},
-      {"axis":"row","index":0,"offset":1},
-      {"axis":"column","index":3,"offset":1},
-      {"axis":"row","index":4,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"row","index":5,"offset":-1},
-      {"axis":"row","index":2,"offset":1},
-      {"axis":"column","index":4,"offset":-1},
       {"axis":"row","index":0,"offset":-1},
-      {"axis":"row","index":4,"offset":-1},
-      {"axis":"column","index":5,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"column","index":4,"offset":1},
       {"axis":"column","index":2,"offset":1},
-      {"axis":"row","index":0,"offset":1}
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":1,"offset":-1}
     ],
-    "collected": [24,21,4]
+    "collected": [22,22,4]
   },
   {
     "level": 76, "budget": 20, "targets": [["points",15000]],
@@ -1314,25 +1397,35 @@
       {"axis":"column","index":5,"offset":-1},
       {"axis":"row","index":4,"offset":2},
       {"axis":"column","index":3,"offset":2},
-      {"axis":"column","index":4,"offset":2},
-      {"axis":"row","index":5,"offset":-1}
+      {"axis":"column","index":4,"offset":2}
     ],
-    "collected": [11450]
+    "collected": [11625]
   },
   {
     "level": 80, "budget": 22, "targets": [["stars",4],["points",13500]],
     "moves": [
       {"axis":"column","index":2,"offset":1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"row","index":0,"offset":1},
-      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":1,"offset":-1},
       {"axis":"row","index":5,"offset":1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":2},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":1,"offset":-1},
       {"axis":"row","index":3,"offset":1},
-      {"axis":"row","index":4,"offset":-2},
-      {"axis":"row","index":4,"offset":-2},
-      {"axis":"row","index":3,"offset":3}
+      {"axis":"row","index":2,"offset":1}
     ],
-    "collected": [4,15551]
+    "collected": [4,14500]
   },
   {
     "level": 81, "budget": 22, "targets": [["stars",4],["yellow",18]],
@@ -1424,23 +1517,28 @@
     "moves": [
       {"axis":"row","index":1,"offset":-1},
       {"axis":"row","index":4,"offset":-1},
-      {"axis":"row","index":2,"offset":-2},
-      {"axis":"column","index":3,"offset":2},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":3,"offset":3},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":3},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":0,"offset":1},
       {"axis":"column","index":3,"offset":-1},
       {"axis":"row","index":3,"offset":1},
-      {"axis":"row","index":2,"offset":-1},
-      {"axis":"row","index":4,"offset":3},
-      {"axis":"row","index":1,"offset":1},
-      {"axis":"column","index":4,"offset":-2},
-      {"axis":"row","index":0,"offset":1},
-      {"axis":"column","index":4,"offset":2},
-      {"axis":"row","index":0,"offset":2},
       {"axis":"row","index":3,"offset":-1},
-      {"axis":"column","index":4,"offset":2},
-      {"axis":"column","index":3,"offset":-2},
-      {"axis":"column","index":1,"offset":-1}
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":3,"offset":-1}
     ],
-    "collected": [29,23]
+    "collected": [28,24]
   },
   {
     "level": 86, "budget": 23, "targets": [["gray",24],["green",21],["stars",3]],
@@ -1463,7 +1561,7 @@
       {"axis":"row","index":4,"offset":-2},
       {"axis":"row","index":3,"offset":2}
     ],
-    "collected": [27,23,3]
+    "collected": [24,21,3]
   },
   {
     "level": 87, "budget": 22, "targets": [["purple",26],["yellow",23]],
@@ -1490,16 +1588,30 @@
     "level": 88, "budget": 23, "targets": [["stars",4],["points",10300]],
     "moves": [
       {"axis":"row","index":0,"offset":1},
-      {"axis":"column","index":1,"offset":-2},
-      {"axis":"column","index":0,"offset":-2},
-      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
       {"axis":"row","index":3,"offset":1},
-      {"axis":"column","index":3,"offset":3},
-      {"axis":"row","index":3,"offset":-2},
-      {"axis":"row","index":4,"offset":2},
-      {"axis":"column","index":3,"offset":3}
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":4,"offset":3},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"row","index":0,"offset":-1},
+      {"axis":"column","index":3,"offset":2},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":0,"offset":-1},
+      {"axis":"row","index":0,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":0,"offset":2},
+      {"axis":"row","index":3,"offset":3},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":-1}
     ],
-    "collected": [4,10325]
+    "collected": [4,10988]
   },
   {
     "level": 89, "budget": 22, "targets": [["green",26],["orange",24],["gray",19]],
@@ -1577,52 +1689,54 @@
     "level": 92, "budget": 23, "targets": [["gray",25],["orange",23]],
     "moves": [
       {"axis":"column","index":0,"offset":-1},
-      {"axis":"row","index":4,"offset":-1},
-      {"axis":"row","index":2,"offset":3},
-      {"axis":"column","index":5,"offset":-2},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"column","index":4,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"column","index":1,"offset":3},
-      {"axis":"row","index":1,"offset":1},
       {"axis":"column","index":4,"offset":-2},
-      {"axis":"column","index":3,"offset":2},
-      {"axis":"column","index":4,"offset":-2},
-      {"axis":"row","index":4,"offset":2},
-      {"axis":"column","index":0,"offset":3},
-      {"axis":"column","index":2,"offset":2},
+      {"axis":"row","index":4,"offset":3},
+      {"axis":"column","index":5,"offset":2},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"column","index":0,"offset":2},
+      {"axis":"column","index":4,"offset":3},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"row","index":1,"offset":-2},
       {"axis":"row","index":2,"offset":2},
+      {"axis":"column","index":1,"offset":2},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"row","index":1,"offset":2},
+      {"axis":"row","index":1,"offset":2},
+      {"axis":"column","index":3,"offset":-2},
+      {"axis":"row","index":2,"offset":1},
       {"axis":"column","index":1,"offset":1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"column","index":3,"offset":-1},
-      {"axis":"row","index":1,"offset":1},
-      {"axis":"row","index":0,"offset":2}
+      {"axis":"column","index":3,"offset":-2}
     ],
-    "collected": [25,23]
+    "collected": [27,23]
   },
   {
     "level": 93, "budget": 24, "targets": [["red",27],["pink",24],["stars",4]],
     "moves": [
       {"axis":"column","index":5,"offset":1},
-      {"axis":"column","index":2,"offset":-2},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"row","index":0,"offset":1},
       {"axis":"column","index":4,"offset":1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"row","index":3,"offset":1},
-      {"axis":"column","index":4,"offset":-2},
-      {"axis":"column","index":3,"offset":1},
-      {"axis":"column","index":1,"offset":1},
-      {"axis":"column","index":3,"offset":-2},
-      {"axis":"column","index":2,"offset":1},
-      {"axis":"row","index":3,"offset":2},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
       {"axis":"row","index":2,"offset":1},
-      {"axis":"column","index":4,"offset":2},
-      {"axis":"column","index":2,"offset":3},
+      {"axis":"row","index":5,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"row","index":2,"offset":1},
       {"axis":"column","index":2,"offset":-1},
-      {"axis":"row","index":3,"offset":3},
-      {"axis":"row","index":1,"offset":3}
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":0,"offset":-2},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":3,"offset":1}
     ],
-    "collected": [28,25,4]
+    "collected": [31,24,4]
   },
   {
     "level": 94, "budget": 20, "targets": [["stars",5]],
@@ -1656,80 +1770,82 @@
     "level": 96, "budget": 23, "targets": [["cyan",27],["purple",24]],
     "moves": [
       {"axis":"column","index":1,"offset":1},
-      {"axis":"column","index":3,"offset":3},
-      {"axis":"row","index":2,"offset":-1},
-      {"axis":"column","index":2,"offset":-2},
-      {"axis":"row","index":0,"offset":1},
-      {"axis":"row","index":1,"offset":-2},
-      {"axis":"column","index":4,"offset":-2},
-      {"axis":"row","index":4,"offset":-2},
-      {"axis":"row","index":5,"offset":1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"column","index":3,"offset":1},
-      {"axis":"column","index":4,"offset":1},
-      {"axis":"column","index":1,"offset":1},
-      {"axis":"row","index":4,"offset":-2},
       {"axis":"row","index":2,"offset":3},
-      {"axis":"row","index":4,"offset":-2},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"column","index":0,"offset":-2},
-      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":3},
+      {"axis":"row","index":5,"offset":2},
+      {"axis":"row","index":2,"offset":-2},
+      {"axis":"row","index":1,"offset":-2},
+      {"axis":"row","index":1,"offset":3},
+      {"axis":"row","index":1,"offset":3},
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"row","index":3,"offset":2},
       {"axis":"row","index":2,"offset":1},
-      {"axis":"row","index":3,"offset":3},
+      {"axis":"row","index":1,"offset":2},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"column","index":5,"offset":-2},
+      {"axis":"column","index":4,"offset":2},
       {"axis":"row","index":3,"offset":-1},
-      {"axis":"row","index":2,"offset":1}
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":2,"offset":2}
     ],
-    "collected": [30,26]
+    "collected": [29,25]
   },
   {
     "level": 97, "budget": 24, "targets": [["orange",26],["blue",25],["stars",4]],
     "moves": [
       {"axis":"column","index":2,"offset":1},
-      {"axis":"row","index":2,"offset":1},
-      {"axis":"column","index":4,"offset":-2},
-      {"axis":"column","index":0,"offset":-1},
-      {"axis":"row","index":2,"offset":3},
-      {"axis":"row","index":3,"offset":2},
-      {"axis":"row","index":2,"offset":3},
-      {"axis":"column","index":0,"offset":-1},
+      {"axis":"column","index":1,"offset":3},
+      {"axis":"row","index":1,"offset":-2},
       {"axis":"column","index":0,"offset":-2},
-      {"axis":"column","index":2,"offset":-1},
-      {"axis":"column","index":0,"offset":1},
-      {"axis":"row","index":2,"offset":1},
-      {"axis":"row","index":4,"offset":1},
-      {"axis":"column","index":2,"offset":-2},
-      {"axis":"column","index":1,"offset":1},
-      {"axis":"column","index":0,"offset":1},
+      {"axis":"column","index":4,"offset":3},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":3,"offset":2},
+      {"axis":"row","index":4,"offset":3},
+      {"axis":"row","index":1,"offset":-2},
+      {"axis":"row","index":3,"offset":2},
       {"axis":"row","index":2,"offset":2},
-      {"axis":"column","index":1,"offset":-1},
-      {"axis":"row","index":2,"offset":-2},
-      {"axis":"column","index":4,"offset":1}
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":3,"offset":-2},
+      {"axis":"row","index":3,"offset":2},
+      {"axis":"column","index":0,"offset":2},
+      {"axis":"column","index":5,"offset":-2},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":1,"offset":2},
+      {"axis":"column","index":3,"offset":3},
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"row","index":0,"offset":-2},
+      {"axis":"column","index":4,"offset":2},
+      {"axis":"row","index":0,"offset":2}
     ],
-    "collected": [26,26,4]
+    "collected": [26,25,4]
   },
   {
     "level": 98, "budget": 22, "targets": [["points",15000]],
     "moves": [
       {"axis":"column","index":2,"offset":-1},
       {"axis":"row","index":3,"offset":1},
-      {"axis":"row","index":4,"offset":-1},
-      {"axis":"row","index":3,"offset":3},
-      {"axis":"column","index":1,"offset":-2},
-      {"axis":"column","index":4,"offset":2},
-      {"axis":"row","index":4,"offset":-1},
-      {"axis":"column","index":5,"offset":-2},
-      {"axis":"column","index":1,"offset":1},
-      {"axis":"row","index":4,"offset":-2},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"row","index":1,"offset":-1},
-      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
       {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":5,"offset":-1},
       {"axis":"row","index":4,"offset":-1},
-      {"axis":"column","index":3,"offset":2},
-      {"axis":"row","index":5,"offset":2},
-      {"axis":"column","index":4,"offset":1}
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":5,"offset":-1},
+      {"axis":"row","index":2,"offset":-1}
     ],
-    "collected": [15200]
+    "collected": [15163]
   },
   {
     "level": 99, "budget": 24, "targets": [["yellow",27],["stars",5]],

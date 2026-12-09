@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { PlayFrame } from '../application/PlaySession';
 import { FROZEN_BUBBLE_MS } from '../application/BlockedLinePlayback';
+import type { BoardProjection } from './BaubleBoardPerspective';
 /** One reusable board-local speech bubble, anchored to the nearest lock and clamped inside the board. */
 export class FrozenBubble {
   readonly root = new Container();
@@ -12,11 +13,13 @@ export class FrozenBubble {
     text.label = 'frozen-speech-text'; text.anchor.set(.5);
     this.root.addChild(this.tail, panel, text);
   }
-  update({board, blocked}:PlayFrame):void {
+  update({board, blocked}:PlayFrame, projection?: BoardProjection):void {
     const cell = blocked ? board.cells.indexOf(blocked.nearestId) : -1;
     this.root.visible = cell >= 0 && !!blocked && blocked.elapsed < FROZEN_BUBBLE_MS;
     if (!this.root.visible || !blocked) return;
-    const x = (cell % 6 + .5) * 60, y = (Math.floor(cell / 6) + .5) * 60;
+    const centerX = (cell % 6 + .5) * 60, centerY = (Math.floor(cell / 6) + .5) * 60;
+    const anchor = projection?.project(centerX, centerY);
+    const x = anchor?.x ?? centerX, y = anchor?.y ?? centerY;
     const below = y < 75;
     this.root.position.set(Math.max(61, Math.min(299, x)), Math.max(20, Math.min(340, y + (below ? 54 : -54))));
     this.tail.x = Math.max(-43, Math.min(43, x - this.root.x)); this.tail.scale.y = below ? -1 : 1;

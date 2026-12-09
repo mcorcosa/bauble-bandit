@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createPracticeCampaign, pickerLevels, selectedPracticeLevel } from '../scripts/dev-level-picker';
 import { createCampaignAttempt, LAST_CAMPAIGN_LEVEL } from '../src/domain';
+import { CAMPAIGN_BOOSTERS_REVISION } from '../src/domain/campaignDifficulty';
 import type { CampaignShell } from '../src/application/CampaignBoot';
 import type { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { GameSound } from '../src/presentation/GameSound';
@@ -55,7 +56,7 @@ describe('dev level picker', () => {
     expect(level35.shell.campaignMenu).not.toHaveBeenCalled();
     const { playback, pause, controls, advance } = level35.board();
     const opening = playback.state;
-    expect(opening.definitionRevision).toBe(7);
+    expect(opening.definitionRevision).toBe(CAMPAIGN_BOOSTERS_REVISION);
     expect(opening.movesRemaining).toBe(13);
     expect(opening.goals).toEqual([{ kind: 'stars', target: 2, collected: 0 }]);
     expect(Object.values(opening.board.pieces).filter(piece => piece.starred)).toHaveLength(1);

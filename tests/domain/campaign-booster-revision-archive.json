@@ -1,0 +1,634 @@
+[
+  { "sourceRevision": 1, "proof": {
+    "level": 3, "budget": 9, "targets": [["yellow",6],["green",6]],
+    "moves": [
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":1,"offset":-1}
+    ],
+    "collected": [7,6]
+  } },
+  { "sourceRevision": 1, "proof": {
+    "level": 4, "budget": 11, "targets": [["green",9],["purple",6]],
+    "moves": [
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":2,"offset":1}
+    ],
+    "collected": [9,11]
+  } },
+  { "sourceRevision": 1, "proof": {
+    "level": 5, "budget": 14, "targets": [["red",9],["blue",9],["purple",6]],
+    "moves": [
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":4,"offset":1}
+    ],
+    "collected": [9,9,13]
+  } },
+  { "sourceRevision": 1, "proof": {
+    "level": 6, "budget": 12, "targets": [["orange",13],["red",18]],
+    "moves": [
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":4,"offset":1}
+    ],
+    "collected": [16,18]
+  } },
+  { "sourceRevision": 1, "proof": {
+    "level": 7, "budget": 12, "targets": [["orange",13],["red",14],["purple",12]],
+    "moves": [
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":0,"offset":1}
+    ],
+    "collected": [14,20,12]
+  } },
+  { "sourceRevision": 1, "proof": {
+    "level": 8, "budget": 13, "targets": [["blue",14],["red",16],["orange",10]],
+    "moves": [
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":5,"offset":-1}
+    ],
+    "collected": [18,16,20]
+  } },
+  { "sourceRevision": 1, "proof": {
+    "level": 9, "budget": 15, "targets": [["orange",16],["green",19]],
+    "moves": [
+      {"axis":"row","index":5,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":3,"offset":-1}
+    ],
+    "collected": [20,20]
+  } },
+  { "sourceRevision": 1, "proof": {
+    "level": 10, "budget": 13, "targets": [["blue",11],["purple",15],["red",11]],
+    "moves": [
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"row","index":4,"offset":-1}
+    ],
+    "collected": [24,15,18]
+  } },
+  { "sourceRevision": 1, "proof": {
+    "level": 12, "budget": 12, "targets": [["red",14],["purple",15]],
+    "moves": [
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":1}
+    ],
+    "collected": [15,23]
+  } },
+  { "sourceRevision": 2, "proof": {
+    "level": 18, "budget": 14, "targets": [["cyan",14],["green",12]],
+    "moves": [
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":3,"offset":1}
+    ],
+    "collected": [15,12]
+  } },
+  { "sourceRevision": 2, "proof": {
+    "level": 23, "budget": 14, "targets": [["cyan",17],["blue",14]],
+    "moves": [
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":4,"offset":-1}
+    ],
+    "collected": [18,16]
+  } },
+  { "sourceRevision": 2, "proof": {
+    "level": 25, "budget": 15, "targets": [["blue",18],["orange",14]],
+    "moves": [
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":3,"offset":-1}
+    ],
+    "collected": [21,16]
+  } },
+  { "sourceRevision": 2, "proof": {
+    "level": 27, "budget": 16, "targets": [["purple",16],["red",15]],
+    "moves": [
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":3,"offset":1}
+    ],
+    "collected": [16,17]
+  } },
+  { "sourceRevision": 2, "proof": {
+    "level": 46, "budget": 18, "targets": [["red",18],["blue",16]],
+    "moves": [
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":5,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":3,"offset":-1}
+    ],
+    "collected": [18,16]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 51, "budget": 17, "targets": [["cyan",20],["pink",18]],
+    "moves": [
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":1,"offset":2},
+      {"axis":"row","index":3,"offset":-2},
+      {"axis":"row","index":2,"offset":-2},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":3,"offset":2},
+      {"axis":"column","index":0,"offset":-1}
+    ],
+    "collected": [20,18]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 52, "budget": 19, "targets": [["purple",21],["red",17]],
+    "moves": [
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":1}
+    ],
+    "collected": [21,18]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 55, "budget": 19, "targets": [["yellow",22],["green",20]],
+    "moves": [
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":1}
+    ],
+    "collected": [24,21]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 57, "budget": 19, "targets": [["gray",22],["pink",20],["yellow",16]],
+    "moves": [
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":1,"offset":2},
+      {"axis":"column","index":5,"offset":2},
+      {"axis":"row","index":3,"offset":-2},
+      {"axis":"column","index":2,"offset":3},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":5,"offset":2},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":1,"offset":3},
+      {"axis":"row","index":0,"offset":-1},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"column","index":3,"offset":2},
+      {"axis":"column","index":3,"offset":-2},
+      {"axis":"row","index":0,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":1,"offset":1}
+    ],
+    "collected": [24,23,19]
+  } },
+  { "sourceRevision": 7, "proof": {
+    "level": 58, "budget": 20, "targets": [["purple",23],["stars",3]],
+    "moves": [
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"row","index":1,"offset":1}
+    ],
+    "collected": [23,3]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 66, "budget": 20, "targets": [["points",13500]],
+    "moves": [
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"column","index":3,"offset":3},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"row","index":0,"offset":-2},
+      {"axis":"column","index":0,"offset":3},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":0,"offset":-2},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":2,"offset":1}
+    ],
+    "collected": [15550]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 69, "budget": 21, "targets": [["red",24],["blue",22],["yellow",19]],
+    "moves": [
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":0,"offset":1}
+    ],
+    "collected": [24,24,23]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 71, "budget": 19, "targets": [["blue",22],["cyan",20]],
+    "moves": [
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":5,"offset":-1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":4,"offset":1}
+    ],
+    "collected": [23,21]
+  } },
+  { "sourceRevision": 7, "proof": {
+    "level": 75, "budget": 22, "targets": [["cyan",22],["gray",21],["stars",4]],
+    "moves": [
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":5,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":0,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":0,"offset":1}
+    ],
+    "collected": [24,21,4]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 79, "budget": 21, "targets": [["points",11200]],
+    "moves": [
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":5,"offset":3},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":1,"offset":2},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"row","index":1,"offset":3},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"column","index":3,"offset":3},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"column","index":3,"offset":2},
+      {"axis":"column","index":4,"offset":2},
+      {"axis":"row","index":5,"offset":-1}
+    ],
+    "collected": [11450]
+  } },
+  { "sourceRevision": 7, "proof": {
+    "level": 80, "budget": 22, "targets": [["stars",4],["points",13500]],
+    "moves": [
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":5,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"row","index":3,"offset":3}
+    ],
+    "collected": [4,15551]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 85, "budget": 22, "targets": [["blue",25],["red",23]],
+    "moves": [
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":2,"offset":-2},
+      {"axis":"column","index":3,"offset":2},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":4,"offset":3},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":4,"offset":-2},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"column","index":4,"offset":2},
+      {"axis":"row","index":0,"offset":2},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":4,"offset":2},
+      {"axis":"column","index":3,"offset":-2},
+      {"axis":"column","index":1,"offset":-1}
+    ],
+    "collected": [29,23]
+  } },
+  { "sourceRevision": 7, "proof": {
+    "level": 86, "budget": 23, "targets": [["gray",24],["green",21],["stars",3]],
+    "moves": [
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":5,"offset":-1},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":3,"offset":-2},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":2},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"row","index":3,"offset":2}
+    ],
+    "collected": [27,23,3]
+  } },
+  { "sourceRevision": 7, "proof": {
+    "level": 88, "budget": 23, "targets": [["stars",4],["points",10300]],
+    "moves": [
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"column","index":1,"offset":-2},
+      {"axis":"column","index":0,"offset":-2},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":3,"offset":3},
+      {"axis":"row","index":3,"offset":-2},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"column","index":3,"offset":3}
+    ],
+    "collected": [4,10325]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 92, "budget": 23, "targets": [["gray",25],["orange",23]],
+    "moves": [
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"column","index":5,"offset":-2},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":1,"offset":3},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"column","index":4,"offset":-2},
+      {"axis":"column","index":3,"offset":2},
+      {"axis":"column","index":4,"offset":-2},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"column","index":0,"offset":3},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"row","index":0,"offset":2}
+    ],
+    "collected": [25,23]
+  } },
+  { "sourceRevision": 7, "proof": {
+    "level": 93, "budget": 24, "targets": [["red",27],["pink",24],["stars",4]],
+    "moves": [
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"column","index":2,"offset":-2},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":4,"offset":-2},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":3,"offset":-2},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":2},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":2},
+      {"axis":"column","index":2,"offset":3},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":3},
+      {"axis":"row","index":1,"offset":3}
+    ],
+    "collected": [28,25,4]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 96, "budget": 23, "targets": [["cyan",27],["purple",24]],
+    "moves": [
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":3,"offset":3},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":2,"offset":-2},
+      {"axis":"row","index":0,"offset":1},
+      {"axis":"row","index":1,"offset":-2},
+      {"axis":"column","index":4,"offset":-2},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"row","index":5,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":0,"offset":-2},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":3,"offset":3},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":1}
+    ],
+    "collected": [30,26]
+  } },
+  { "sourceRevision": 7, "proof": {
+    "level": 97, "budget": 24, "targets": [["orange",26],["blue",25],["stars",4]],
+    "moves": [
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":-2},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"row","index":3,"offset":2},
+      {"axis":"row","index":2,"offset":3},
+      {"axis":"column","index":0,"offset":-1},
+      {"axis":"column","index":0,"offset":-2},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"row","index":4,"offset":1},
+      {"axis":"column","index":2,"offset":-2},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":0,"offset":1},
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"row","index":2,"offset":-2},
+      {"axis":"column","index":4,"offset":1}
+    ],
+    "collected": [26,26,4]
+  } },
+  { "sourceRevision": 6, "proof": {
+    "level": 98, "budget": 22, "targets": [["points",15000]],
+    "moves": [
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":3,"offset":3},
+      {"axis":"column","index":1,"offset":-2},
+      {"axis":"column","index":4,"offset":2},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":5,"offset":-2},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":4,"offset":-2},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":3,"offset":2},
+      {"axis":"row","index":5,"offset":2},
+      {"axis":"column","index":4,"offset":1}
+    ],
+    "collected": [15200]
+  } }
+]
