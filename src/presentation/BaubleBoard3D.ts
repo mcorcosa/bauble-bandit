@@ -6,6 +6,7 @@ import {
   type BufferGeometry, type Material,
 } from 'three';
 import { eventDuration, type PlayFrame } from '../application/PlaySession';
+import { BLOCKER_STRESS_MS, type BlockerBreakPlayback } from '../application/BlockerBreakPlayback';
 import { DEFAULT_COLORS, SIZE, type ResolutionEvent } from '../domain';
 import {
   BAUBLE_BODY_Y, BAUBLE_TRAY_DEPTH,
@@ -23,6 +24,7 @@ import { loadBanditCatRig, type BanditCatRig } from './BanditCatRig';
 import { baubleScoreGlyphs } from './BaubleScoreGlyphs';
 import { MATCH_SCORE_POOL_SIZE, type MatchScoreLabel } from './MatchScores';
 import { baubleRenderDensity } from './BaubleRenderBudget';
+import { baubleIceGeometry, baubleIceLockGeometry, baubleIceMaterial, baubleIcePose } from './BaubleIceArt';
 
 const EDGE = GAME_LAYOUT.board.width;
 const HALF_EDGE = EDGE / 2;
@@ -67,7 +69,8 @@ export interface CampaignBoardLayer {
   readonly texture: Texture;
   readonly mascot?: CampaignCatLayer;
   readonly projection: BoardProjection;
-  update(frame: PlayFrame, tiles: readonly TileProjection[], density: number, reduced: boolean, scores: readonly MatchScoreLabel[]): boolean;
+  update(frame: PlayFrame, tiles: readonly TileProjection[], density: number, reduced: boolean, scores: readonly MatchScoreLabel[],
+    iceBreaks?: BlockerBreakPlayback): boolean;
   flush(): void;
   detach(): void;
   destroy(): void;
@@ -158,6 +161,7 @@ function sameTiles(previous: readonly TileProjection[] | undefined, tiles: reado
   return previous?.length === tiles.length && tiles.every((tile, i) => {
     const old = previous[i];
     return tile.id === old.id && tile.color === old.color && tile.starred === old.starred
+      && tile.locked === old.locked && tile.lockAlpha === old.lockAlpha && tile.blockedAge === old.blockedAge
       && tile.x === old.x && tile.y === old.y && tile.alpha === old.alpha && tile.scale === old.scale
       && tile.stretchX === old.stretchX && tile.stretchY === old.stretchY && tile.rotation === old.rotation
       && tile.wrap?.travel === old.wrap?.travel && tile.wrap?.tuck === old.wrap?.tuck
@@ -221,6 +225,8 @@ class BaubleBoard3D implements CampaignBoardLayer {
   });
   private readonly shadowMaterial = new MeshBasicMaterial({ map: this.contactPaint, depthWrite: false, toneMapped: false });
   private readonly previewMaterial = new MeshBasicMaterial({ map: this.previewPaint, depthWrite: false, toneMapped: false });
+  private readonly iceMaterial = baubleIceMaterial(this.clipping);
+  private readonly iceLockMaterial = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   private readonly scoreMaterial = new MeshStandardMaterial({ roughness: .46, vertexColors: true });
   private readonly trayFace = new MeshBasicMaterial({ color: 0xf9f0e5, toneMapped: false });
   private readonly trayRim = new MeshStandardMaterial({ color: 0xe9d4bb, roughness: 1 });
@@ -233,6 +239,8 @@ class BaubleBoard3D implements CampaignBoardLayer {
   private readonly body = new Batch(this.scene, baubleGeometry(), this.shellMaterial, 1);
   private readonly shadow = new Batch(this.scene, new PlaneGeometry(57, 22), this.shadowMaterial, 0);
   private readonly previewLight = new Batch(this.scene, new PlaneGeometry(79, 74), this.previewMaterial, .5);
+  private readonly ice = new Batch(this.scene, baubleIceGeometry(), this.iceMaterial, 2.3);
+  private readonly iceLock = new Batch(this.scene, baubleIceLockGeometry(), this.iceLockMaterial, 4.5);
   private readonly starRim = new Batch(this.scene, starGeometry(9.8, 1.5), this.cream, 3);
   private readonly star = new Batch(this.scene, starGeometry(8, 1), [this.gold, this.edge], 4);
   private readonly shells = { 4: this.createFragments(4), 5: this.createFragments(5) };
@@ -240,12 +248,13 @@ class BaubleBoard3D implements CampaignBoardLayer {
   private readonly scoreGlyphs = new Map(baubleScoreGlyphs().map(({ character, advance, geometry }) => [character, {
     advance, batch: new Batch(this.scene, geometry, this.scoreMaterial, 6, MATCH_SCORE_POOL_SIZE * (character === '+' ? 1 : 16)),
   }]));
-  private readonly batches = [this.body, this.shadow, this.previewLight, this.starRim, this.star,
+  private readonly batches = [this.body, this.shadow, this.previewLight, this.ice, this.iceLock, this.starRim, this.star,
     ...Object.values(this.shells).flatMap(parts => parts.map(part => part.batch)),
     ...Array.from(this.scoreGlyphs.values(), glyph => glyph.batch)];
   private lastTiles?: readonly TileProjection[];
   private lastScores: readonly MatchScoreLabel[] = [];
   private lastPreview?: PlayFrame['preview'];
+  private lastIceStress = false;
   private clear?: Clear;
   private density = 1;
   private atlasDirty = false;
@@ -276,9 +285,9 @@ class BaubleBoard3D implements CampaignBoardLayer {
     this.scene.add(key, fill, rim);
     instancePaint(this.shellMaterial, 'shell');
     instancePaint(this.scoreMaterial, 'score');
-    for (const material of [this.shadowMaterial, this.previewMaterial, this.cream, this.gold, this.edge]) instancePaint(material);
+    for (const material of [this.shadowMaterial, this.previewMaterial, this.cream, this.gold, this.edge, this.iceLockMaterial]) instancePaint(material);
     renderer.localClippingEnabled = true;
-    for (const material of [this.shellMaterial, this.shadowMaterial, this.previewMaterial, this.cream, this.gold, this.edge]) material.clippingPlanes = this.clipping;
+    for (const material of [this.shellMaterial, this.shadowMaterial, this.previewMaterial, this.cream, this.gold, this.edge, this.iceLockMaterial]) material.clippingPlanes = this.clipping;
     renderer.setClearColor(0, 0);
     renderer.debug.onShaderError = () => { this.failed = true; };
     canvas.addEventListener('webglcontextlost', this.contextLost);
@@ -291,9 +300,11 @@ class BaubleBoard3D implements CampaignBoardLayer {
     const { batch } = this.scoreGlyphs.get('+')!;
     batch.mesh.setColorAt(batch.add(this.pose, 1), SCORE_FACE_TINT);
     this.previewLight.mesh.setColorAt(this.previewLight.add(this.pose, 1), PREVIEW_COLORS[0]);
+    this.ice.add(this.pose, 1);
+    this.iceLock.add(this.pose, 1);
     this.particles.add(this.pose.position, PREVIEW_COLORS[0], 1, 0, 0, false);
     this.particles.upload(EDGE);
-    const warmBatches = [batch, this.previewLight];
+    const warmBatches = [batch, this.previewLight, this.ice, this.iceLock];
     for (const effect of warmBatches) effect.upload();
     this.renderer.setScissorTest(true);
     this.renderer.setScissor(0, 0, 1, 1);
@@ -318,7 +329,8 @@ class BaubleBoard3D implements CampaignBoardLayer {
     }));
   }
 
-  update(frame: PlayFrame, tiles: readonly TileProjection[], density: number, reduced: boolean, scores: readonly MatchScoreLabel[] = []): boolean {
+  update(frame: PlayFrame, tiles: readonly TileProjection[], density: number, reduced: boolean, scores: readonly MatchScoreLabel[] = [],
+    iceBreaks?: BlockerBreakPlayback): boolean {
     if (this.failed || this.renderer.getContext().isContextLost()) return false;
     try {
       const tier = baubleRenderDensity(density);
@@ -333,18 +345,26 @@ class BaubleBoard3D implements CampaignBoardLayer {
       }
       const hadClear = !!this.clear;
       const shatterAge = this.shatterAge(frame, reduced);
-      if (!resized && !hadClear && shatterAge === undefined && sameTiles(this.lastTiles, tiles) && sameScoreLabels(this.lastScores, scores)) return true;
+      const stressingIce = iceBreaks?.bursts.some(burst => burst.active && burst.age < BLOCKER_STRESS_MS) ?? false;
+      const changingIce = stressingIce || this.lastIceStress;
+      if (!resized && !hadClear && !changingIce && shatterAge === undefined && sameTiles(this.lastTiles, tiles)
+        && sameScoreLabels(this.lastScores, scores)) return true;
       const { preview } = frame;
-      const lane = !resized && !hadClear && shatterAge === undefined && preview && this.lastPreview
+      const lane = !resized && !hadClear && !changingIce && shatterAge === undefined && preview && this.lastPreview
         && preview.shift.axis === this.lastPreview.shift.axis && preview.shift.index === this.lastPreview.shift.index
         && !scores.length && !this.lastScores.length && !tiles.some(tile => tile.matchGlow) && !this.lastTiles?.some(tile => tile.matchGlow)
         ? baubleSwipeScissor(this.projection, preview.shift.axis, preview.shift.index) : undefined;
       this.lastTiles = tiles;
       this.lastScores = scores;
       this.lastPreview = preview;
+      this.lastIceStress = stressingIce;
       for (const { mesh } of this.batches) mesh.count = 0;
       this.particles.reset();
-      for (const tile of tiles) this.addTile(tile, shatterAge !== undefined && this.clear!.tiles.has(tile.id), lane);
+      for (const tile of tiles) {
+        const shattering = shatterAge !== undefined && this.clear!.tiles.has(tile.id);
+        const ice = tile.locked && !shattering ? baubleIcePose(tile.lockAlpha, reduced, iceBreaks?.forId(tile.id)?.age, tile.blockedAge) : undefined;
+        this.addTile(tile, shattering, lane, ice);
+      }
       if (shatterAge !== undefined) this.addFragments(shatterAge, reduced);
       for (const score of scores) this.addScore(score, reduced);
       for (const batch of this.batches) batch.upload();
@@ -364,7 +384,7 @@ class BaubleBoard3D implements CampaignBoardLayer {
     }
   }
 
-  private addTile(tile: TileProjection, shattering: boolean, lane?: BoardScissor): void {
+  private addTile(tile: TileProjection, shattering: boolean, lane?: BoardScissor, ice?: ReturnType<typeof baubleIcePose>): void {
     const color = COLOR_INDEX.get(tile.color);
     const x = (tile.x + .5) * CELL, y = (tile.y + .5) * CELL;
     if (lane && !tile.wrap) {
@@ -402,11 +422,25 @@ class BaubleBoard3D implements CampaignBoardLayer {
         this.previewLight.mesh.setColorAt(index, PREVIEW_COLORS[color]);
       }
       pose.position.copy(this.tileCenter);
-      pose.scale.set(sx, sy, tile.scale);
+      const insideIce = 1 - .08 * (ice?.alpha ?? 0);
+      pose.scale.set(sx * insideIce, sy * insideIce, tile.scale * insideIce);
       this.face(pose.position, pose.quaternion);
       pose.rotateX(Math.sign(insetY) * .49 * turn);
       pose.rotateZ(roll);
       this.body.add(pose, tile.alpha, color, glow, tuck);
+      if (ice) {
+        this.face(this.tileCenter, pose.quaternion);
+        pose.rotateX(.21);
+        pose.rotateY(-.22);
+        pose.rotateZ(roll);
+        pose.scale.set(sx, sy, tile.scale).multiplyScalar(ice.scale);
+        this.ice.add(pose, tile.alpha * ice.alpha, ice.stress, ice.flash);
+        const z = this.tileCenter.z + 36;
+        placeBaubleBoardPoint(pose.position, bentX + 18 * sx, dipY + 17 * sy, z);
+        this.face(pose.position, pose.quaternion);
+        pose.scale.setScalar(tile.scale * boardPlaneScale(z));
+        this.iceLock.add(pose, tile.alpha * ice.alpha);
+      }
     }
     if (tile.starred) {
       // Move the raised marker along its screen-space ray, preserving the Pixi badge anchor.
@@ -565,6 +599,7 @@ class BaubleBoard3D implements CampaignBoardLayer {
     this.lastTiles = undefined;
     this.lastScores = [];
     this.lastPreview = undefined;
+    this.lastIceStress = false;
     this.mascot?.detach();
   }
 
@@ -575,7 +610,7 @@ class BaubleBoard3D implements CampaignBoardLayer {
     this.particles.destroy();
     this.tray.geometry.dispose();
     this.trayLip.geometry.dispose();
-    for (const material of [this.shellMaterial, this.shadowMaterial, this.previewMaterial, this.scoreMaterial,
+    for (const material of [this.shellMaterial, this.shadowMaterial, this.previewMaterial, this.iceMaterial, this.iceLockMaterial, this.scoreMaterial,
       this.trayFace, this.trayRim, this.lipMaterial, this.cream, this.gold, this.edge]) material.dispose();
     this.paint.dispose();
     this.contactPaint.dispose();

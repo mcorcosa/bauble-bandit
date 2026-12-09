@@ -138,7 +138,10 @@ export class BlockerBreakFx {
         // Preserve a readable hero phase for edge/corner locks before the falling tail exits.
         if(age>35 && age<=250 && !this.reduced){x=Math.max(14,Math.min(346,burst.x+x))-burst.x;y=Math.max(10,Math.min(385,burst.y+y))-burst.y;}
         plate.position.set(x,y);
-        plate.children[0].alpha=Math.min(1,Math.max(0,(age-20)/30))*.9;
+        // The 3D cube has its own padlock badge. Its ice plates retain the cut-face
+        // tint without carrying a second copy of the old flat padlock texture.
+        plate.children[0].alpha=projection ? .58 : Math.min(1,Math.max(0,(age-20)/30))*.9;
+        plate.children[1].visible=!projection;
         plate.rotation=this.reduced?0:Math.min(1,Math.max(0,age-35)/140)*(j%2?1:-1)*(.45+j*.1)+Math.max(0,age-175)/725*(j%2?1:-1)*1.7;
         plate.scale.set(this.reduced?1:1+.2*Math.sin(Math.min(1,age/300)*Math.PI));
         plate.alpha=age<=250?1:Math.max(0,1-(age-250)/(this.reduced?200:650));

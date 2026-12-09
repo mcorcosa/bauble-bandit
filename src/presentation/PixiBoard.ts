@@ -311,7 +311,7 @@ export class PixiBoard {
       if (booster) slot.boosterOverlay.texture = this.boosterTextures![booster];
     }
     const pose = lockPose(progress, this.reduced, this.art?.skin === 'bubbles');
-    slot.lock.visible = locked; slot.lock.alpha = pose.alpha;
+    slot.lock.visible = locked && !projectedIn3D; slot.lock.alpha = pose.alpha;
     const breaking = this.session.blockerBreaks?.forId(id);
     const shell = breaking && breaking.age >= BLOCKER_STRESS_MS ? 0 : 1;
     slot.lock.alpha *= shell;
@@ -319,14 +319,14 @@ export class PixiBoard {
     const impact = blockedAge === undefined ? undefined : blockedLinePose(blockedAge, this.reduced);
     const rim = this.bandit || this.art?.skin === 'bubbles' || progress < 1 ? 0 : .6;
     const flash = impact?.flash ?? Math.max(pose.flash, rim);
-    slot.flash.visible = locked && flash > 0; slot.flash.alpha = flash;
+    slot.flash.visible = !projectedIn3D && locked && flash > 0; slot.flash.alpha = flash;
     slot.flash.tint = impact ? 0x2bc8f4 : rim > pose.flash ? this.art?.skin === 'soft-penguins' ? 0x78bbda : 0xb0e2f7 : 0xffffff;
     slot.flash.scale.set(impact ? 1.04 : pose.scale);
     const stressing = breaking && breaking.age < BLOCKER_STRESS_MS;
     const context = stressing ? this.breakFx.crackStages[Math.min(2,Math.floor(breaking.age / BLOCKER_STRESS_MS * 3))] : slot.edgeContext;
     if (slot.flash.context !== context) slot.flash.context = context;
     if (stressing) {
-      slot.flash.visible = true; slot.flash.alpha = .3 + .7 * breaking.age / BLOCKER_STRESS_MS;
+      slot.flash.visible = !projectedIn3D; slot.flash.alpha = .3 + .7 * breaking.age / BLOCKER_STRESS_MS;
       slot.flash.tint = 0xffffff; slot.flash.scale.set(1);
     } else slot.flash.alpha *= shell;
     for (let i = 0; i < slot.flecks.length; i++) {
@@ -357,7 +357,7 @@ export class PixiBoard {
     const projectedTiles = projectTiles(depthFrame, this.reduced);
     const depthTiles = this.campaignLayer ? projectBaublePreview(projectedTiles, depthFrame, this.reduced) : projectedTiles;
     const projectedIn3D = this.campaignLayer?.update(frame, depthTiles, this.parent.scale.x * this.app.renderer.resolution,
-      this.reduced, this.scores.labels()) ?? false;
+      this.reduced, this.scores.labels(), this.session.blockerBreaks) ?? false;
     const tiles = projectedIn3D ? depthTiles : depthFrame === frame ? projectedTiles : projectTiles(frame, this.reduced);
     this.applyProjection(projectedIn3D ? this.campaignLayer?.projection : undefined);
     this.boosterEffects?.update(frame.transition, this.reduced, this.projection);
