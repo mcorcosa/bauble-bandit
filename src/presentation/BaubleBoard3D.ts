@@ -15,16 +15,18 @@ import {
 import { baubleFracture, baubleFracturePattern, baubleShardPath, baubleShardPose, MAX_PARTICLES_PER_BAUBLE, type FracturePattern } from './BaubleFracture';
 import { BaubleShardParticles } from './BaubleShardParticles';
 import { BAUBLE_MATERIALS } from './BaubleBanditArt';
-import { BAUBLE_CAMERA, BAUBLE_PERSPECTIVE, baubleSwipeScissor, boardPlaneScale, type BoardProjection, type BoardScissor } from './BaubleBoardPerspective';
+import { BAUBLE_CAMERA, BAUBLE_PERSPECTIVE, baubleSwipeScissor, boardPlaneScale, type BoardScissor } from './BaubleBoardPerspective';
 import { COLLECTIBLE_STAR_COLORS } from './CollectibleStarArt';
 import { BOARD_CELL as CELL, GAME_LAYOUT } from './layout';
 import { TILE_POOL_SIZE, type TileProjection } from './playProjection';
-import { BanditCatLayer, CAT_ATLAS_HEIGHT, type CampaignCatLayer } from './BanditCatLayer';
+import { BanditCatLayer, CAT_ATLAS_HEIGHT } from './BanditCatLayer';
 import { loadBanditCatRig, type BanditCatRig } from './BanditCatRig';
 import { baubleScoreGlyphs } from './BaubleScoreGlyphs';
 import { MATCH_SCORE_POOL_SIZE, type MatchScoreLabel } from './MatchScores';
 import { baubleRenderDensity } from './BaubleRenderBudget';
 import { baubleIceGeometry, baubleIceLockGeometry, baubleIceMaterial, baubleIcePose } from './BaubleIceArt';
+import type { TexturedCampaignBoardLayer } from './CampaignBoardLayer';
+export type { TexturedCampaignBoardLayer as CampaignBoardLayer } from './CampaignBoardLayer';
 
 const EDGE = GAME_LAYOUT.board.width;
 const HALF_EDGE = EDGE / 2;
@@ -63,17 +65,6 @@ function boardClipPlanes(camera: PerspectiveCamera): Plane[] {
     const plane = new Plane().setFromCoplanarPoints(camera.position, corner, corners[(index + 1) % corners.length]);
     return plane.distanceToPoint(center) >= 0 ? plane : plane.negate();
   });
-}
-
-export interface CampaignBoardLayer {
-  readonly texture: Texture;
-  readonly mascot?: CampaignCatLayer;
-  readonly projection: BoardProjection;
-  update(frame: PlayFrame, tiles: readonly TileProjection[], density: number, reduced: boolean, scores: readonly MatchScoreLabel[],
-    iceBreaks?: BlockerBreakPlayback): boolean;
-  flush(): void;
-  detach(): void;
-  destroy(): void;
 }
 
 type FractureTile = {
@@ -178,12 +169,12 @@ function sameScoreLabels(previous: readonly MatchScoreLabel[], scores: readonly 
   });
 }
 
-export async function prepareBaubleBoard3D(): Promise<() => CampaignBoardLayer | undefined> {
+export async function prepareBaubleBoard3D(): Promise<() => TexturedCampaignBoardLayer | undefined> {
   const rig = await loadBanditCatRig().catch(() => undefined);
   return () => createBaubleBoard3D(rig);
 }
 
-export function createBaubleBoard3D(rig?: BanditCatRig): CampaignBoardLayer | undefined {
+export function createBaubleBoard3D(rig?: BanditCatRig): TexturedCampaignBoardLayer | undefined {
   const options = { alpha: true, antialias: true, preserveDrawingBuffer: true } as const;
   let renderer: WebGLRenderer | undefined;
   try {
@@ -200,7 +191,7 @@ export function createBaubleBoard3D(rig?: BanditCatRig): CampaignBoardLayer | un
   }
 }
 
-class BaubleBoard3D implements CampaignBoardLayer {
+class BaubleBoard3D implements TexturedCampaignBoardLayer {
   readonly texture: Texture;
   readonly mascot?: BanditCatLayer;
   readonly projection = BAUBLE_PERSPECTIVE;

@@ -15,7 +15,8 @@ import type { BoosterKind } from '../domain/boosters';
 import { TEMPORARY_UI, type UiFeatures } from '../application/features';
 import type { PlaySession } from '../application/PlaySession';
 import { PixiBoard } from './PixiBoard';
-import type { CampaignBoardLayer } from './BaubleBoard3D';
+import type { CampaignBoardLayer } from './CampaignBoardLayer';
+import { CollectionFeedback } from './CollectionFeedback';
 import type { BoardProjection } from './BaubleBoardPerspective';
 import { campaignUiCorners, campaignUiPanel, campaignUiX } from './BaubleCampaignPerspective';
 import { GAME_LAYOUT, LOGICAL_SCREEN, type LayoutRect } from './layout';
@@ -35,6 +36,7 @@ import { BaubleBanditHud, BANDIT_FONT, banditVignette } from './BaubleBanditHud'
 import { BANDIT_CAMPAIGN_LAYOUT, BANDIT_CREAM, BANDIT_INK, BANDIT_LAYOUT, BANDIT_PAPER, BANDIT_TEAL } from './BaubleBanditLayout';
 
 import { BaubleCampaignHud } from './BaubleCampaignHud';
+import { loadCampaignEvergreen } from './BaubleCampaignEvergreen';
 import { BaubleCampaignResult } from './BaubleCampaignResult';
 import { BAUBLE_WARDROBE_SIZE, BaubleWardrobe, createWardrobeMenuCat } from './BaubleWardrobe';
 
@@ -50,6 +52,8 @@ export class PixiShell implements Shell, CampaignShell {
   private readonly content = new Container();
   private playView?: PixiBoard;
   private campaignLayer?: CampaignBoardLayer | null;
+  private createCampaignLayer?: () => CampaignBoardLayer | undefined;
+  private createCampaignEvergreen?: () => Container;
   private warmHud?: WarmMorningHud;
   private scoreHud?: ScoreHud;
   private progressionHud?: ProgressionHud;
@@ -83,7 +87,7 @@ export class PixiShell implements Shell, CampaignShell {
     defaultSkin?: SkinId,
     private readonly banditFactory: () => Promise<PolarArt> = loadBaubleBanditArt,
     private readonly preferenceStorage?: PreferenceStorage,
-    private readonly createCampaignLayer?: () => CampaignBoardLayer | undefined,
+    private readonly loadCampaignLayer?: () => Promise<() => CampaignBoardLayer | undefined>,
     private readonly campaignBoosterTextures?: Readonly<Record<BoosterKind, Texture>>) {
     this.sound = new GameSound(preferenceStorage);
     this.brandArt = brand;
@@ -140,8 +144,14 @@ export class PixiShell implements Shell, CampaignShell {
           });
           const legacy = this.selectedSkin !== 'bauble-bandit' || this.features.skinSelection ? load() : Promise.resolve(undefined);
           const bandit = this.selectedSkin === 'bauble-bandit' ? this.prepareBandit() : Promise.resolve();
-          const [art] = await Promise.all([legacy, preloadScoreFont(), branding, artwork, bandit]);
+          const campaign = this.createCampaignLayer ? undefined : this.loadCampaignLayer?.();
+          const evergreen = this.loadCampaignLayer && !this.createCampaignEvergreen ? loadCampaignEvergreen() : undefined;
+          const [art, createCampaignLayer, createCampaignEvergreen] = await Promise.all([
+            legacy, campaign, evergreen, preloadScoreFont(), branding, artwork, bandit,
+          ]);
           if (!isCurrent()) return;
+          if (createCampaignLayer) this.createCampaignLayer = createCampaignLayer;
+          if (createCampaignEvergreen) this.createCampaignEvergreen = createCampaignEvergreen;
           this.penguinArt = art;
           if (this.selectedSkin === 'soft-penguins') await this.prepareSoft();
           if (isCurrent()) { this.applySkin(); resolve(); }
@@ -406,33 +416,44 @@ export class PixiShell implements Shell, CampaignShell {
   campaignBoard(view: CampaignBoardView): void {
     this.screen('', '', false);
     if (this.campaignLayer === undefined) this.campaignLayer = this.createCampaignLayer?.() ?? null;
+    const baked = this.campaignLayer && 'root' in this.campaignLayer;
+    if (baked && this.createCampaignEvergreen) this.content.addChild(this.createCampaignEvergreen());
     const { playback } = view;
     const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, this.campaignLayer?.mascot);
+    const feedback = baked ? new CollectionFeedback(hud.checklistSlots, this.reducedMotion) : undefined;
     const footer = new Container({ label: 'campaign-controls' });
     this.content.addChild(hud.root);
-    this.unobserveSound = playback.observePlayback({
+    const stopSound = playback.observePlayback({
       advance: () => {},
       clear: (_board, event) => this.sound.clear(event, () => playback.frame.transition?.event === event),
       blocked: (_reaction, current) => this.sound.blocked(current),
     });
+    const stopFeedback = feedback && playback.observePresentation(feedback);
+    this.unobserveSound = () => { stopSound(); stopFeedback?.(); };
     let lastAttempt: typeof playback.state | undefined;
+    let hudAttempt: typeof playback.state | undefined;
     let lastControls: CampaignBoardControls | undefined;
     let lastProjection: BoardProjection | undefined;
     let result: BaubleCampaignResult | undefined;
-    this.playView = new PixiBoard(this.app, this.content, playback, projection => {
+    this.playView = new PixiBoard(this.app, this.content, playback, (projection, board) => {
       const reduced = this.motionPreference?.matches ?? this.reducedMotion;
       const { deltaMS } = this.app.ticker;
       if (result) result.update(deltaMS, reduced);
       else if (playback.state.outcome.status !== 'won') hud.updateMascot(deltaMS, reduced, !!projection);
       const controls = view.controls();
+      const displayed = feedback?.view(playback.state) ?? playback.state;
+      if (hudAttempt !== displayed || lastProjection !== projection) {
+        hudAttempt = displayed;
+        hud.update(displayed, projection);
+      }
+      feedback?.draw(board);
       if (lastAttempt === playback.state && (result || lastProjection === projection) && lastControls?.busy === controls.busy && lastControls.error === controls.error
         && lastControls.notice === controls.notice && lastControls.unlocked === controls.unlocked
         && lastControls.coinBalance === controls.coinBalance) return;
       lastAttempt = playback.state;
       lastControls = controls;
       lastProjection = projection;
-      hud.update(lastAttempt, projection);
-      if (lastAttempt.outcome.status === 'won') {
+      if (lastAttempt.outcome.status === 'won' && !playback.replaying) {
         if (!result) {
           for (const child of footer.removeChildren()) child.destroy({ children: true });
           result = new BaubleCampaignResult(lastAttempt, controls.clearReward, reduced, this.textResolution);
@@ -448,6 +469,7 @@ export class PixiShell implements Shell, CampaignShell {
       }
     }, this.art, new MatchScores(this.art?.skin, undefined, true), BANDIT_CAMPAIGN_LAYOUT.board,
     this.campaignBoosterTextures, this.campaignLayer ?? undefined);
+    if (feedback) this.content.addChild(feedback.hudFx);
     this.content.addChild(footer);
     this.layout();
   }

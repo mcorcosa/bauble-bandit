@@ -49,15 +49,10 @@ The first clear wave awards the booster at a matched cell on the moved line, pre
 
 ## Local use and verification limits
 
-From the repository root, install from the lockfile with `npm ci`. Run either command and open the indicated path on the printed loopback origin.
+Install from the lockfile with `npm ci` in the repository root. Reuse the [shared dev server](http://127.0.0.1:5173/) for local browser checks and both developer tools. Use a distinct browser profile when you need a separate save. If the origin is down, follow the [shared server rule](../../AGENTS.md).
 
-```powershell
-# Level picker, then open /__dev/level-picker?level=35
-npm run dev -- --port 5174 --strictPort
-
-# Booster sandbox, then open /__dev/booster-sandbox
-npm run dev -- --port 5188 --strictPort
-```
+- Open the [developer level picker at Level 35](http://127.0.0.1:5173/__dev/level-picker?level=35).
+- Open the [booster sandbox](http://127.0.0.1:5173/__dev/booster-sandbox).
 
 Both routes require loopback in Vite development mode. The production game entry, builds, and previews exclude the developer pages. [Dev-route configuration](../../vite.config.ts) · [Canonical build and replay commands](verification.md)
 

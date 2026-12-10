@@ -40,7 +40,13 @@ const DRAG_THRESHOLD = .14; // Board-cell units, independent of screen density.
 const SETTLE_SLIDE_MS = 130;
 
 type BoardAttempt = Pick<CampaignAttempt, 'board' | 'outcome'>;
+type CommittedMove<Attempt> = { readonly state: Attempt; readonly events: readonly ResolutionEvent[] };
 type BoardCue = Pick<NonNullable<ReturnType<typeof campaignOpeningCue>>, 'shift' | 'source' | 'destination'>;
+
+export interface CampaignPlaybackPresentation extends PlaybackObserver {
+  start(before: CampaignAttempt, committed: CampaignAttempt, events: readonly ResolutionEvent[]): void;
+  readonly waitingForWin: boolean;
+}
 
 function dragShift(drag: Drag, axis: Shift['axis'], offset: number): Shift {
   return { axis, index: Math.floor(axis === 'row' ? drag.y : drag.x), offset };
@@ -80,6 +86,8 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
     return !!this.released || this.replaying || this.settled.outcome.status !== 'playing' || !this.canInput();
   }
 
+  protected slideProgress(progress: number): number { return progress; }
+
   get frame(): PlayFrame {
     const step = this.steps[0];
     if (step) {
@@ -87,7 +95,7 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
       if (step.anticipation) return { board: step.board };
       if (step.slide) {
         const { shift, from, to, matches } = step.slide;
-        return { board: step.board, potentialMatches: matches, preview: { shift, offset: from + (to - from) * progress } };
+        return { board: step.board, potentialMatches: matches, preview: { shift, offset: from + (to - from) * this.slideProgress(progress) } };
       }
       return { board: step.board, transition: { event: step.event!, after: step.after, progress } };
     }
@@ -184,7 +192,7 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
     this.steps = [{ board, after: board, duration: 200, slide: { shift, from, to } }];
   }
 
-  replay(move: { readonly state: Attempt; readonly events: readonly ResolutionEvent[] }, shift: Shift): void {
+  replay(move: CommittedMove<Attempt>, shift: Shift): void {
     const release = this.released;
     this.discardReleasedSwipe();
     const from = release?.offset ?? 0;
@@ -247,7 +255,30 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
 }
 
 export class CampaignPlayback extends SlidePlayback<CampaignAttempt> {
+  private presentation?: CampaignPlaybackPresentation;
+
   constructor(attempt: CampaignAttempt, canInput: () => boolean, submit: (shift: Shift) => void, reducedMotion = false) {
     super(attempt, canInput, shift => submit(shift), reducedMotion, campaignOpeningCue);
+  }
+
+  /** A fresh win may be visually busy after its committed attempt settles. */
+  override get replaying(): boolean { return super.replaying || (this.presentation?.waitingForWin ?? false); }
+
+  protected override slideProgress(progress: number): number {
+    return this.presentation ? progress * progress * (3 - 2 * progress) : progress;
+  }
+
+  observePresentation(presentation: CampaignPlaybackPresentation): () => void {
+    this.presentation = presentation;
+    const stop = this.observePlayback(presentation);
+    return () => {
+      stop();
+      if (this.presentation === presentation) this.presentation = undefined;
+    };
+  }
+
+  override replay(move: CommittedMove<CampaignAttempt>, shift: Shift): void {
+    this.presentation?.start(this.state, move.state, move.events);
+    super.replay(move, shift);
   }
 }

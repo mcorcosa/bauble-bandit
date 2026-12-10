@@ -2,13 +2,11 @@ import { CanvasSource, Rectangle, Texture } from 'pixi.js';
 import { DirectionalLight, HemisphereLight, NoToneMapping, OrthographicCamera, Scene, type WebGLRenderer } from 'three';
 import type { BanditCatRig } from './BanditCatRig';
 import { BanditCatAnimation } from './BanditCatAnimation';
+import type { CampaignCatLayer } from './CampaignBoardLayer';
+export type { CampaignCatLayer } from './CampaignBoardLayer';
 
 export const CAT_ATLAS_WIDTH = 216;
 export const CAT_ATLAS_HEIGHT = 176;
-export interface CampaignCatLayer {
-  readonly texture: Texture;
-  update(deltaMS: number, reduced: boolean): boolean;
-}
 
 /** A scissored scene shares the board context and texture source; Pixi composes
  * two atlas frames. The board camera and input mapper are unchanged.

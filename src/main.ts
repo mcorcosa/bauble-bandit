@@ -7,6 +7,7 @@ import type { CampaignSaveObserver } from './application/CampaignSession';
 import { IndexedDbCampaignStore } from './platform/CampaignSave';
 import { PixiShell } from './presentation/PixiShell';
 import { BANDIT_PAPER } from './presentation/BaubleBanditLayout';
+import { BAKED_CAMPAIGN_MATERIALS, loadBaubleBanditArt } from './presentation/BaubleBanditArt';
 import { FacebookPlatform, type FacebookSDK } from './platform/FacebookPlatform';
 import { LocalPlatform } from './platform/LocalPlatform';
 
@@ -38,12 +39,11 @@ async function main(): Promise<void> {
   if (__FACEBOOK__) Assets.setPreferences({ preferWorkers: false });
   const app = new Application();
   await app.init({ canvas, resizeTo: window, background: BANDIT_PAPER, antialias: true, autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, 2) });
-  const campaign3D = __FACEBOOK__ ? undefined : await import('./presentation/BaubleBoard3D').catch(() => undefined);
-  const createCampaign3D = await campaign3D?.prepareBaubleBoard3D();
-  const campaignBoosterArt = __FACEBOOK__ ? undefined : await import('./presentation/BaubleCampaignBoosterArt')
-    .then(({ loadCampaignBoosterArt }) => loadCampaignBoosterArt());
+  const loadCampaign = __FACEBOOK__ ? undefined : async () =>
+    (await import('./presentation/BakedCampaignBoard')).loadBakedCampaignBoard();
+  const loadCampaignArt = __FACEBOOK__ ? undefined : () => loadBaubleBanditArt(BAKED_CAMPAIGN_MATERIALS);
   const shell = new PixiShell(app, undefined, undefined, undefined, undefined, undefined, 'bauble-bandit',
-    undefined, undefined, createCampaign3D, campaignBoosterArt);
+    loadCampaignArt, undefined, loadCampaign);
   await shell.preload();
   if (!__FACEBOOK__) {
     const platform = new LocalPlatform({

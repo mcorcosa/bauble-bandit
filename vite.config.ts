@@ -23,6 +23,7 @@ function devPageNotFound(response: ServerResponse): void {
 
 export default defineConfig(({ command, mode }) => ({
   base: './',
+  server: { port: 5173, strictPort: true },
   build: { outDir: mode === 'facebook' ? 'dist-facebook' : 'dist' },
   define: { __FACEBOOK__: JSON.stringify(mode === 'facebook') },
   plugins: [{

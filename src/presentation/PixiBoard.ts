@@ -16,7 +16,7 @@ import type { BoosterKind } from '../domain/boosters';
 import { BOARD_CELL, GAME_LAYOUT, type LayoutRect } from './layout';
 import { WARM_LAYOUT } from './WarmLayout';
 import { projectBaublePreview, projectTiles, TILE_POOL_SIZE, type TileProjection } from './playProjection';
-import type { CampaignBoardLayer } from './BaubleBoard3D';
+import type { CampaignBoardLayer } from './CampaignBoardLayer';
 import type { BoardProjection } from './BaubleBoardPerspective';
 import type { PolarArt } from './PolarArt';
 import type { SkinId } from './skinPreference';
@@ -50,7 +50,7 @@ export class PixiBoard {
   private readonly starArt=new CollectibleStarArt();
   private readonly root = new Container();
   private readonly boardBounds = new Rectangle(0, 0, EDGE, EDGE);
-  private readonly campaignLayerSprite?: Sprite;
+  private readonly campaignLayerView?: Container;
   private projection?: BoardProjection;
   private readonly tiles = new Container();
   private readonly matchBursts = new MatchBurstFx();
@@ -107,7 +107,10 @@ export class PixiBoard {
     if (this.releasedSwipe !== undefined && !this.swipeMotion?.catchingUp) this.finishSwipe();
     if (this.perfText) { this.perfFrames++; this.perfDrawMs += performance.now() - started; this.perfElapsed += ticker.deltaMS; this.updatePerf(); }
   };
-  constructor(private readonly app: Application, private readonly parent: Container, private readonly session: BoardPlayback, private readonly onFrame: (projection?: BoardProjection) => void = () => {}, private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect, private readonly boosterTextures?: Readonly<Record<BoosterKind, Texture>>, private readonly campaignLayer?: CampaignBoardLayer) {
+  constructor(private readonly app: Application, private readonly parent: Container, private readonly session: BoardPlayback,
+    private readonly onFrame: (projection: BoardProjection | undefined, board: Container) => void = () => {},
+    private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect,
+    private readonly boosterTextures?: Readonly<Record<BoosterKind, Texture>>, private readonly campaignLayer?: CampaignBoardLayer) {
     this.bandit = art?.skin === 'bauble-bandit';
     this.boardLayout = layout ?? (this.bandit ? BANDIT_LAYOUT.board : art?.skin === 'soft-penguins' ? WARM_LAYOUT.board : GAME_LAYOUT.board);
     this.root.position.set(this.boardLayout.x, this.boardLayout.y);
@@ -118,10 +121,12 @@ export class PixiBoard {
     this.root.sortableChildren = true;
     this.tiles.zIndex = 0; this.mask.zIndex = 1;
     if (campaignLayer) {
-      if (!this.reduced) this.swipeMotion = new BaubleSwipeMotion();
-      this.campaignLayerSprite = new Sprite({ texture: campaignLayer.texture, label: 'campaign-board-3d', eventMode: 'none', visible: false });
-      this.campaignLayerSprite.zIndex = -1;
-      this.root.addChild(this.campaignLayerSprite);
+      if (!this.reduced) this.swipeMotion = new BaubleSwipeMotion('root' in campaignLayer);
+      this.campaignLayerView = 'root' in campaignLayer ? campaignLayer.root
+        : new Sprite({ texture: campaignLayer.texture, label: 'campaign-board-3d', eventMode: 'none' });
+      this.campaignLayerView.visible = false;
+      this.campaignLayerView.zIndex = -1;
+      this.root.addChild(this.campaignLayerView);
     }
     if (!this.bandit) {
       const glass = art?.sprite('board_glass_ice', GAME_LAYOUT.frame.width) ?? new Sprite(Texture.EMPTY);
@@ -134,7 +139,7 @@ export class PixiBoard {
     this.matchBursts.root.zIndex = .5;
     this.matchBursts.root.mask = this.burstMask;
     this.root.addChild(this.burstMask, this.matchBursts.root);
-    if (boosterTextures) {
+    if (boosterTextures || (campaignLayer && 'root' in campaignLayer)) {
       this.boosterEffects = new BoosterEffects();
       this.root.addChild(this.boosterEffects.root);
     }
@@ -280,11 +285,11 @@ export class PixiBoard {
     sprite.label = id; sprite.anchor.set(0.5); sprite.width = sprite.height = TILE_CANVAS;
     return sprite;
   }
-  private tile(slot: TileView, { id, color, locked, starred, booster, x, y, alpha, scale, stretchX, stretchY, lockAlpha, rotation, blockedAge }: TileProjection, potential: boolean, projectedIn3D: boolean): void {
+  private tile(slot: TileView, { id, color, locked, starred, booster, x, y, alpha, scale, stretchX, stretchY, lockAlpha, rotation, blockedAge }: TileProjection, potential: boolean, usingCampaignLayer: boolean): void {
     const previewColor = potentialWingColor(this.art?.skin ?? 'penguins', color);
-    slot.potentialFrame.visible = potential && !projectedIn3D; slot.potentialFrame.tint = this.bandit ? 0xffffff : previewColor;
+    slot.potentialFrame.visible = potential && !usingCampaignLayer; slot.potentialFrame.tint = this.bandit ? 0xffffff : previewColor;
     for (let i = 0; i < slot.wings.length; i++) {
-      const wing = slot.wings[i]; wing.visible = potential && !this.bandit && !projectedIn3D;
+      const wing = slot.wings[i]; wing.visible = potential && !this.bandit && !usingCampaignLayer;
       wing.tint = previewColor;
       wing.rotation = (i ? 1 : -1) * (this.reduced ? -.35 : -.35 + .55 * Math.sin(this.flapTime / 520 * Math.PI * 2));
     }
@@ -294,9 +299,9 @@ export class PixiBoard {
     slot.view.position.set(anchor?.x ?? centerX, anchor?.y ?? centerY);
     const size = scale * (anchor?.scale ?? 1);
     slot.view.scale.set(size * stretchX, size * stretchY); slot.view.alpha = alpha; slot.view.rotation = rotation;
-    slot.body.visible = slot.shadow.visible = !projectedIn3D;
+    slot.body.visible = slot.shadow.visible = !usingCampaignLayer;
     const progress = locked ? lockAlpha : 0;
-    if (!projectedIn3D) {
+    if (!usingCampaignLayer) {
       const texture = this.art?.penguin(color) ?? Texture.EMPTY;
       if (slot.body.texture !== texture) slot.body.texture = texture;
       slot.body.width = slot.body.height = slot.shadow.width = slot.shadow.height = TILE_CANVAS;
@@ -305,13 +310,15 @@ export class PixiBoard {
         slot.body.filters = this.lockGrades[grade]; slot.grade = grade;
       }
     }
-    slot.star.visible = starred && !projectedIn3D;
+    slot.star.visible = starred && !usingCampaignLayer;
     if (slot.boosterOverlay) {
-      slot.boosterOverlay.visible = !!booster;
+      const layer = this.campaignLayer;
+      const replaced = booster && usingCampaignLayer && layer && 'root' in layer && layer.hasReplacement(booster, color);
+      slot.boosterOverlay.visible = !!booster && !replaced;
       if (booster) slot.boosterOverlay.texture = this.boosterTextures![booster];
     }
     const pose = lockPose(progress, this.reduced, this.art?.skin === 'bubbles');
-    slot.lock.visible = locked && !projectedIn3D; slot.lock.alpha = pose.alpha;
+    slot.lock.visible = locked && !usingCampaignLayer; slot.lock.alpha = pose.alpha;
     const breaking = this.session.blockerBreaks?.forId(id);
     const shell = breaking && breaking.age >= BLOCKER_STRESS_MS ? 0 : 1;
     slot.lock.alpha *= shell;
@@ -319,14 +326,14 @@ export class PixiBoard {
     const impact = blockedAge === undefined ? undefined : blockedLinePose(blockedAge, this.reduced);
     const rim = this.bandit || this.art?.skin === 'bubbles' || progress < 1 ? 0 : .6;
     const flash = impact?.flash ?? Math.max(pose.flash, rim);
-    slot.flash.visible = !projectedIn3D && locked && flash > 0; slot.flash.alpha = flash;
+    slot.flash.visible = !usingCampaignLayer && locked && flash > 0; slot.flash.alpha = flash;
     slot.flash.tint = impact ? 0x2bc8f4 : rim > pose.flash ? this.art?.skin === 'soft-penguins' ? 0x78bbda : 0xb0e2f7 : 0xffffff;
     slot.flash.scale.set(impact ? 1.04 : pose.scale);
     const stressing = breaking && breaking.age < BLOCKER_STRESS_MS;
     const context = stressing ? this.breakFx.crackStages[Math.min(2,Math.floor(breaking.age / BLOCKER_STRESS_MS * 3))] : slot.edgeContext;
     if (slot.flash.context !== context) slot.flash.context = context;
     if (stressing) {
-      slot.flash.visible = !projectedIn3D; slot.flash.alpha = .3 + .7 * breaking.age / BLOCKER_STRESS_MS;
+      slot.flash.visible = !usingCampaignLayer; slot.flash.alpha = .3 + .7 * breaking.age / BLOCKER_STRESS_MS;
       slot.flash.tint = 0xffffff; slot.flash.scale.set(1);
     } else slot.flash.alpha *= shell;
     for (let i = 0; i < slot.flecks.length; i++) {
@@ -356,15 +363,15 @@ export class PixiBoard {
     } : frame;
     const projectedTiles = projectTiles(depthFrame, this.reduced);
     const depthTiles = this.campaignLayer ? projectBaublePreview(projectedTiles, depthFrame, this.reduced) : projectedTiles;
-    const projectedIn3D = this.campaignLayer?.update(frame, depthTiles, this.parent.scale.x * this.app.renderer.resolution,
+    const usingCampaignLayer = this.campaignLayer?.update(frame, depthTiles, this.parent.scale.x * this.app.renderer.resolution,
       this.reduced, this.scores.labels(), this.session.blockerBreaks) ?? false;
-    const tiles = projectedIn3D ? depthTiles : depthFrame === frame ? projectedTiles : projectTiles(frame, this.reduced);
-    this.applyProjection(projectedIn3D ? this.campaignLayer?.projection : undefined);
-    this.boosterEffects?.update(frame.transition, this.reduced, this.projection);
-    if (this.campaignLayerSprite) this.campaignLayerSprite.visible = projectedIn3D;
-    this.scores.root.renderable = !projectedIn3D;
-    this.matchBursts.root.visible = !projectedIn3D;
-    if (!projectedIn3D) this.matchBursts.update(frame, this.reduced, this.projection);
+    const tiles = usingCampaignLayer ? depthTiles : depthFrame === frame ? projectedTiles : projectTiles(frame, this.reduced);
+    this.applyProjection(usingCampaignLayer ? this.campaignLayer?.projection : undefined);
+    this.boosterEffects?.update(frame, this.reduced, this.projection);
+    if (this.campaignLayerView) this.campaignLayerView.visible = usingCampaignLayer;
+    this.scores.root.renderable = !usingCampaignLayer;
+    this.matchBursts.root.visible = !usingCampaignLayer;
+    if (!usingCampaignLayer) this.matchBursts.update(frame, this.reduced, this.projection);
     this.perfTiles = tiles.length;
     const hint = frame.hint;
     this.hintArrow.visible = this.hintDestination.visible = !!hint;
@@ -398,10 +405,10 @@ export class PixiBoard {
     this.frozenBubble.update(frame, this.projection);
     if (tiles.length > TILE_POOL_SIZE) throw new Error('Board projection exceeded its bounded tile pool');
     for (let i = 0; i < this.pool.length; i++) {
-      if (i < tiles.length) this.tile(this.pool[i], tiles[i], potential?.includes(tiles[i].id) === true, projectedIn3D); else this.pool[i].view.visible = false;
+      if (i < tiles.length) this.tile(this.pool[i], tiles[i], potential?.includes(tiles[i].id) === true, usingCampaignLayer); else this.pool[i].view.visible = false;
     }
-    this.onFrame(this.projection);
-    this.campaignLayer?.flush();
+    this.onFrame(this.projection, this.root);
+    this.campaignLayer?.flush?.();
   }
   private updatePerf(): void {
     if (!this.perfText || this.perfElapsed < 500) return;
@@ -428,6 +435,7 @@ export class PixiBoard {
     for (const slot of this.pool) if (slot.flash.context !== slot.edgeContext) slot.flash.context = slot.edgeContext;
     this.breakFx.destroy();
     this.campaignLayer?.detach();
+    if (this.campaignLayer && 'root' in this.campaignLayer) this.campaignLayer.root.removeFromParent();
     this.root.removeAllListeners(); this.tiles.mask = null; this.matchBursts.root.mask = null; this.root.destroy({ children: true }); this.pool.length = 0;
     this.starArt.destroy();
     for (const grade of this.lockGrades) grade?.[0].destroy();

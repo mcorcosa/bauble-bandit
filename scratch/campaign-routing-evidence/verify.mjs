@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { withCampaignDomain } from '../../scripts/campaign-local.mjs';
 
 const folder = dirname(fileURLToPath(import.meta.url));
 const root = join(folder, '../..');
@@ -13,15 +14,25 @@ const recordVideo = process.argv.includes('--video');
 const software = process.argv.includes('--swiftshader');
 const routeOnly = process.argv.includes('--route-only');
 const resizeOnly = process.argv.includes('--resize-only');
+const progression = process.argv.includes('--progression');
+const expansion = process.argv.includes('--expansion');
+const manual = process.argv.includes('--manual-playtest');
 const viewport = process.argv.find(arg => arg.startsWith('--fresh='))?.split('=')[1];
 const customOrigin = process.argv.find(arg => arg.startsWith('http'));
 const servePort = process.argv.find(arg => arg.startsWith('--port='))?.split('=')[1] ?? '5187';
 const origin = customOrigin ?? ('http://' + (production ? 'bauble-routing.test' : '127.0.0.1') + ':' + servePort);
+const restrictedHost = process.argv.includes('--restricted-windows-host');
+if (restrictedHost && customOrigin) throw new Error('Use the isolated local server on restricted Windows hosts');
 const edgePath = process.env.CAMPAIGN_EDGE ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const evidenceDir = expansion ? join(folder, 'expansion-100') : folder;
+await mkdir(evidenceDir, { recursive: true });
 const profile = await mkdtemp(join(folder, 'edge-profile-'));
 const edge = spawn(edgePath, [
   '--headless=new', '--remote-debugging-port=0', '--no-first-run', '--disable-background-networking',
-  '--no-default-browser-check', '--no-proxy-server', '--host-resolver-rules=MAP bauble-routing.test 127.0.0.1',
+  '--no-default-browser-check', '--no-proxy-server',
+  '--host-resolver-rules=MAP bauble-routing.test 127.0.0.1' +
+    (restrictedHost ? ', EXCLUDE localhost, EXCLUDE 127.0.0.1, MAP * ~NOTFOUND' : ''),
+  ...(restrictedHost ? ['--no-sandbox'] : []),
   ...(software ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : []),
   '--force-device-scale-factor=1',
   '--user-data-dir=' + profile, 'about:blank',
@@ -81,6 +92,11 @@ function inspectScene() {
     controls,
     text: objects.filter(({ item }) => typeof item.text === 'string' && item.text !== '').map(({ item }) => item.text),
     labels: objects.map(({ item }) => item.label),
+    goals: objects.filter(({ item }) => item.label?.startsWith('campaign-goal:'))
+      .map(({ item }) => {
+        const bounds = item.getBounds();
+        return { label: item.label, text: item.text, left: bounds.minX, right: bounds.maxX };
+      }),
     overlayLocations: objects.filter(({ item }) => ['menu-cat-bow-tie', 'wardrobe-bow-tie'].includes(item.label))
       .map(({ item, ancestors }) => [item.label, ...ancestors]),
     board: left && right ? { x: rect.x + left.x, y: rect.y + left.y, edge: right.x - left.x } : null,
@@ -109,10 +125,10 @@ let send;
 let server;
 let network;
 const errors = [];
-const evidence = { origin, backend: software ? 'forced SwiftShader' : 'Edge default WebGL', checkpoints: [], browser: '', errors };
+const evidence = { origin, backend: software ? 'forced SwiftShader' : 'default WebGL', restrictedHost, checkpoints: [], browser: '', errors };
 try {
   if (production && !customOrigin) {
-    const build = resolve(root, 'scratch/campaign-routing-evidence/build');
+    const build = resolve(folder, expansion ? 'build-100' : 'build');
     const mimeTypes = {
       '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
       '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png',
@@ -216,7 +232,7 @@ try {
   async function capture(name) {
     await delay(150);
     const { data } = await send('Page.captureScreenshot', { format: 'png', fromSurface: true, optimizeForSpeed: true });
-    await writeFile(join(folder, name + '.png'), Buffer.from(data, 'base64'));
+    await writeFile(join(evidenceDir, name + '.png'), Buffer.from(data, 'base64'));
     return data;
   }
   async function startVideo() {
@@ -266,8 +282,9 @@ try {
   async function drag(shift, touch = false) {
     const { board } = await waitScene(view => view.board && hasControl('Pause')(view), 'playable board');
     const cell = board.edge / 6;
-    const row = shift.axis === 'row' ? shift.index : 2;
-    const column = shift.axis === 'column' ? shift.index : 2;
+    const along = Math.abs(shift.offset) < 3 ? 2 : shift.offset > 0 ? 1 : 4;
+    const row = shift.axis === 'row' ? shift.index : along;
+    const column = shift.axis === 'column' ? shift.index : along;
     const x = board.x + (column + .5) * cell;
     const y = board.y + (row + .5) * cell;
     const dx = shift.axis === 'row' ? shift.offset * cell : 0;
@@ -362,7 +379,234 @@ try {
     return retried;
   }
 
-  if (viewport) {
+  async function seedSave(save) {
+    await evaluate(`new Promise((resolve, reject) => {
+      const request = indexedDB.open('bauble-bandit-campaign');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction('campaign', 'readwrite');
+        const store = transaction.objectStore('campaign');
+        store.clear();
+        store.put(${JSON.stringify(save)}, 'current');
+        transaction.oncomplete = () => { db.close(); resolve(true); };
+        transaction.onabort = () => { db.close(); reject(transaction.error); };
+      };
+    })`);
+  }
+
+  if (expansion) {
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    const fresh = await open(320, 568);
+    assert.equal(fresh.attempt.state.level, 1);
+    assert.equal(await evaluate('typeof globalThis.campaignPlaytest'), 'undefined');
+    evidence.checkpoints.push({ step: 'Fresh standalone Level 1 at 320×568' });
+    const testDir = join(root, 'tests/domain');
+    const fixtures = JSON.parse(await readFile(join(testDir, 'campaign-winning-replays.json'), 'utf8'));
+    const old = JSON.parse(await readFile(join(testDir, 'campaign-pre-expansion-level-50.json'), 'utf8'));
+    const { openings, finaleSeed } = await withCampaignDomain(domain => {
+      const openings = Object.fromEntries([50, 51, 99, 100].map(level => [level, domain.createCampaignAttempt(level)]));
+      return { openings, finaleSeed: {
+        ...old.parked50, revision: 1800, clearedThrough: 98, levelDefinitionVersion: domain.LATE_CAMPAIGN_REVISION,
+        attempt: { id: 1800, shifts: [], state: openings[99] },
+      } };
+    });
+    const onBoard = (level, control) => waitScene(view =>
+      view.board && hasText('Level ' + level)(view) && hasControl(control)(view), 'Level ' + level + ' with ' + control);
+    const coins = 900;
+    for (const [kind, save] of Object.entries(old)) {
+      await seedSave(save);
+      await reload(hasControl('Continue'));
+      assert.deepEqual(await record(), save);
+      await click('Continue');
+      if (kind === 'active') {
+        await onBoard(50, 'Pause');
+        assert.deepEqual(await record(), old.active);
+        await click('Pause');
+        await click('Retry attempt');
+        await onBoard(50, 'Pause');
+        assert.deepEqual((await record()).attempt.state, openings[50]);
+        assert.equal((await record()).levelDefinitionVersion, old.active.levelDefinitionVersion);
+        await play(50);
+        assert.deepEqual((await record()).attempt.state, old.settled50.attempt.state);
+        await click('Next Level');
+      }
+      const scene51 = await onBoard(51, 'Pause');
+      const save51 = await record();
+      assert.deepEqual(save51.attempt.state, openings[51]);
+      assert.equal(save51.clearedThrough, 50);
+      assert.deepEqual(save51.wardrobe, old.parked50.wardrobe);
+      evidence.checkpoints.push({ step: 'Level 51 from pre-expansion ' + kind, goals: scene51.goals, saved: save51 });
+    }
+
+    function checkLayout(view) {
+      assert.equal(view.viewport.canvasWidth, 320);
+      assert.equal(view.viewport.scrollWidth, 320);
+      assert(view.board.x >= 0 && view.board.x + view.board.edge <= 320);
+      assert(view.goals.every((goal, index) => goal.left >= 0 && goal.right <= 320 &&
+        (index === 0 || view.goals[index - 1].right < goal.left)));
+    }
+
+    async function play(level) {
+      const { budget, moves } = fixtures[level - 1];
+      for (const [index, shift] of moves.entries()) {
+        await drag(shift, index === 0);
+        const left = budget - index - 1;
+        const control = index < moves.length - 1 ? 'Pause' : level === 100 ? 'Campaign Results' : 'Next Level';
+        await waitScene(view => hasControl(control)(view) && hasText(left + (left === 1 ? ' move' : ' moves'))(view),
+          'settled swipe ' + (index + 1) + ' at Level ' + level);
+        const saved = await record();
+        assert.equal(saved.attempt.state.movesRemaining, left);
+        assert.equal(saved.attempt.state.level, level);
+      }
+      const saved = await record();
+      assert.equal(saved.clearedThrough, level);
+      assert.equal(saved.attempt.state.outcome.status, 'won');
+      return saved;
+    }
+
+    checkLayout(await onBoard(51, 'Pause'));
+    await capture('l51-opening-320');
+    await drag(fixtures[50].moves[0], true);
+    await waitScene(hasText('16 moves'), 'settled first Level 51 swipe');
+    const mid51 = await record();
+    await reload(hasControl('Continue'));
+    await click('Continue');
+    await waitScene(hasText('16 moves'), 'resumed first Level 51 swipe');
+    assert.deepEqual(await record(), mid51);
+    await click('Pause');
+    await click('Retry attempt');
+    await waitScene(hasText('17 moves'), 'restored Level 51 opening');
+    assert.deepEqual((await record()).attempt.state, openings[51]);
+    await play(51);
+    await reload(hasControl('Continue'));
+    assert(hasText((coins + 20) + ' coins')(await scene()));
+    await click('Continue');
+    await onBoard(52, 'Pause');
+    evidence.checkpoints.push({ step: 'Level 51 touch, exact reload, Retry, first reward, and advancement' });
+
+    await seedSave(finaleSeed);
+    await reload(hasControl('Continue'));
+    await click('Continue');
+    checkLayout(await onBoard(99, 'Pause'));
+    await play(99);
+    await click('Next Level');
+    const final = await onBoard(100, 'Pause');
+    checkLayout(final);
+    assert.deepEqual(final.goals.map(goal => goal.label), ['campaign-goal:stars', 'campaign-goal:points']);
+    assert.equal(final.labels.filter(label => label === 'lock_overlay_ice').length, 3);
+    assert.equal(final.labels.filter(label => label === 'piece-star').length, 3);
+    assert.deepEqual((await record()).attempt.state, openings[100]);
+    await capture('l100-opening-320');
+    const won = await play(100);
+    assert(!Object.values(won.attempt.state.board.pieces).some(piece => piece.locked));
+    await click('Campaign Results');
+    await waitScene(hasText('You cleared all 100 levels.'), 'campaign results');
+    const completed = await record();
+    assert.equal(completed.clearedThrough, 100);
+    assert.equal(completed.attempt, null);
+    await capture('results-320');
+    const menu = await reload(hasControl('Campaign Results'));
+    assert(hasText('1900 coins')(menu));
+    await click('Cat Wardrobe');
+    const wardrobe = await waitScene(hasControl('Back'), 'accessible Wardrobe after the finale');
+    assert(wardrobe.overlayLocations.some(([label]) => label === 'wardrobe-bow-tie'));
+    await click('Back');
+    await click('Campaign Results');
+    await waitScene(hasText('You cleared all 100 levels.'), 'campaign results after reload');
+    assert.deepEqual(await record(), completed);
+    evidence.checkpoints.push({ step: 'Level 99 to 100, finale win, durable results, and equipped Wardrobe', won, completed });
+  } else if (progression || manual) {
+    const width = 320, height = 568;
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    const url = origin + '/' + (manual ? '?campaignPlaytest=1' : '');
+    assert.equal((await send('Page.navigate', { url })).errorText, undefined);
+    await waitScene(hasControl('Pause'), 'fresh browser campaign');
+    const levels = manual ? [35] : [16, 21, 35, 47, 49, 50];
+    const saves = await withCampaignDomain(domain => Object.fromEntries(levels.map(level => [level, {
+      version: 2, levelDefinitionVersion: domain.currentCampaignRevision(level), revision: level * 100, clearedThrough: level - 1,
+      attempt: { id: level * 100, state: domain.createCampaignAttempt(level), shifts: [] },
+      wardrobe: { bowTieOwned: true, bowTieEquipped: true }, attemptCosmeticWrites: 0,
+    }])));
+    const fixtures = JSON.parse(await readFile(join(root, 'tests/domain/campaign-winning-replays.json'), 'utf8'));
+    for (const level of levels) {
+      const { attempt } = saves[level];
+      await seedSave(saves[level]);
+      await reload(hasControl('Continue'));
+      await click('Continue');
+      const opening = await waitScene(view => hasText('Level ' + level)(view) && hasControl('Pause')(view), 'Level ' + level);
+      assert.equal(opening.viewport.scrollWidth, width);
+      assert.equal(opening.goals.length, attempt.state.goals.length);
+      assert(opening.goals.every((goal, index) => goal.left >= 0 && goal.right <= width &&
+        (index === 0 || opening.goals[index - 1].right < goal.left)));
+      const count = label => opening.labels.filter(item => item === label).length;
+      const pieces = Object.values(attempt.state.board.pieces);
+      assert.equal(count('lock_overlay_ice'), pieces.filter(piece => piece.locked).length);
+      assert.equal(count('piece-star'), pieces.filter(piece => piece.starred).length);
+      if ([16, 21, 35].includes(level)) assert(count('idle-hint-arrow'));
+      if (level === 35) assert(opening.text.includes('Match the bauble with the star badge.'));
+      if (level === 49) {
+        assert.deepEqual(opening.goals.map(goal => goal.label), ['campaign-goal:stars', 'campaign-goal:points']);
+        const scoreTarget = attempt.state.goals.find(goal => goal.kind === 'points').target;
+        assert(opening.text.includes('Points') && opening.text.includes('0/' + scoreTarget.toLocaleString('en')));
+      }
+      await capture((manual ? 'manual' : 'progression') + '-l' + level + '-320');
+      if (level === 21) {
+        const locked = attempt.state.board.cells.findIndex(id => attempt.state.board.pieces[id].locked);
+        const before = await record();
+        await drag(row(Math.floor(locked / 6), 1), true);
+        await waitScene(hasText('Frozen line. No move spent.'), 'blocked touch feedback');
+        assert.deepEqual(await record(), before);
+      }
+      const fixture = fixtures[level - 1];
+      const moves = level === 50 ? fixture.moves : fixture.moves.slice(0, 1);
+      for (const [index, shift] of moves.entries()) {
+        await drag(shift, index === 0);
+        const left = fixture.budget - 1 - index;
+        const settledControl = index === fixture.moves.length - 1 ? 'Next Level' : 'Pause';
+        await waitScene(view => hasControl(settledControl)(view) && hasText(left + (left === 1 ? ' move' : ' moves'))(view),
+          'settled swipe at Level ' + level);
+        assert.equal((await record()).attempt.state.movesRemaining, left);
+      }
+      const saved = await record();
+      if (level === 21) assert(!Object.values(saved.attempt.state.board.pieces).some(piece => piece.locked));
+      if (level === 49) {
+        await reload(hasControl('Continue'));
+        await click('Continue');
+        await waitScene(hasText((fixture.budget - 1) + ' moves'), 'exact Level 49 reload');
+        assert.deepEqual(await record(), saved);
+        await click('Pause');
+        await click('Retry attempt');
+        await waitScene(hasText(fixture.budget + ' moves'), 'retry restored Level 49');
+        assert.deepEqual((await record()).attempt.state, attempt.state);
+      }
+      if (level === 50) {
+        await capture('progression-l50-cleared-320');
+        await click('Next Level');
+        await waitScene(view => hasText('Level 51')(view) && hasControl('Pause')(view), 'Level 51 from Next Level');
+        assert.equal((await record()).clearedThrough, 50);
+      }
+      evidence.checkpoints.push({ step: 'Level ' + level + ' at 320×568', goals: opening.goals, saved });
+    }
+    if (manual) {
+      await reload(hasControl('Continue'));
+      const logs = await evaluate(`({ rows: campaignPlaytest.jsonl(), summary: campaignPlaytest.summary(),
+        exports: ['downloadAttempts', 'downloadSummary'].every(key => typeof campaignPlaytest[key] === 'function') })`);
+      const rows = logs.rows.trim().split('\n').map(line => JSON.parse(line));
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].level, 35);
+      assert(rows[0].won && logs.exports && logs.summary.mode === 'human');
+      assert.deepEqual(logs.summary.aggregates[0], {
+        level: 35, definitionRevision: 2, tuningRevision: 2, mode: 'human', attempts: 1, wins: 1, winRatio: 1,
+        movesLeftOnWins: { average: 12, min: 12, max: 12 },
+      });
+      await writeFile(join(folder, 'manual-attempts.jsonl'), logs.rows);
+      await writeFile(join(folder, 'manual-summary.json'), JSON.stringify(logs.summary, null, 2));
+      evidence.checkpoints.push({ step: 'dev playtest export after reload', summary: logs.summary });
+    } else {
+      assert.equal(await evaluate('typeof globalThis.campaignPlaytest'), 'undefined');
+    }
+  } else if (viewport) {
     const [width, height] = viewport.split('x').map(Number);
     const initial = await open(width, height);
     assert.equal(initial.revision, 1);
@@ -513,24 +757,42 @@ try {
       await capture('l5-return-from-wardrobe');
       await size(390, 680);
       await click('Continue to Level 6');
-      const end = await waitScene(hasText('Level 6'), 'Level 6 destination');
-      assert.equal(end.board, null);
-      assert.equal((await record()).attempt, null);
-      await capture('level-6');
+      const replays = JSON.parse(await readFile(join(root, 'tests/domain/campaign-winning-replays.json'), 'utf8'));
+      const { budget, moves } = replays.find(({ level }) => level === 6);
+      const playableSix = view => view.board && hasText('Level 6')(view) && hasControl('Pause')(view);
+      await waitScene(view => playableSix(view) && hasText(budget + ' moves')(view), 'playable Level 6 opening');
+      const opening = await record();
+      assert.equal(opening.clearedThrough, 5);
+      assert.equal(opening.attempt.state.level, 6);
+      assert.deepEqual(opening.attempt.state.outcome, { status: 'playing' });
+      await checkPaint('level-6');
+      await drag(moves[0]);
+      const midLevelSix = view => playableSix(view) && hasText((budget - 1) + ' moves')(view);
+      const playedSix = await waitScene(midLevelSix, 'settled Level 6 swipe');
+      const savedSix = await record();
+      assert.equal(savedSix.revision, opening.revision + 1);
+      assert.equal(savedSix.attempt.id, opening.attempt.id);
+      assert.equal(savedSix.attempt.state.movesRemaining, budget - 1);
+      assert.notEqual(savedSix.attempt.state.rng, opening.attempt.state.rng);
+      await click('Pause');
       await click('Back to menu');
-      await waitScene(hasControl('Continue'), 'back to menu');
+      await waitScene(view => hasControl('Continue')(view) && hasText('0 coins')(view), 'back to menu');
       console.log('Reached Level 6 and returned to menu. Reloading');
       const menu = await reload(hasControl('Continue'));
       assert(menu.overlayLocations.some(([name]) => name === 'menu-cat-bow-tie'));
       await capture('menu-equipped');
       await click('Continue');
-      await waitScene(hasText('Level 6'), 'persisted Level 6 destination');
+      const resumed = await waitScene(midLevelSix, 'persisted Level 6 board');
+      assert.deepEqual(resumed.text, playedSix.text);
+      assert.deepEqual(await record(), savedSix);
       evidence.checkpoints.push({ step: 'Wardrobe preview, purchase, equip, unequip, return, equipped menu reload and Level 6 reentry',
-        menuOverlay: menu.overlayLocations, saved: await record() });
+        menuOverlay: menu.overlayLocations, saved: savedSix });
     }
   }
   assert.deepEqual(errors, []);
-  await writeFile(join(folder, viewport ? 'verification-' + viewport + '.json' : resizeOnly ? 'verification-resize.json' : 'verification.json'), JSON.stringify(evidence, null, 2));
+  const report = expansion ? 'verification.json' : progression ? 'verification-progression.json' : manual ? 'verification-playtest.json' : viewport
+    ? 'verification-' + viewport + '.json' : resizeOnly ? 'verification-resize.json' : 'verification.json';
+  await writeFile(join(evidenceDir, report), JSON.stringify(evidence, null, 2));
   process.stdout.write(JSON.stringify({ browser: evidence.browser, checkpoints: evidence.checkpoints.map(item => item.step) }, null, 2) + '\n');
 } catch (error) {
   if (send) {

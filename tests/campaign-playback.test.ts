@@ -46,6 +46,22 @@ test('replays the confirmed diffs and exposes goals and outcome only on the sett
   expect(playback.replaying).toBe(false);
 });
 
+test('a presented campaign swipe eases into the same committed clear without extending the replay', () => {
+  const state = createCampaignAttempt(1);
+  const shift = { axis: 'row', index: 2, offset: 1 } as const;
+  const move = attemptCampaignShift(state, shift);
+  if (!move.accepted) throw new Error('Invalid authored move');
+  const playback = new CampaignPlayback(state, () => true, () => {});
+  const clear = vi.fn();
+  playback.observePresentation({ start: () => {}, advance: () => {}, waitingForWin: false, clear });
+  playback.replay(move, shift);
+  playback.update(32.5);
+  expect(playback.frame.preview?.offset).toBe(.15625);
+  playback.update(97.5);
+  expect(playback.frame.transition?.event.type).toBe('clear');
+  expect(clear).toHaveBeenCalledOnce();
+});
+
 test('a rejected drag returns to the same identity and reduced motion removes its rollback animation', () => {
   const state = createCampaignAttempt(2);
   const shift: Shift = { axis: 'column', index: 2, offset: -1 };

@@ -6,20 +6,20 @@ Use the migrated repository root. The verified Windows setup ran Node **24.11.1*
 node --version
 npm --version
 npm ci
-npm run dev
 ```
 
-Open the loopback URL printed by Vite. For a fixed local origin, run `npm run dev -- --port 5173 --strictPort`. For a physical-phone check on the same Wi-Fi, run `npm run dev -- --host 0.0.0.0 --port 5173 --strictPort` and use the new machine’s Wi-Fi IPv4 address and that port. The phone and the loopback URL use separate browser stores.
+Check the [shared dev server](http://127.0.0.1:5173/) first and use it for the game, local previews, and browser checks. If it is down, run `npm run dev -- --port 5173 --strictPort` from the repository root. Use a distinct browser profile for a fresh save. [Shared server rule](../../AGENTS.md)
+
+The developer tools use the same origin. [Level picker](http://127.0.0.1:5173/__dev/level-picker?level=35) · [Booster sandbox](http://127.0.0.1:5173/__dev/booster-sandbox)
 
 ```powershell
 npm run typecheck
 npm run build
-npm run preview
 npm run build:facebook
 npm test
 ```
 
-The normal build outputs `dist/`, and preview serves that build over HTTP. The Facebook build outputs `dist-facebook/`. Serve a build from a new HTTP origin or open it in a fresh profile to start with a fresh save. The [historical Pages workflow](../legacy/deploy-pages.yml) is archived outside the workflow directory. The Facebook build uses the inherited SDK entry. Set local placement IDs in `.env.facebook` using the [example](../../.env.facebook.example) if needed. Hosted configuration and release validation are separate from the local build.
+The normal build outputs `dist/`. The Facebook build outputs `dist-facebook/`. The [historical Pages workflow](../legacy/deploy-pages.yml) is archived outside the workflow directory. The Facebook build uses the inherited SDK entry. Set local placement IDs in `.env.facebook` using the [example](../../.env.facebook.example) if needed. Hosted configuration and release validation are separate from the local build.
 
 ## Winning replays
 
@@ -69,7 +69,7 @@ For the revised Levels 16–50, see the [difficulty runbook and verification](ca
 npm test -- --maxWorkers=1 tests/campaign-routing.test.ts tests/campaign-playback.test.ts tests/campaign-save.test.ts tests/campaign-wardrobe.test.ts tests/domain/campaign-levels.test.ts tests/boot.test.ts tests/play-session.test.ts tests/pixi-board.test.ts tests/platform.test.ts tests/browser-lifecycle.test.ts tests/ui-boundary.test.ts tests/text-resolution.test.ts
 ```
 
-These QA runners cover the original five-level campaign and retain their original repository-relative paths. On Windows they default to the standard Edge installation and accept `CAMPAIGN_EDGE` or `WARDROBE_EDGE` as executable overrides. The isolated production paths below match the routing runner’s inputs. Keep each run’s temporary browser storage separate from normal play.
+These historical QA runners covered the original five-level campaign. Use the isolated server recipes below only at the owner’s explicit request. On Windows the runners default to the standard Edge installation and accept `CAMPAIGN_EDGE` or `WARDROBE_EDGE` as executable overrides. The isolated production paths match the routing runner’s inputs. Keep each run’s temporary browser storage separate from normal play.
 
 ```powershell
 npm run build -- --outDir scratch/campaign-routing-evidence/build

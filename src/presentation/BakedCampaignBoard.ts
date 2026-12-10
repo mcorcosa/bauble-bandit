@@ -1,0 +1,398 @@
+import { Assets, Color, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { DEFAULT_COLORS, SIZE, type ResolutionEvent } from '../domain';
+import { BOOSTER_KINDS, type BoosterKind } from '../domain/boosters';
+import type { PlayFrame } from '../application/PlaySession';
+import { BLOCKER_STRESS_MS, type BlockerBreakPlayback } from '../application/BlockerBreakPlayback';
+import { blockedLinePose } from '../application/BlockedLinePlayback';
+import { BAUBLE_PERSPECTIVE, boardPlaneScale } from './BaubleBoardPerspective';
+import { BAUBLE_ASSETS, BAKED_CAMPAIGN_MATERIALS } from './BaubleBanditArt';
+import { BOARD_CELL as CELL, GAME_LAYOUT } from './layout';
+import { lockPose } from './lockFeedback';
+import type { TileProjection } from './playProjection';
+import type { MatchScoreLabel } from './MatchScores';
+import type { PixiCampaignBoardLayer } from './CampaignBoardLayer';
+import { bakedScoreColor, boardPoint, screenPoint, StampPose } from './BakedDepth';
+import { BakedShellBreak } from './BakedShellBreak';
+
+const EDGE = GAME_LAYOUT.board.width;
+const TRAY_SURFACE = -32;
+const CONVEYOR_DEPTH = 63;
+const SCORE_DEPTH = 104;
+const COLOR_INDEX: ReadonlyMap<string,number> = new Map(DEFAULT_COLORS.map((color,i)=>[color,i]));
+const PREVIEW_COLORS = DEFAULT_COLORS.map(color => new Color(BAKED_CAMPAIGN_MATERIALS[color].lit).toNumber());
+const GLYPHS = [...'0123456789+'];
+type AtlasFrame = { x: number; y: number; w: number; h: number };
+interface BakedManifest {
+  density: number;
+  frames: Record<string, AtlasFrame>;
+  catFrames: AtlasFrame[];
+  boosterFrames: Record<string, AtlasFrame>;
+  glyphColors: number[];
+  glyphAdvances: Record<string, number>;
+}
+
+function sameTiles(previous: readonly TileProjection[] | undefined, tiles: readonly TileProjection[]): boolean {
+  return previous?.length === tiles.length && tiles.every((tile, i) => {
+    const old = previous[i];
+    return tile.id === old.id && tile.color === old.color && tile.booster === old.booster && tile.starred === old.starred
+      && tile.locked === old.locked && tile.lockAlpha === old.lockAlpha && tile.blockedAge === old.blockedAge
+      && tile.x === old.x && tile.y === old.y && tile.alpha === old.alpha && tile.scale === old.scale
+      && tile.stretchX === old.stretchX && tile.stretchY === old.stretchY && tile.rotation === old.rotation
+      && tile.wrap?.travel === old.wrap?.travel && tile.wrap?.tuck === old.wrap?.tuck
+      && tile.wrap?.insetX === old.wrap?.insetX && tile.wrap?.insetY === old.wrap?.insetY
+      && tile.matchGlow === old.matchGlow;
+  });
+}
+
+function sameScoreLabels(previous: readonly MatchScoreLabel[], scores: readonly MatchScoreLabel[]): boolean {
+  return previous.length === scores.length && scores.every((score, i) => {
+    const old = previous[i];
+    return score.text === old.text && score.color === old.color && score.size === old.size && score.alpha === old.alpha
+      && score.x === old.x && score.y === old.y && score.scaleX === old.scaleX && score.scaleY === old.scaleY && score.rotation === old.rotation;
+  });
+}
+
+function baubleIcePose(lockProgress: number, reduced: boolean, breakAge?: number, blockedAge?: number) {
+  if (breakAge !== undefined && breakAge >= BLOCKER_STRESS_MS) return undefined;
+  const pose = lockPose(lockProgress, reduced);
+  const stress = breakAge === undefined ? 0 : breakAge / BLOCKER_STRESS_MS;
+  const blockedFlash = blockedAge === undefined ? 0 : blockedLinePose(blockedAge, reduced).flash;
+  const tremor = reduced ? 0 : .022 * Math.sin(stress * Math.PI * 3);
+  return { alpha: pose.alpha, scale: 1 + .38 * (pose.scale - 1) - tremor,
+    stress, flash: Math.max(pose.flash, blockedFlash) };
+}
+
+function frameTexture(image: Texture, rect: AtlasFrame, dynamic = false): Texture {
+  return new Texture({ source: image.source, frame: new Rectangle(rect.x, rect.y, rect.w, rect.h), dynamic });
+}
+
+function validFrame(image: Texture, frame: AtlasFrame | undefined): boolean {
+  return !!frame && [frame.x, frame.y, frame.w, frame.h].every(Number.isInteger) &&
+    frame.x >= 0 && frame.y >= 0 && frame.w > 0 && frame.h > 0 &&
+    frame.x + frame.w <= image.width && frame.y + frame.h <= image.height;
+}
+
+const boosterFrame = (kind: BoosterKind, color: string) => `booster-${kind}-${color}-2`;
+
+// A whole stamp fades into the edge and reaches zero opacity before its wrapped copy takes over.
+function wrapOcclusion(tuck: number): number {
+  const progress = Math.max(0, Math.min(1, (tuck - .30) / .59));
+  return 1 - progress * progress * (3 - 2 * progress);
+}
+
+function projectedDeck(inset: number, radius: number, color: number): Graphics {
+  const near = EDGE - inset - radius, far = inset + radius;
+  const corners = [[near, far], [near, near], [far, near], [far, far]];
+  const points = corners.flatMap(([x, y], corner) => Array.from({ length: 9 }, (_, i) => {
+    const angle = (corner - 1 + i / 8) * Math.PI / 2;
+    const point = BAUBLE_PERSPECTIVE.project(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+    return [point.x, point.y];
+  }).flat());
+  return new Graphics({ eventMode: 'none' }).poly(points).fill(color);
+}
+
+class BakedCat {
+  readonly texture: Texture;
+  private age = 0;
+  private index = 0;
+  constructor(image: Texture, private readonly frames: readonly AtlasFrame[]) {
+    this.texture = frameTexture(image, frames[0], true);
+  }
+  update(deltaMS:number,reduced:boolean):boolean {
+    this.age = reduced ? 0 : (this.age+Math.min(100,Math.max(0,deltaMS)))%7600;
+    const index=this.age>=2200&&this.age<=3380?Math.min(14,Math.max(0,Math.round((this.age-2200)*.012))):0;
+    if(index!==this.index){
+      this.index=index;
+      const {x,y,w,h}=this.frames[index];
+      this.texture.frame.set(x,y,w,h);
+      this.texture.update();
+    }
+    return true;
+  }
+  detach():void { this.age=0; this.update(0,true); }
+  destroy():void { this.texture.destroy(); }
+}
+
+class BakedSpriteBatch {
+  private readonly sprites:Sprite[]=[];
+  readonly mesh = {
+    count:0,
+    setColorAt:(index:number,color:number)=>{
+      const sprite=this.sprites[index];
+      if(this.key.startsWith('glyph-')) {
+        const texture=this.textures.get(this.key+'-'+color);
+        if(texture&&texture!==sprite.texture)sprite.texture=texture;
+      } else sprite.tint=color;
+    },
+  };
+  constructor(
+    private readonly textures:ReadonlyMap<string,Texture>,
+    private readonly layer:Container,
+    private readonly key:string,
+    private readonly density: number,
+    private readonly defaultGlyphColor: number,
+    private readonly dipped?:Container,
+  ) {}
+  add(pose:StampPose,alpha:number,color=0,glow=0,tuck=0,tilt=0,booster?:BoosterKind,id?:string):number {
+    const index=this.mesh.count++;
+    let sprite=this.sprites[index];
+    const replacement=booster && boosterFrame(booster,DEFAULT_COLORS[color]);
+    const key=replacement && this.textures.has(replacement) ? replacement : this.key==='body'
+      ? 'body-'+DEFAULT_COLORS[color]+'-'+Math.max(0,Math.min(4,Math.round(tilt/.245)+2))
+      : this.key==='ice' ? 'ice-'+Math.min(2,Math.round(glow/.45))
+      : this.key.startsWith('glyph-') ? this.key+'-'+this.defaultGlyphColor : this.key;
+    const texture=this.key.startsWith('glyph-')&&sprite?sprite.texture:this.textures.get(key)!;
+    if(!sprite){
+      sprite=this.sprites[index]=new Sprite({texture,anchor:.5,eventMode:'none'});
+    }
+    const parent=this.dipped&&tuck>.32?this.dipped:this.layer;
+    if(sprite.parent!==parent)parent.addChild(sprite);
+    if(sprite.texture!==texture)sprite.texture=texture;
+    const point = screenPoint(pose.position);
+    const glyph=this.key.startsWith('glyph-')?53:1;
+    sprite.visible=true;
+    sprite.position.set(point.x, point.y);
+    if (this.key==='shadow'||this.key==='light') sprite.rotation = 0;
+    else {
+      const axis = screenPoint(pose.atRight(10));
+      sprite.rotation = Math.atan2(axis.y - point.y, axis.x - point.x);
+    }
+    sprite.scale.set(pose.width*point.scale/(this.density*glyph),pose.height*point.scale/(this.density*glyph));
+    const occlusion=this.key==='body'?wrapOcclusion(tuck):1;
+    sprite.alpha=this.key==='shadow'?alpha*Math.max(0,Math.min(1,(351-sprite.y)/9)):alpha*occlusion;
+    sprite.tint=this.key==='body'&&tuck>0?0xcfc2bc:0xffffff;
+    if(id) sprite.label=`${id}:${key}`;
+    return index;
+  }
+  upload():void {
+    for(let i=this.mesh.count;i<this.sprites.length;i++)this.sprites[i].visible=false;
+  }
+  destroy():void { for(const sprite of this.sprites)sprite.destroy(); }
+}
+
+export async function loadBakedCampaignBoard(): Promise<() => PixiCampaignBoardLayer> {
+  const base = `${BAUBLE_ASSETS}baked/`;
+  const [manifest, board, cat, boosters] = await Promise.all([
+    fetch(base + 'manifest.json').then(async response => {
+      if (!response.ok) throw new Error('Baked campaign manifest could not load.');
+      return await response.json() as BakedManifest;
+    }),
+    Assets.load<Texture>(base + 'board.png'),
+    Assets.load<Texture>(base + 'cat.png'),
+    Assets.load<Texture>(base + 'boosters.png'),
+  ]);
+  if (!Number.isFinite(manifest?.density) || manifest.density <= 0 ||
+      manifest.catFrames?.length !== 15 || !manifest.catFrames.every(frame => validFrame(cat, frame)) ||
+      !manifest.glyphColors?.length || GLYPHS.some(glyph => !(manifest.glyphAdvances?.[glyph] > 0))) {
+    throw new Error('Invalid baked campaign manifest.');
+  }
+  const boardFrames = ['shadow', 'light', 'ice-0', 'ice-1', 'ice-2', 'ice-lock', 'star',
+    ...DEFAULT_COLORS.flatMap(color => Array.from({ length: 5 }, (_, i) => `body-${color}-${i}`)),
+    ...GLYPHS.flatMap(glyph => manifest.glyphColors.map(color => `glyph-${glyph}-${color}`))];
+  const boosterFrames = BOOSTER_KINDS.flatMap(kind => DEFAULT_COLORS.map(color => boosterFrame(kind, color)));
+  if (boardFrames.some(key => !validFrame(board, manifest.frames?.[key])) ||
+      boosterFrames.some(key => !validFrame(boosters, manifest.boosterFrames?.[key]))) {
+    throw new Error('Invalid baked campaign atlas frames.');
+  }
+  return () => {
+    const frames = new Map(boardFrames.map(key => [key, frameTexture(board, manifest.frames[key])]));
+    for (const key of boosterFrames) frames.set(key, frameTexture(boosters, manifest.boosterFrames[key]));
+    return new BakedBoard(frames, cat, manifest);
+  };
+}
+
+class BakedBoard implements PixiCampaignBoardLayer {
+  readonly root = new Container({ label: 'campaign-board-2d', eventMode: 'none' });
+  readonly projection=BAUBLE_PERSPECTIVE;
+  readonly mascot:BakedCat;
+  private readonly pose=new StampPose();
+  private readonly shadows=new Container();
+  private readonly glow=new Container();
+  private readonly dipped=new Container({label:'dipped-stamps'});
+  private readonly bodyLayer=new Container({label:'baked-stamps'});
+  private readonly iceLayer=new Container();
+  private readonly starLayer=new Container();
+  private readonly scoreLayer = new Container({ label: 'baked-score-labels' });
+  private readonly shells: BakedShellBreak;
+  private readonly body;
+  private readonly shadow;
+  private readonly previewLight;
+  private readonly ice;
+  private readonly iceLock;
+  private readonly star;
+  private readonly scoreGlyphs;
+  private readonly batches;
+  private clear?:ResolutionEvent;
+  private clearedIds = new Set<string>();
+  private earnedBoosters = new Set<string>();
+  private wasCracking = false;
+  private lastTiles?:readonly TileProjection[];
+  private lastScores:readonly MatchScoreLabel[]=[];
+  private lastIceStress=false;
+
+  constructor(private readonly textures: ReadonlyMap<string, Texture>, cat: Texture, manifest: BakedManifest) {
+    this.mascot = new BakedCat(cat, manifest.catFrames);
+    this.shells = new BakedShellBreak(textures, manifest.density);
+    const surface=projectedDeck(4,16,0xf9f0e5);
+    surface.label='cream-surface';
+    const crop=new Graphics().rect(0,0,EDGE,EDGE).fill(0xffffff);
+    this.root.addChild(surface,this.shadows,this.glow,this.dipped,this.bodyLayer,this.shells.root,this.iceLayer,this.starLayer,this.scoreLayer,crop);
+    this.root.mask=crop;
+    const batch = (layer: Container, key: string, dipped?: Container) =>
+      new BakedSpriteBatch(textures, layer, key, manifest.density, manifest.glyphColors[0], dipped);
+    this.body=batch(this.bodyLayer,'body',this.dipped);
+    this.shadow=batch(this.shadows,'shadow');
+    this.previewLight=batch(this.glow,'light');
+    this.ice=batch(this.iceLayer,'ice');
+    this.iceLock=batch(this.iceLayer,'ice-lock');
+    // The exported star already includes its rim.
+    this.star=batch(this.starLayer,'star');
+    this.scoreGlyphs=new Map(Object.entries(manifest.glyphAdvances).map(([character,advance])=>
+      [character,{advance,batch:batch(this.scoreLayer,'glyph-'+character)}]));
+    this.batches=[this.body,this.shadow,this.previewLight,this.ice,this.iceLock,this.star,
+      ...[...this.scoreGlyphs.values()].map(g=>g.batch)];
+  }
+  hasReplacement(kind: BoosterKind, color: string): boolean {
+    return this.textures.has(boosterFrame(kind,color));
+  }
+  update(frame:PlayFrame,tiles:readonly TileProjection[],_density:number,reduced:boolean,scores:readonly MatchScoreLabel[],iceBreaks?:BlockerBreakPlayback):boolean {
+    this.shells.update(frame, reduced);
+    const changedCrack = this.wasCracking !== this.shells.cracking;
+    this.wasCracking = this.shells.cracking;
+    const transition = frame.transition;
+    const clear = transition?.event.type === 'clear' && !transition.anticipation ? transition.event : undefined;
+    const changedClear = clear !== this.clear;
+    if (changedClear) {
+      this.clear = clear;
+      this.clearedIds = new Set(clear?.removed.map(piece => piece.id));
+      this.earnedBoosters = new Set(clear?.added.filter(piece => piece.booster).map(piece => piece.id));
+    }
+    const iceStress=iceBreaks?.bursts.some(burst=>burst.active&&burst.age<BLOCKER_STRESS_MS)??false;
+    if(!changedClear&&!changedCrack&&!this.lastIceStress&&!iceStress&&sameTiles(this.lastTiles,tiles)&&sameScoreLabels(this.lastScores,scores))return true;
+    this.lastIceStress=iceStress;
+    this.lastTiles=tiles;
+    this.lastScores=scores;
+    for(const {mesh} of this.batches)mesh.count=0;
+    const directSwipe = reduced ? frame.preview?.shift : undefined;
+    for (let tile of tiles) {
+      if (this.clearedIds.has(tile.id) && !tile.starred) continue;
+      if (this.shells.cracking && this.earnedBoosters.has(tile.id)) continue;
+      if (directSwipe && (directSwipe.axis === 'row' ? tile.y : tile.x) === directSwipe.index) {
+        // Direct reduced-motion dragging has no dip. Fade the stamp before its full-size edge reaches the tray crop.
+        const center = (directSwipe.axis === 'row' ? tile.x : tile.y) + .5;
+        const edge = Math.min(center, SIZE - center);
+        const opacity = (edge - .36) / .14;
+        if (opacity <= 0) continue;
+        if (opacity < 1) tile = { ...tile, alpha: tile.alpha * opacity * opacity * (3 - 2 * opacity) };
+      }
+      const cleared = this.clearedIds.has(tile.id);
+      const ice=tile.locked&&!cleared?baubleIcePose(tile.lockAlpha,reduced,iceBreaks?.forId(tile.id)?.age,tile.blockedAge):undefined;
+      this.addTile(tile,cleared,ice);
+    }
+    for(const score of scores)this.addScore(score,reduced);
+    for(const batch of this.batches)batch.upload();
+    return true;
+  }
+  detach():void { this.lastTiles=undefined;this.lastScores=[];this.clear=undefined;this.clearedIds.clear();this.shells.reset();this.mascot.detach(); }
+  destroy(): void {
+    this.shells.destroy();
+    this.root.destroy({ children: true });
+    this.mascot.destroy();
+    for (const texture of this.textures.values()) texture.destroy();
+  }
+
+  private addTile(tile:TileProjection, cleared:boolean, ice?:ReturnType<typeof baubleIcePose>):void {
+    const color = COLOR_INDEX.get(tile.color);
+    const x = (tile.x + .5) * CELL, y = (tile.y + .5) * CELL;
+    if (color === undefined || tile.alpha <= .005 || x < -CELL || x > EDGE + CELL || y < -CELL || y > EDGE + CELL) return;
+    if (tile.wrap && (x < 0 || x > EDGE || y < 0 || y > EDGE)) return;
+    const tuck = tile.wrap?.tuck ?? 0;
+    const sx = tile.scale * tile.stretchX, sy = tile.scale * tile.stretchY;
+    const glow = tile.matchGlow ?? 0;
+    const insetX = tile.wrap?.insetX ?? 0, insetY = tile.wrap?.insetY ?? 0;
+    const bentX = x + insetX * CELL, bentY = y + insetY * CELL;
+    const turn = Math.sin(Math.PI * (tile.wrap?.travel ?? 0) / 2);
+    const roll = -tile.rotation + Math.sign(insetX) * .44 * turn;
+    const dipY = bentY + (insetY < 0 ? -6 : 14) * turn ** 2;
+    const tileCenter = boardPoint(bentX, dipY, 0);
+    tileCenter.z = -tuck * CONVEYOR_DEPTH;
+    const pose = this.pose;
+    if (!cleared) {
+      pose.width = sx;
+      pose.height = sy;
+      pose.position = boardPoint(bentX + 3.5, bentY + 22, TRAY_SURFACE + 1.6);
+      this.shadow.add(pose, tile.alpha * (1 - .8 * tuck) * wrapOcclusion(tuck));
+      if (glow > .005) {
+        pose.width = pose.height = 1;
+        pose.position = boardPoint(bentX, bentY + 6, TRAY_SURFACE + 2.1);
+        const index = this.previewLight.add(pose, .47 * glow * tile.alpha);
+        this.previewLight.mesh.setColorAt(index, PREVIEW_COLORS[color]);
+      }
+      pose.position = tileCenter;
+      const insideIce = 1 - .08 * (ice?.alpha ?? 0);
+      pose.width = sx * insideIce;
+      pose.height = sy * insideIce;
+      pose.face(tileCenter);
+      pose.rotateX(Math.sign(insetY) * .49 * turn);
+      pose.rotateZ(roll);
+      this.body.add(pose, tile.alpha, color, glow, tuck, Math.sign(insetY) * .49 * turn, tile.booster, tile.id);
+      if (ice) {
+        pose.face(tileCenter);
+        pose.rotateX(.21);
+        pose.rotateY(-.22);
+        pose.rotateZ(roll);
+        pose.width = sx * ice.scale;
+        pose.height = sy * ice.scale;
+        this.ice.add(pose, tile.alpha * ice.alpha, ice.stress, ice.flash);
+        const z = tileCenter.z + 36;
+        pose.position = boardPoint(bentX + 18 * sx, dipY + 17 * sy, z);
+        pose.face(pose.position);
+        pose.width = pose.height = tile.scale * boardPlaneScale(z);
+        this.iceLock.add(pose, tile.alpha * ice.alpha);
+      }
+    }
+    if (tile.starred) {
+      const c = Math.cos(roll), s = -Math.sin(roll);
+      const screen = screenPoint(tileCenter);
+      const { scale } = this.projection.project(bentX, dipY);
+      const badge = this.projection.unproject(screen.x + 18 * scale * (sx * c + sy * s),
+        screen.y + 18 * scale * (sx * s - sy * c));
+      const z = tileCenter.z + 44.2 * (1 - tuck);
+      pose.position = boardPoint(badge.x, badge.y, z);
+      pose.face(pose.position);
+      pose.rotateZ(roll);
+      pose.width = sx * boardPlaneScale(z);
+      pose.height = sy * boardPlaneScale(z);
+      this.star.add(pose, tile.alpha * wrapOcclusion(tuck), 0, 0, tuck);
+    }
+  }
+
+  private addScore(score:MatchScoreLabel, reduced:boolean):void {
+    const glyphs = Array.from(score.text, character => this.scoreGlyphs.get(character)!);
+    const advance = glyphs.reduce((width, glyph) => width + glyph.advance, 0);
+    const anchor = this.projection.project(score.x, score.y);
+    const left = this.projection.project(0, score.y).x;
+    const right = this.projection.project(EDGE, score.y).x;
+    const size = Math.min(score.size * 1.12, (right - left - 12) / (advance * score.scaleX));
+    const halfWidth = advance * size * score.scaleX / 2 + 5;
+    const x = Math.max(left + halfWidth, Math.min(right - halfWidth, anchor.x));
+    const point = this.projection.unproject(x, anchor.y);
+    const scoreCenter = boardPoint(point.x, point.y, SCORE_DEPTH);
+    const pose = this.pose;
+    pose.face(scoreCenter);
+    pose.rotateZ(-score.rotation);
+    pose.rotateX(-.20);
+    pose.rotateY(reduced ? -.23 : -.33 - score.rotation);
+    const em = size * boardPlaneScale(SCORE_DEPTH) / anchor.scale;
+    pose.width = em * score.scaleX;
+    pose.height = em * score.scaleY;
+    const color = bakedScoreColor(score.color);
+    let cursor = -advance / 2;
+    for (const glyph of glyphs) {
+      pose.position = pose.atRight(cursor * pose.width, scoreCenter);
+      const index = glyph.batch.add(pose, score.alpha);
+      glyph.batch.mesh.setColorAt(index, color);
+      cursor += glyph.advance;
+    }
+  }
+}

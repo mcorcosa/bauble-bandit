@@ -5,7 +5,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DEFAULT_COLORS } from '../domain';
-import { BAUBLE_MATERIALS, paintBaubleMarking } from './BaubleBanditArt';
+import { BAUBLE_MATERIALS, BAKED_CAMPAIGN_MATERIALS, paintBaubleMarking, type BaublePalette } from './BaubleBanditArt';
 import { COLLECTIBLE_STAR_POINTS } from './CollectibleStarArt';
 
 const RADIUS = 23.8;
@@ -13,6 +13,18 @@ export const BAUBLE_BODY_Y = -1.4;
 export const BAUBLE_TRAY_DEPTH = 8;
 const PAINT_SCALE = 2.31;
 const TAU = Math.PI * 2;
+
+const CERAMIC_MATERIALS: BaublePalette = {
+  red: { ...BAKED_CAMPAIGN_MATERIALS.red, body: 0xc7153b, paint: '#ff617d' },
+  orange: { ...BAKED_CAMPAIGN_MATERIALS.orange, body: 0xeb6818, paint: '#ffb076' },
+  yellow: { ...BAKED_CAMPAIGN_MATERIALS.yellow, body: 0xfab91d, paint: '#ffdf78' },
+  green: { ...BAKED_CAMPAIGN_MATERIALS.green, body: 0x3e8034, paint: '#a1cd75' },
+  blue: { ...BAKED_CAMPAIGN_MATERIALS.blue, body: 0x2d6daa, paint: '#78addb' },
+  purple: { ...BAKED_CAMPAIGN_MATERIALS.purple, body: 0x994879, paint: '#ce91b7' },
+  cyan: { ...BAKED_CAMPAIGN_MATERIALS.cyan, body: 0x22a29a, paint: '#8bddda' },
+  pink: { ...BAKED_CAMPAIGN_MATERIALS.pink, body: 0xf49bc0, paint: '#ffd0e1' },
+  gray: { ...BAKED_CAMPAIGN_MATERIALS.gray, body: 0x6c7277, paint: '#cbc7bd' },
+};
 
 function paintCanvas(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = DOMAdapter.get().createCanvas(width, height);
@@ -24,24 +36,56 @@ function paintCanvas(width: number, height: number, paint: (ctx: CanvasRendering
   return texture;
 }
 
-export function baublePaintAtlas() {
+export function roundBaublePaintAtlas() {
+  return baublePaintAtlas(CERAMIC_MATERIALS, true);
+}
+
+export function baublePaintAtlas(materials: BaublePalette = BAUBLE_MATERIALS, ceramic = false) {
   return paintCanvas(384, 384, ctx => {
     DEFAULT_COLORS.forEach((color, i) => {
-      const material = BAUBLE_MATERIALS[color];
+      const material = materials[color];
       ctx.save();
       ctx.translate(i % 3 * 128, Math.floor(i / 3) * 128);
       ctx.beginPath();
       ctx.rect(0, 0, 128, 128);
       ctx.clip();
-      ctx.fillStyle = `#${material.body.toString(16).padStart(6, '0')}`;
+      const bodyColor = `#${material.body.toString(16).padStart(6, '0')}`;
+      ctx.fillStyle = bodyColor;
       ctx.fillRect(0, 0, 128, 128);
-      paintBaubleMarking(ctx, material);
+      paintBaubleMarking(ctx, material, ceramic);
+      if (ceramic) paintCeramicHighlight(ctx);
       // The cap and the inside of a broken shell sample an unprinted patch.
-      ctx.fillStyle = material.lit;
+      ctx.fillStyle = ceramic ? bodyColor : material.lit;
       ctx.fillRect(4, 4, 16, 16);
+      if (ceramic) {
+        ctx.save();
+        ctx.translate(11, 6);
+        ctx.scale(1, .34);
+        const capLight = ctx.createRadialGradient(0, 0, 0, 0, 0, 7);
+        capLight.addColorStop(0, 'rgba(255,255,255,.70)');
+        capLight.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = capLight;
+        ctx.fillRect(-7, -7, 14, 14);
+        ctx.restore();
+      }
       ctx.restore();
     });
   });
+}
+
+function paintCeramicHighlight(ctx: CanvasRenderingContext2D): void {
+  ctx.save();
+  ctx.translate(38, 37);
+  ctx.rotate(-.56);
+  ctx.scale(1, .47);
+  const reflection = ctx.createRadialGradient(0, 0, 0, 0, 0, 23);
+  reflection.addColorStop(0, 'rgba(255,255,255,.74)');
+  reflection.addColorStop(.24, 'rgba(255,255,255,.52)');
+  reflection.addColorStop(.61, 'rgba(255,255,255,.15)');
+  reflection.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = reflection;
+  ctx.fillRect(-23, -23, 46, 46);
+  ctx.restore();
 }
 
 export function baubleContactPaint() {
@@ -75,13 +119,25 @@ function paintU(x: number): number { return (64 + x * PAINT_SCALE) / 128; }
 function paintV(y: number): number { return 1 - (68 - y * PAINT_SCALE) / 128; }
 
 export function baubleGeometry(): BufferGeometry {
-  const body = new SphereGeometry(RADIUS, 24, 16);
+  return withBaubleCap(new SphereGeometry(RADIUS, 24, 16));
+}
+
+/** Smooth ceramic authoring mesh at the original radius. */
+export function roundBaubleGeometry(): BufferGeometry {
+  return withBaubleCap(new SphereGeometry(RADIUS, 64, 40), true);
+}
+
+function withBaubleCap(body: BufferGeometry, ceramic = false): BufferGeometry {
   const { position, uv } = body.attributes;
   for (let i = 0; i < position.count; i++) uv.setXY(i, paintU(position.getX(i)), paintV(position.getY(i)));
   body.translate(0, BAUBLE_BODY_Y, 0);
   const capProfile = [[0, -3.2], [6.8, -3.2], [8, -2.35], [8.25, -1.2], [8.2, 1.4], [7.6, 2.55], [6.4, 3.15], [0, 3.15]];
-  const cap = new LatheGeometry(capProfile.map(([x, y]) => new Vector2(x, y)), 16);
-  for (let i = 0; i < cap.attributes.uv.count; i++) cap.attributes.uv.setXY(i, 12 / 128, 1 - 12 / 128);
+  const cap = new LatheGeometry(capProfile.map(([x, y]) => new Vector2(x, y)), ceramic ? 40 : 16);
+  for (let i = 0; i < cap.attributes.uv.count; i++) {
+    const u = ceramic ? 12 + cap.attributes.position.getX(i) * .8 : 12;
+    const v = ceramic ? 12 - cap.attributes.position.getY(i) * 1.7 : 12;
+    cap.attributes.uv.setXY(i, u / 128, 1 - v / 128);
+  }
   cap.rotateX(.31);
   cap.translate(0, 22.7, 5);
   const geometry = mergeGeometries([body, cap]);

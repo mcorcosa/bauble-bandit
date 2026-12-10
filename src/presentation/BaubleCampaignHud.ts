@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { CampaignAttempt } from '../domain';
 import { PUBLIC_TITLE } from '../branding';
+import { baubleGoalTexture } from './BaubleBanditArt';
 import { BANDIT_FONT, banditVignette } from './BaubleBanditHud';
 import { BANDIT_CREAM, BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
 import { CollectibleStarArt } from './CollectibleStarArt';
@@ -8,7 +9,7 @@ import { campaignUiPanel, campaignUiX } from './BaubleCampaignPerspective';
 import type { BoardProjection } from './BaubleBoardPerspective';
 import type { BrandArt } from './BrandArt';
 import { PENGUIN_TEXTURES, type PolarArt } from './PolarArt';
-import type { CampaignCatLayer } from './BanditCatLayer';
+import type { CampaignCatLayer } from './CampaignBoardLayer';
 
 const pointsFormat = new Intl.NumberFormat('en');
 const COMPLETE_GREEN = 0x286b38;
@@ -85,7 +86,15 @@ export class BaubleCampaignHud {
       if (kind === 'points') {
         pointsLabel = this.root.addChild(caption('Points', center, 169, 12));
       } else {
-        icon = color ? art.sprite(PENGUIN_TEXTURES[color], 33) : starArt!.create(13);
+        const texture = color && baubleGoalTexture(art, color);
+        if (texture) {
+          const sprite = new Sprite({ texture, anchor: .5, label: PENGUIN_TEXTURES[color], eventMode: 'none' });
+          sprite.width = sprite.height = 33;
+          this.root.once('destroyed', () => texture.destroy());
+          icon = sprite;
+        } else {
+          icon = color ? art.sprite(PENGUIN_TEXTURES[color], 33) : starArt!.create(13);
+        }
         icon.position.set(itemX, 178);
         this.root.addChild(icon);
       }
@@ -102,6 +111,8 @@ export class BaubleCampaignHud {
     if (this.cat3D) this.cat3D.visible = visible;
     this.catFallback.visible = !visible;
   }
+
+  get checklistSlots() { return this.goalViews; }
 
   private drawPanels(): void {
     const projection = this.projection;

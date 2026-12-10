@@ -40,6 +40,20 @@ test('rapid multi-cell and reversed swipes catch up to the exact input within th
   expect(motion.offset).toBe(0);
 });
 
+test('a baked swipe approaches the target smoothly within the original time cap', () => {
+  const motion = new BaubleSwipeMotion(true);
+  motion.follow(4);
+  motion.advance(40);
+  expect(motion.offset).toBe(1.75);
+  motion.follow(-3);
+  expect(motion.offset).toBe(1.75);
+  motion.advance(159);
+  expect(motion.catchingUp).toBe(true);
+  expect(motion.offset).toBeGreaterThan(-3);
+  motion.advance(1);
+  expect(motion.offset).toBe(-3);
+});
+
 test.each(['row', 'column'] as const)('a wrapped 3D %s tucks at both edges and is whole when settled', axis => {
   const shift = { axis, index: 0, offset: 1 };
   const id = board.cells[axis === 'row' ? 5 : 30];

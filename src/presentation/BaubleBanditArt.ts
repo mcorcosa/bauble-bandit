@@ -1,4 +1,4 @@
-import { Assets, DOMAdapter, Texture } from 'pixi.js';
+import { Assets, DOMAdapter, Rectangle, Texture } from 'pixi.js';
 import { DEFAULT_COLORS } from '../domain';
 import { PENGUIN_TEXTURES, PolarArt, type AssetSpec } from './PolarArt';
 
@@ -16,8 +16,49 @@ export const BAUBLE_MATERIALS = {
   gray:   { body: 0x6a7477, lit: '#929c9f', shade: '#454c4e', paint: '#b9bdbd', marking: 'diamonds' },
 } as const satisfies Record<typeof DEFAULT_COLORS[number], { body: number; lit: string; shade: string; paint: string; marking: string }>;
 
-type Material = typeof BAUBLE_MATERIALS[keyof typeof BAUBLE_MATERIALS];
+type BaubleColor = keyof typeof BAUBLE_MATERIALS;
+type Material = { body: number; lit: string; shade: string; paint: string;
+  marking: typeof BAUBLE_MATERIALS[BaubleColor]['marking'] };
+export type BaublePalette = Readonly<Record<BaubleColor, Material>>;
+export const BAKED_CAMPAIGN_MATERIALS: BaublePalette = {
+  ...BAUBLE_MATERIALS,
+  red: { ...BAUBLE_MATERIALS.red, body: 0xb80f3b, lit: '#e94568', shade: '#820d35', paint: '#e84a71' },
+  pink: { ...BAUBLE_MATERIALS.pink, body: 0xee9bc2, lit: '#ffd0e8', shade: '#c56599', paint: '#ffcee3' },
+};
+export const bakedCampaignMaterial = (color: string) => BAKED_CAMPAIGN_MATERIALS[color as BaubleColor];
 export const BAUBLE_COLORS = Object.fromEntries(DEFAULT_COLORS.map(color => [color, BAUBLE_MATERIALS[color].body]));
+
+type AtlasFrame = { x: number; y: number; w: number; h: number };
+type GoalAtlas = { board: Texture; frames: Record<string, AtlasFrame> };
+const goalAtlases = new WeakMap<PolarArt, GoalAtlas>();
+
+async function loadGoalAtlas(): Promise<GoalAtlas> {
+  const base = BAUBLE_ASSETS + 'baked/';
+  const [board, manifest] = await Promise.all([
+    Assets.load<Texture>(base + 'board.png'),
+    fetch(base + 'manifest.json').then(response => {
+      if (!response.ok) throw new Error('Baked campaign manifest could not load.');
+      return response.json() as Promise<{ frames: GoalAtlas['frames'] }>;
+    }),
+  ]);
+  return { board, frames: manifest.frames };
+}
+
+/** The HUD owns the frame view. Assets continues to own the shared atlas source. */
+export function baubleGoalTexture(art: PolarArt, color: string): Texture | undefined {
+  const atlas = goalAtlases.get(art);
+  const frame = atlas?.frames?.[`body-${color}-2`];
+  if (!atlas || !frame || ![frame.x, frame.y, frame.w, frame.h].every(Number.isInteger) ||
+      frame.x < 0 || frame.y < 0 || frame.w < 2 || frame.h < 2 ||
+      frame.x + frame.w > atlas.board.width || frame.y + frame.h > atlas.board.height) return;
+  // Trim the stamp's conveyor clearance to fill the existing objective slot.
+  const size = Math.floor(Math.min(frame.w, frame.h) * .78);
+  return new Texture({
+    source: atlas.board.source,
+    frame: new Rectangle(frame.x + Math.floor((frame.w - size) / 2),
+      frame.y + Math.floor((frame.h - size) / 2), size, size),
+  });
+}
 
 const BODY_X = 64, BODY_Y = 68, RX = 57, RY = 56;
 const TAU = Math.PI * 2;
@@ -27,34 +68,34 @@ function ellipse(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number
   ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
 }
 
-export function paintBaubleMarking(ctx: CanvasRenderingContext2D, { marking, paint }: Material): void {
+export function paintBaubleMarking(ctx: CanvasRenderingContext2D, { marking, paint }: Material, ceramic = false): void {
   ctx.fillStyle = ctx.strokeStyle = paint;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 7;
+  ctx.lineWidth = ceramic ? 10 : 7;
   switch (marking) {
     case 'rings':
-      ellipse(ctx, 64, 67, 29, 29);
+      ellipse(ctx, 64, 67, ceramic ? 30.5 : 29, ceramic ? 30.5 : 29);
       ctx.stroke();
-      ellipse(ctx, 64, 67, 8.5, 8.5);
+      ellipse(ctx, 64, 67, ceramic ? 9.5 : 8.5, ceramic ? 9.5 : 8.5);
       ctx.fill();
       break;
     case 'wave':
-      ctx.lineWidth = 8.5;
+      ctx.lineWidth = ceramic ? 11.5 : 8.5;
       ctx.beginPath();
       ctx.moveTo(-2, 65);
       ctx.bezierCurveTo(48, 108, 78, 35, 132, 66);
       ctx.stroke();
       break;
     case 'zigzag':
-      ctx.lineJoin = 'miter';
+      ctx.lineJoin = ceramic ? 'round' : 'miter';
       ctx.beginPath();
       ctx.moveTo(15, 75);
       for (let peak = 1; peak <= 6; peak++) ctx.lineTo(15 + peak * 16.3, peak % 2 ? 59 : 75);
       ctx.stroke();
       break;
     case 'bands':
-      ctx.lineWidth = 7.5;
+      ctx.lineWidth = ceramic ? 10 : 7.5;
       for (const y of [76, 94]) {
         ctx.beginPath();
         ctx.moveTo(-5, y + 15);
@@ -66,15 +107,25 @@ export function paintBaubleMarking(ctx: CanvasRenderingContext2D, { marking, pai
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
         const angle = i * Math.PI / 5 - Math.PI / 2;
-        const radius = i % 2 ? 13.5 : 27;
+        const radius = i % 2 ? (ceramic ? 16.5 : 13.5) : (ceramic ? 32 : 27);
         ctx.lineTo(64 + Math.cos(angle) * radius, 68 + Math.sin(angle) * radius);
       }
       ctx.closePath();
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = ceramic ? 4 : 2.5;
       ctx.fill();
       ctx.stroke();
       break;
     case 'petals':
+      if (ceramic) {
+        ctx.lineWidth = 15;
+        ctx.beginPath();
+        ctx.moveTo(48, 51);
+        ctx.lineTo(80, 83);
+        ctx.moveTo(80, 51);
+        ctx.lineTo(48, 83);
+        ctx.stroke();
+        break;
+      }
       for (let i = 0; i < 4; i++) {
         ctx.save();
         ctx.translate(64, 67);
@@ -87,25 +138,27 @@ export function paintBaubleMarking(ctx: CanvasRenderingContext2D, { marking, pai
       ctx.fill();
       break;
     case 'dots':
-      for (const [x, y] of [[64, 51], [43, 67], [85, 67], [64, 83]]) {
-        ellipse(ctx, x, y, 7.5, 7.5);
+      for (const [dx, dy] of [[0, -16], [-21, 0], [21, 0], [0, 16]]) {
+        const radius = ceramic ? 9 : 7.5;
+        ellipse(ctx, 64 + dx * (ceramic ? 1.07 : 1), 67 + dy * (ceramic ? 1.13 : 1), radius, radius);
         ctx.fill();
       }
       break;
     case 'scallops':
-      ctx.lineWidth = 6.5;
+      ctx.lineWidth = ceramic ? 10 : 6.5;
       ctx.beginPath();
       ctx.moveTo(-4, 67);
       for (let x = -4; x < 132; x += 34) ctx.quadraticCurveTo(x + 17, 89, x + 34, 67);
       ctx.stroke();
       break;
     case 'diamonds':
-      for (const x of [39, 64, 89]) {
-        const radius = x === 64 ? 10.5 : 9;
+      for (const x of ceramic ? [36, 64, 92] : [39, 64, 89]) {
+        const radius = ceramic ? 11.75 : (x === 64 ? 10.5 : 9);
+        const height = radius * (ceramic ? 1.12 : 1.28);
         ctx.beginPath();
-        ctx.moveTo(x, 68 - radius * 1.28);
+        ctx.moveTo(x, 68 - height);
         ctx.lineTo(x + radius, 68);
-        ctx.lineTo(x, 68 + radius * 1.28);
+        ctx.lineTo(x, 68 + height);
         ctx.lineTo(x - radius, 68);
         ctx.closePath();
         ctx.fill();
@@ -199,10 +252,13 @@ function paintLock(ctx: CanvasRenderingContext2D): void {
 }
 
 /** Canvas art is painted once into the existing tile texture contract. */
-export async function loadBaubleBanditArt(): Promise<PolarArt> {
+export async function loadBaubleBanditArt(materials: BaublePalette = BAUBLE_MATERIALS): Promise<PolarArt> {
   const files = { companion_bandit: 'cat.webp', bandit_tree: 'tree.webp' };
-  const entries = await Promise.all(Object.entries(files).map(async ([id, file]) =>
-    [id, file, await Assets.load<Texture>(BAUBLE_ASSETS + file)] as const));
+  const [entries, goalAtlas] = await Promise.all([
+    Promise.all(Object.entries(files).map(async ([id, file]) =>
+      [id, file, await Assets.load<Texture>(BAUBLE_ASSETS + file)] as const)),
+    materials === BAKED_CAMPAIGN_MATERIALS ? loadGoalAtlas().catch(() => undefined) : undefined,
+  ]);
   const specs: AssetSpec[] = [];
   const textures: Record<string, Texture> = {};
   const owned: Texture[] = [];
@@ -221,8 +277,10 @@ export async function loadBaubleBanditArt(): Promise<PolarArt> {
     owned.push(texture);
     register(id, `procedural:${id}`, texture);
   };
-  for (const color of DEFAULT_COLORS) paint(PENGUIN_TEXTURES[color], ctx => paintBauble(ctx, BAUBLE_MATERIALS[color]));
+  for (const color of DEFAULT_COLORS) paint(PENGUIN_TEXTURES[color], ctx => paintBauble(ctx, materials[color]));
   paint('tile_shadow_soft', paintShadow);
   paint('lock_overlay_ice', paintLock);
-  return new PolarArt({ version: 1, nominalDensity: 3, assets: specs }, textures, 'bauble-bandit', false, owned);
+  const art = new PolarArt({ version: 1, nominalDensity: 3, assets: specs }, textures, 'bauble-bandit', false, owned);
+  if (goalAtlas) goalAtlases.set(art, goalAtlas);
+  return art;
 }
