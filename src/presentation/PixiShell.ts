@@ -36,6 +36,7 @@ import { BaubleBanditHud, BANDIT_FONT, banditVignette } from './BaubleBanditHud'
 import { BANDIT_CAMPAIGN_LAYOUT, BANDIT_CREAM, BANDIT_INK, BANDIT_LAYOUT, BANDIT_PAPER, BANDIT_TEAL } from './BaubleBanditLayout';
 
 import { BaubleCampaignHud } from './BaubleCampaignHud';
+import { campaignBoosterTray, campaignTopControls, loadTrayArt } from './BaubleBoosterTray';
 import { loadCampaignEvergreen } from './BaubleCampaignEvergreen';
 import { BaubleCampaignResult } from './BaubleCampaignResult';
 import { BAUBLE_WARDROBE_SIZE, BaubleWardrobe, createWardrobeMenuCat } from './BaubleWardrobe';
@@ -54,6 +55,7 @@ export class PixiShell implements Shell, CampaignShell {
   private campaignLayer?: CampaignBoardLayer | null;
   private createCampaignLayer?: () => CampaignBoardLayer | undefined;
   private createCampaignEvergreen?: () => Container;
+  private trayArt?: Awaited<ReturnType<typeof loadTrayArt>>;
   private warmHud?: WarmMorningHud;
   private scoreHud?: ScoreHud;
   private progressionHud?: ProgressionHud;
@@ -146,12 +148,14 @@ export class PixiShell implements Shell, CampaignShell {
           const bandit = this.selectedSkin === 'bauble-bandit' ? this.prepareBandit() : Promise.resolve();
           const campaign = this.createCampaignLayer ? undefined : this.loadCampaignLayer?.();
           const evergreen = this.loadCampaignLayer && !this.createCampaignEvergreen ? loadCampaignEvergreen() : undefined;
-          const [art, createCampaignLayer, createCampaignEvergreen] = await Promise.all([
-            legacy, campaign, evergreen, preloadScoreFont(), branding, artwork, bandit,
+          const [art, createCampaignLayer, createCampaignEvergreen, trayArt] = await Promise.all([
+            legacy, campaign, evergreen, this.loadCampaignLayer && !this.trayArt ? loadTrayArt() : undefined,
+            preloadScoreFont(), branding, artwork, bandit,
           ]);
           if (!isCurrent()) return;
           if (createCampaignLayer) this.createCampaignLayer = createCampaignLayer;
           if (createCampaignEvergreen) this.createCampaignEvergreen = createCampaignEvergreen;
+          if (trayArt) this.trayArt = trayArt;
           this.penguinArt = art;
           if (this.selectedSkin === 'soft-penguins') await this.prepareSoft();
           if (isCurrent()) { this.applySkin(); resolve(); }
@@ -419,7 +423,7 @@ export class PixiShell implements Shell, CampaignShell {
     const baked = this.campaignLayer && 'root' in this.campaignLayer;
     if (baked && this.createCampaignEvergreen) this.content.addChild(this.createCampaignEvergreen());
     const { playback } = view;
-    const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, this.campaignLayer?.mascot);
+    const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, this.campaignLayer?.mascot, view.bowTieEquipped);
     const feedback = baked ? new CollectionFeedback(hud.checklistSlots, this.reducedMotion) : undefined;
     const footer = new Container({ label: 'campaign-controls' });
     this.content.addChild(hud.root);
@@ -449,7 +453,8 @@ export class PixiShell implements Shell, CampaignShell {
       feedback?.draw(board);
       if (lastAttempt === playback.state && (result || lastProjection === projection) && lastControls?.busy === controls.busy && lastControls.error === controls.error
         && lastControls.notice === controls.notice && lastControls.unlocked === controls.unlocked
-        && lastControls.coinBalance === controls.coinBalance) return;
+        && lastControls.coinBalance === controls.coinBalance
+        && lastControls.shop === controls.shop && lastControls.stock === controls.stock) return;
       lastAttempt = playback.state;
       lastControls = controls;
       lastProjection = projection;
@@ -481,29 +486,28 @@ export class PixiShell implements Shell, CampaignShell {
     const status = (message: string) => {
       const text = this.label(message, statusY, BANDIT_INK, 16, footer);
       if (projection) text.style.wordWrapWidth = campaignUiX(projection, 366, statusY) - campaignUiX(projection, 24, statusY);
+      if (outcome.status === 'playing') {
+        text.style.lineHeight = 18;
+        // Longer opening cues wrap. Keep the final line above the booster medallions.
+        text.y = Math.min(statusY, 595 - text.height);
+      }
     };
     const action = (label: string, x: number, width: number, run: () => void, secondary = false) =>
       this.button(label, controlsY, run, { x, y: controlsY, width, height: 48 }, footer, undefined, false, secondary, projection);
-    if (controls.busy) {
-      status(view.playback.replaying ? '' : 'Saving campaign…');
-    } else if (controls.error) {
+    if (controls.error) {
       status(controls.error);
       action('Retry save', 35, 320, view.retrySave);
     } else if (outcome.status === 'retry') {
       status(outcome.reason === 'out-of-moves' ? 'Out of moves' : 'No matches available');
       action('Retry', 35, 320, view.retryAttempt);
     } else {
-      status(controls.notice ?? campaignOpeningCue(view.playback.state)?.message ?? 'Slide a row or column.');
-      action('Pause', 16, 85, () => {
+      status(controls.busy ? (view.playback.replaying ? '' : 'Saving campaign…') : controls.notice ??
+        campaignOpeningCue(view.playback.state)?.message ?? 'Slide a row or column.');
+      campaignTopControls(footer, () => {
         this.playView?.cancelInput();
         view.pause();
-      }, true);
-      const soundLabel = () => this.sound.enabled ? 'Sound on' : 'Sound off';
-      const sound = action(soundLabel(), 264, 110, () => {
-        this.sound.toggle();
-        sound.label = 'control:' + soundLabel();
-        (sound.getChildByLabel('control-caption') as Text).text = soundLabel();
-      }, true);
+      }, () => this.sound.enabled, () => this.sound.toggle(), !controls.busy && !controls.shop);
+      campaignBoosterTray(footer, view, controls, this.trayArt ?? this.campaignBoosterTextures, this.textResolution);
     }
   }
 
@@ -843,6 +847,7 @@ export class PixiShell implements Shell, CampaignShell {
     this.warmHud?.destroy(); this.warmHud = undefined; this.sound.destroy();
     this.destroyed = true; this.pausedScores?.scores.destroy(); this.pausedScores = undefined;
     this.playView?.destroy(); this.campaignLayer?.destroy(); this.app.renderer.off('resize', this.resized);
+    if (this.trayArt) for (const texture of Object.values(this.trayArt)) texture.destroy();
     this.app.renderer.runners?.resolutionChange.remove(this);
     this.content.destroy({ children: true }); this.bubbleArt?.destroy(); this.softArt?.destroy(); this.banditArt?.destroy(); this.brandArt?.destroy();
   }

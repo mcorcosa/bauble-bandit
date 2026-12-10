@@ -35,16 +35,18 @@ async function swipeColumn(playback: CampaignPlayback, column: number, offset: n
 }
 
 describe('dev level picker', () => {
-  it('lists every current level and flags the 37 levels with a live star goal', () => {
+  it('lists all 200 levels and marks the existing and new star levels', () => {
     expect(pickerLevels.map(({ level }) => level)).toEqual(Array.from({ length: LAST_CAMPAIGN_LEVEL }, (_, index) => index + 1));
-    expect(pickerLevels.filter(({ hasStars }) => hasStars).map(({ level }) => level)).toEqual(starLevels);
+    expect(pickerLevels.filter(({ level, hasStars }) => level <= 100 && hasStars).map(({ level }) => level)).toEqual(starLevels);
+    expect(pickerLevels.filter(({ level, hasStars }) => level > 100 && hasStars)).toHaveLength(50);
   });
 
-  it.each([['', 1], ['?level=1', 1], ['?level=35', 35], ['?level=100', 100]])('selects %s as level %s', (query, level) => {
+  it.each([['', 1], ['?level=1', 1], ['?level=35', 35], ['?level=100', 100], ['?level=101', 101],
+    ['?level=199', 199], ['?level=200', 200]])('selects %s as level %s', (query, level) => {
     expect(selectedPracticeLevel(query)).toBe(level);
   });
 
-  it.each(['?&&', '?level=', '?level', '?level=0', '?level=-1', '?level=101', '?level=035', '?level=35.0', '?level=3.5e1',
+  it.each(['?&&', '?level=', '?level', '?level=0', '?level=-1', '?level=201', '?level=035', '?level=35.0', '?level=3.5e1',
     '?level=+35', '?level=%FF', '?level=Infinity', '?level=35&level=35', '?level=35&level=100', '?Level=35',
     '?level=35&campaignPlaytest=1'])('rejects invalid selection %s', query => {
     expect(selectedPracticeLevel(query)).toBeUndefined();
@@ -88,18 +90,22 @@ describe('dev level picker', () => {
     expect(restarted.board().playback.state).toEqual(opening);
   });
 
-  it('opens the actual Level 1 and Level 100 attempts, including both finale targets', async () => {
+  it('opens actual attempts at Level 1, the extension entry, and both finales', async () => {
     const first = practice(1);
-    const last = practice(100);
-    await Promise.all([first.boot.run(), last.boot.run()]);
+    const originalFinale = practice(100);
+    const extensionEntry = practice(101);
+    const currentFinale = practice(200);
+    await Promise.all([first.boot.run(), originalFinale.boot.run(), extensionEntry.boot.run(), currentFinale.boot.run()]);
     expect(first.board().playback.state).toEqual(createCampaignAttempt(1));
     expect(first.board().controls().unlocked).toBe(false);
-    const finale = last.board().playback.state;
+    const finale = originalFinale.board().playback.state;
     expect(finale).toEqual(createCampaignAttempt(100));
     expect(finale.goals).toEqual(expect.arrayContaining([
       { kind: 'stars', target: 6, collected: 0 },
       { kind: 'points', target: 15_000, collected: 0 },
     ]));
+    expect(extensionEntry.board().playback.state).toEqual(createCampaignAttempt(101));
+    expect(currentFinale.board().playback.state).toEqual(createCampaignAttempt(200));
   });
 
   it('discards the previous boot before its asynchronous view can replace the selected attempt', async () => {

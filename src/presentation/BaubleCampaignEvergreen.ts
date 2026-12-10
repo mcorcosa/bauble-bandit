@@ -1,29 +1,22 @@
-import { Assets, Container, Sprite, type Texture } from 'pixi.js';
+import { Assets, Sprite, type Texture } from 'pixi.js';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import { LOGICAL_SCREEN } from './layout';
 
-const CORNERS = [
-  { name: 'top-left', right: false, bottom: false },
-  { name: 'bottom-right', right: true, bottom: true },
-  { name: 'bottom-left', right: false, bottom: true },
-] as const;
+// The reference is framed at 912 × 1622. The board and its hit regions keep
+// their logical coordinates, while the paper, lettering and sculpted wells fit around them.
+export const LIGHTS_SCALE = { x: LOGICAL_SCREEN.width / 912, y: LOGICAL_SCREEN.height / 1622 };
+let stage: Texture | undefined;
 
-export async function loadCampaignEvergreen(): Promise<() => Container> {
-  const corners = await Promise.all(CORNERS.map(async corner => ({
-    ...corner,
-    texture: await Assets.load<Texture>(`${BAUBLE_ASSETS}evergreen/${corner.name}.webp`),
-  })));
+export function caughtLightsStage(): Texture | undefined { return stage; }
 
-  return () => {
-    const background = new Container({ label: 'campaign-evergreen', eventMode: 'none' });
-    for (const { name, right, bottom, texture } of corners) {
-      const sprite = new Sprite({ texture, label: `evergreen:${name}` });
-      sprite.anchor.set(right ? 1 : 0, bottom ? 1 : 0);
-      sprite.position.set(right ? LOGICAL_SCREEN.width : 0, bottom ? LOGICAL_SCREEN.height : 0);
-      // The packed textures include the intended edge crop at 3× logical resolution.
-      sprite.scale.set(1 / 3);
-      background.addChild(sprite);
-    }
-    return background;
-  };
+export function caughtLightsBackground(texture: Texture): Sprite {
+  const sprite = new Sprite({ texture, label: 'campaign-evergreen', eventMode: 'none' });
+  sprite.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
+  return sprite;
+}
+
+export async function loadCampaignEvergreen(): Promise<() => Sprite> {
+  const texture = await Assets.load<Texture>(BAUBLE_ASSETS + 'caught-lights/stage.webp');
+  stage = texture;
+  return () => caughtLightsBackground(texture);
 }

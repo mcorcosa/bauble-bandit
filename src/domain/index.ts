@@ -3,7 +3,7 @@ import { nextRandom } from './random';
 import { advanceDirector, applyPressure, createDirector, DEFAULT_STARTING_COLORS, recordLock, collectStars, starSpawnCadence, levelMultiplier, colorsForLevel, lockCapForLevel, effectiveGameplayLevel, starsRequired, STAR_LEVEL_TUNING, type DirectorState, type StartingColorCount, type MaximumColorCount } from './director';
 import { calculateScore, type ClearScore } from './scoring';
 import { isLockPlacementEligible } from './lock-eligibility';
-import { BLAST_POINTS, boosterRewards, chainedBoosterBlasts, type BoosterBlast, type BoosterKind, type BoosterRules } from './boosters';
+import { BLAST_POINTS, BOOSTER_KINDS, CAMPAIGN_BOOSTERS, boosterRewards, chainedBoosterBlasts, type BoosterActivation, type BoosterBlast, type BoosterKind, type BoosterRules } from './boosters';
 import type { CampaignGoal, CampaignLevelId } from './campaignLevels';
 import {
   campaignAttemptRevision, campaignBoosterCeiling, campaignDefinition, campaignPolicy, campaignReplenishesStars,
@@ -103,7 +103,7 @@ export interface CampaignAttempt extends BoardState {
 
 export type CampaignShiftResult =
   | { readonly accepted: false; readonly state: CampaignAttempt; readonly attempted: Board; readonly events: readonly ResolutionEvent[];
-      readonly reason: 'no-match' | 'locked' | 'invalid-shift' | 'finished' }
+      readonly reason: 'no-match' | 'locked' | 'invalid-shift' | 'invalid-target' | 'finished' }
   | { readonly accepted: true; readonly state: CampaignAttempt; readonly events: readonly ResolutionEvent[]; readonly cascades: number };
 
 const cell = (index: number): Cell => ({ row: Math.floor(index / SIZE), column: index % SIZE });
@@ -388,10 +388,22 @@ export function retryCampaignAttempt(state: CampaignAttempt): CampaignAttempt {
 export function attemptCampaignShift(
   state: CampaignAttempt, shift: Shift, options?: { readonly disableBoosters: true },
 ): CampaignShiftResult {
-  if (state.outcome.status !== 'playing') {
+  return attemptCampaignTurn(state, shift, options);
+}
+
+export function attemptCampaignTurn(
+  state: CampaignAttempt, turn: Shift | BoosterActivation, options?: { readonly disableBoosters: true },
+): CampaignShiftResult {
+  if (state.outcome.status !== 'playing' || state.movesRemaining <= 0) {
     return { accepted: false, state, attempted: state.board, events: [], reason: 'finished' };
   }
-  if (!isValidShift(shift)) {
+  if ('booster' in turn) {
+    const id = state.board.cells[turn.index];
+    if (!Number.isInteger(turn.index) || !id || !BOOSTER_KINDS.includes(turn.booster) ||
+        state.level < CAMPAIGN_BOOSTERS[turn.booster].level || state.board.pieces[id].locked || state.board.pieces[id].booster) {
+      return { accepted: false, state, attempted: state.board, events: [], reason: 'invalid-target' };
+    }
+  } else if (!isValidShift(turn)) {
     return { accepted: false, state, attempted: state.board, events: [], reason: 'invalid-shift' };
   }
 
@@ -400,8 +412,9 @@ export function attemptCampaignShift(
   const campaignCeiling = options?.disableBoosters ? undefined : campaignBoosterCeiling(state.level, revision);
   // The shared resolver takes a nine-color palette and draws only from its active prefix.
   const colors = [...policy.colors, ...DEFAULT_COLORS.filter(color => !policy.colors.includes(color))];
-  const resolved = resolveShift(state, shift, {
+  const resolved = resolveTurn(state, turn, {
     colors, activeColors: policy.colors.length, refillRerolls: policy.refillRerolls,
+    firePlacedBoosters: !options?.disableBoosters && !campaignCeiling && Object.values(state.board.pieces).some(piece => piece.booster),
     ...(campaignCeiling ? { boosters: { campaignCeiling } } : {}),
   });
   if (!resolved.accepted) {
@@ -417,7 +430,7 @@ export function attemptCampaignShift(
       piece => goal.kind === 'stars' ? piece.starred : piece.color === goal.color,
     ).length,
   }));
-  const movesRemaining = state.movesRemaining - 1;
+  const movesRemaining = state.movesRemaining - ('axis' in turn ? 1 : 0);
   let outcome: CampaignOutcome = { status: 'playing' };
   if (goals.every(goal => goal.collected >= goal.target)) outcome = { status: 'won' };
   else if (movesRemaining === 0) outcome = { status: 'retry', reason: 'out-of-moves' };
@@ -501,33 +514,45 @@ interface ShiftRules {
   readonly director?: DirectorState;
   readonly activeColors?: number;
   readonly boosters?: BoosterRules;
+  readonly firePlacedBoosters?: boolean;
 }
 
 /** Resolves a slide through every clear, gravity, and refill round. */
 export function resolveShift(state: BoardState, shift: Shift, rules: ShiftRules) {
-  if (isLineLocked(state.board, shift)) {
+  return resolveTurn(state, shift, rules);
+}
+
+function resolveTurn(state: BoardState, turn: Shift | BoosterActivation, rules: ShiftRules) {
+  const shift = 'axis' in turn ? turn : undefined;
+  let activation = 'booster' in turn ? turn : undefined;
+  if (shift && isLineLocked(state.board, shift)) {
     return { accepted: false, attempted: state.board, events: [diff('shift', state.board, state.board)], reason: 'locked' } as const;
   }
-  let board = shiftBoard(state.board, shift);
-  const events: ResolutionEvent[] = [diff('shift', state.board, board)];
-  let groups = findMatchGroups(board);
-  if (!groups.length) return { accepted: false, attempted: board, events, reason: 'no-match' } as const;
-  const rewards = rules.boosters ? boosterRewards(board, groups, shift, rules.boosters) : [];
+  let board = shift ? shiftBoard(state.board, shift) : state.board;
+  const events: ResolutionEvent[] = shift ? [diff('shift', state.board, board)] : [];
+  let groups = shift ? findMatchGroups(board) : [];
+  if (!groups.length && !activation) return { accepted: false, attempted: board, events, reason: 'no-match' } as const;
+  const rewards = rules.boosters && shift ? boosterRewards(board, groups, shift, rules.boosters) : [];
 
   const advanced = rules.director && advanceDirector(rules.director);
   let director = advanced?.director;
   const activeColors = director?.activeColors ?? rules.activeColors ?? DEFAULT_STARTING_COLORS;
   const multiplier = rules.director?.maxColors === 9 ? levelMultiplier(rules.director.level) : 1;
   let rng = state.rng, nextId = state.nextId, cascades = 0, score = state.score, totalCleared = 0, locksCleared = 0, starsCollected = 0, groupCount = 0, starSpawned = false;
-  while (groups.length) {
+  while (groups.length || activation) {
     if (++cascades > 1000) throw new Error('Cascade limit exceeded');
-    const baseScore = scoreGroups(board, groups, cascades);
+    // Historical direct activations can start a clear without a match group.
+    const baseScore: ClearScore = groups.length ? scoreGroups(board, groups, cascades) : {
+      cascade: cascades, groups: [], base: 0, simultaneousMultiplier: 1, simultaneousBonus: 0,
+      lockBonus: 0, cascadeMultiplier: 1, cascadeBonus: 0, levelMultiplier: 1, levelBonus: 0, delta: 0,
+    };
     const delta = Math.round(baseScore.delta * Math.round(multiplier * 100) / 100);
     const breakdown: ClearScore = { ...baseScore, levelMultiplier: multiplier, levelBonus: delta - baseScore.delta, delta };
     groupCount += breakdown.groups.length;
     const removed = new Set(groups.flat());
     const genuineCount = removed.size;
-    const boosterBlasts = rules.boosters ? chainedBoosterBlasts(board, removed) : [];
+    const boosterBlasts = rules.boosters || rules.firePlacedBoosters || activation ? chainedBoosterBlasts(board, removed, activation) : [];
+    activation = undefined;
     for (const blast of boosterBlasts) {
       for (const { row, column } of blast.cells) removed.add(board.cells[at(row, column)]!);
     }

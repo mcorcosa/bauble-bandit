@@ -59,6 +59,7 @@ export class GameSound {
     const colors = event.score?.groups.map(group => pieces.get(group.ids[0])?.color)
       ?? [...new Set(event.removed.map(piece => piece.color))];
     const ids = colors.filter((color): color is string => !!color);
+    if (!ids.length && event.boosterBlasts?.length && event.removed[0]) ids.push(event.removed[0].color);
     if (event.removed.some(piece => piece.locked)) {
       // One combined escape cue per wave, not one per locked piece/group.
       void this.play(['ice-break-penguin', ...ids], current);

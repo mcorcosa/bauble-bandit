@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { applyEvent } from '../../src/application/PlaySession';
 import {
-  attemptCampaignShift, createCampaignAttempt, createCampaignOpeningAttempt, findMatchGroups, findMatches, isLineLocked,
+  attemptCampaignShift, attemptCampaignTurn, createCampaignAttempt, createCampaignOpeningAttempt, findMatchGroups, findMatches, isLineLocked,
   legalMoves, retryCampaignAttempt, shiftBoard, SIZE, type CampaignAttempt, type CampaignColor, type Shift,
 } from '../../src/domain';
 import { BLAST_POINTS } from '../../src/domain/boosters';
@@ -14,6 +14,38 @@ function play(state: CampaignAttempt, shift: Shift) {
   const clears = result.events.filter(event => event.type === 'clear');
   return { ...result, clears };
 }
+
+test('a targeted blast chains an earned booster, clears ice and stars, and can win with one remaining swipe', () => {
+  const opening = createCampaignAttempt(8);
+  const { cells, pieces } = opening.board;
+  const neighbor = cells[15]!, frozen = cells[3]!;
+  const board = { ...opening.board, pieces: { ...pieces,
+    [neighbor]: { ...pieces[neighbor], booster: 'crossburst' as const },
+    [frozen]: { ...pieces[frozen], locked: true, starred: true },
+  } };
+  const state: CampaignAttempt = { ...opening, board, movesRemaining: 1, goals: [
+    { kind: 'stars', target: 1, collected: 0 }, { kind: 'points', target: 1, collected: 0 },
+  ] };
+  for (const index of [-1, 36, 3, 15, 2.5]) {
+    expect(attemptCampaignTurn(state, { booster: 'bomb', index })).toMatchObject({ accepted: false, state, events: [] });
+  }
+  const fire = attemptCampaignTurn(state, { booster: 'bomb', index: 14 });
+  expect(fire.accepted).toBe(true);
+  if (!fire.accepted) throw new Error('Expected a valid target');
+  const wave = fire.events[0];
+  expect(wave.boosterBlasts?.map(({ kind, origin }) => ({ kind, origin }))).toEqual([
+    { kind: 'bomb', origin: { row: 2, column: 2 } }, { kind: 'crossburst', origin: { row: 2, column: 3 } },
+  ]);
+  expect(wave.removed).toContainEqual(board.pieces[frozen]);
+  expect(wave.starsCollected).toBeGreaterThanOrEqual(1);
+  expect(wave.scoreDelta).toBe(new Set(wave.removed.map(piece => piece.id)).size * BLAST_POINTS);
+  expect(fire.state.outcome.status).toBe('won');
+  expect(fire.state.movesRemaining).toBe(1);
+  expect(fire.state.goals[1].collected).toBe(fire.state.score);
+  expect(fire.events.reduce(applyEvent, board)).toEqual(fire.state.board);
+  expect(attemptCampaignTurn(fire.state, { booster: 'bomb', index: 14 }).accepted).toBe(false);
+  expect(attemptCampaignTurn({ ...state, movesRemaining: 0 }, { booster: 'bomb', index: 14 }).accepted).toBe(false);
+});
 
 test('a seven-piece match downgrades to the strongest unlocked booster and four never earn one', () => {
   const definition = campaignDefinition(8);

@@ -1,11 +1,12 @@
 import {
-  attemptCampaignShift, createCampaignAttempt, LAST_CAMPAIGN_LEVEL, retryCampaignAttempt,
+  attemptCampaignTurn, createCampaignAttempt, LAST_CAMPAIGN_LEVEL, retryCampaignAttempt,
   type CampaignAttempt, type CampaignShiftResult, type Shift,
 } from '../domain/index';
-import { campaignAttemptRevision, LEGACY_CAMPAIGN_REVISION } from '../domain/campaignDifficulty';
+import { campaignAttemptRevision, campaignDefinition, LEGACY_CAMPAIGN_REVISION } from '../domain/campaignDifficulty';
 import type { CampaignStore } from '../platform/CampaignSave';
+import { BOOSTER_KINDS, CAMPAIGN_BOOSTERS, placeRandomBooster, type BoosterKind } from '../domain/boosters';
 import {
-  asCampaignSaveError, BOW_TIE_COST, campaignProgress, campaignResume,
+  asCampaignSaveError, EMPTY_BOOSTER_STOCK, BOW_TIE_COST, campaignProgress, campaignResume,
   type CampaignProgress, type CampaignResume, type CampaignSave, type CampaignSaveError, type CampaignWardrobeState,
 } from './CampaignProgress';
 import { campaignClearReward } from './CampaignReward';
@@ -23,7 +24,7 @@ export type CampaignAction =
   | { readonly status: 'stale' | 'superseded'; readonly snapshot: CampaignSnapshot }
   | { readonly status: 'save-failed'; readonly error: CampaignSaveError }
   | { readonly status: 'busy' | 'save-pending' | 'not-applicable' }
-  | { readonly status: 'wardrobe-locked' | 'wardrobe-unowned' | 'insufficient-coins' };
+  | { readonly status: 'wardrobe-locked' | 'wardrobe-unowned' | 'insufficient-coins' | 'no-eligible-bauble' };
 
 interface PendingSave {
   readonly next: CampaignSave;
@@ -73,12 +74,45 @@ export class CampaignSession {
     return this.replaceAttempt(createCampaignAttempt(resume.level));
   }
 
+  buyBooster(kind: BoosterKind): Promise<CampaignAction> {
+    return this.placeBooster(kind, 'coins');
+  }
+
+  useStoredBooster(kind: BoosterKind): Promise<CampaignAction> {
+    return this.placeBooster(kind, 'stock');
+  }
+
+  private async placeBooster(kind: BoosterKind, payment: 'coins' | 'stock'): Promise<CampaignAction> {
+    const blocked = this.blockedAction();
+    if (blocked) return blocked;
+    const { attempt } = this.save;
+    if (!attempt || attempt.state.outcome.status !== 'playing' || !BOOSTER_KINDS.includes(kind)) return { status: 'not-applicable' };
+    const { stock, coinBalance } = campaignProgress(this.save);
+    const { level, cost } = CAMPAIGN_BOOSTERS[kind];
+    if (attempt.state.level < level || (payment === 'stock' && !stock[kind])) return { status: 'not-applicable' };
+    if (payment === 'coins' && coinBalance < cost) return { status: 'insufficient-coins' };
+    const { state, placements = [] } = attempt;
+    const placed = placeRandomBooster(state.board, kind, state.rng, attempt.id, placements.length);
+    if (!placed) return { status: 'no-eligible-bauble' };
+    const budget = campaignDefinition(state.level, campaignAttemptRevision(state)).moveBudget;
+    const afterTurn = budget - state.movesRemaining + (attempt.boosterUses ?? 0);
+    const bought = this.save.pouch?.bought ?? EMPTY_BOOSTER_STOCK;
+    return this.write({
+      ...this.save, revision: this.save.revision + 1,
+      pouch: payment === 'coins' ? { stock, bought: { ...bought, [kind]: bought[kind] + 1 } }
+        : { bought, stock: { ...stock, [kind]: stock[kind] - 1 } },
+      attempt: { ...attempt, state: { ...state, board: placed.board },
+        placements: [...placements, { afterTurn, kind, id: placed.id }] },
+    });
+  }
+
   async shift(shift: Shift): Promise<CampaignAction> {
+    const turn = { axis: shift.axis, index: shift.index, offset: shift.offset };
     const blocked = this.blockedAction();
     if (blocked) return blocked;
     const { attempt, revision } = this.save;
     if (!attempt) return { status: 'not-applicable' };
-    const move = attemptCampaignShift(attempt.state, shift);
+    const move = attemptCampaignTurn(attempt.state, turn);
     if (!move.accepted) return { status: 'rejected', move: structuredClone(move) };
 
     const firstClear = move.state.outcome.status === 'won' && move.state.level > this.save.clearedThrough;
@@ -88,7 +122,7 @@ export class CampaignSession {
       revision: revision + 1,
       attempt: {
         ...attempt, state: move.state,
-        ...(attempt.shifts ? { shifts: [...attempt.shifts, { axis: shift.axis, index: shift.index, offset: shift.offset }] } : {}),
+        ...(attempt.shifts ? { shifts: [...attempt.shifts, turn] } : {}),
         ...(reward ? { clearReceipt: { attemptId: attempt.id, coins: reward.coins } } : {}),
       },
       ...(reward ? {

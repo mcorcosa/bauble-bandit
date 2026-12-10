@@ -14,18 +14,23 @@ const starArchivePath = new URL('tests/domain/campaign-star-revision-archive.jso
 const boosterArchivePath = new URL('tests/domain/campaign-booster-revision-archive.json', root);
 const openingsPath = new URL('src/domain/campaignOpenings.ts', root);
 const lateOpeningsPath = new URL('src/domain/campaignLateOpenings.ts', root);
+const extensionOpeningsPath = new URL('src/domain/campaignExtensionOpenings.ts', root);
 const finalePath = new URL('tests/domain/campaign-finale-replay.json', root);
 const priorLastLevel = 50;
+const publishedLastLevel = 100;
+const extendedLastLevel = 200;
 const level47 = { openingSeed: 0x47f3a90d, pilotSeed: 0x47b0ad31, limit: 48, trials: 10, minimumPilotWins: 6, stopAtWins: 8, extraGoalWeight: 2 };
 const config = { seed: 0xf043ae35, candidates: 320, lateCandidates: 640, rollouts: 16, branchWidth: 3, level47 };
 const mode = process.argv[2] ?? '--verify';
 const selected = process.argv[3] === undefined ? undefined : Number(process.argv[3].replace(/^--level=/, ''));
 const fixedMode = ['--verify-fixed', '--update-goals', '--update-boosters'].includes(mode);
 const lateMode = ['--write-expansion', '--resume-expansion', '--refine-expansion', '--pilot-expansion'].includes(mode);
-if ((!fixedMode && !lateMode && !['--verify', '--write'].includes(mode)) ||
-    (selected !== undefined && (!Number.isInteger(selected) || selected < (fixedMode ? 1 : lateMode ? 51 : 16) ||
-      selected > (fixedMode || lateMode ? 100 : priorLastLevel)))) {
-  throw new Error('Use --verify, --write, --verify-fixed, --update-goals, --update-boosters, --write-expansion, --resume-expansion, --refine-expansion or --pilot-expansion, optionally followed by --level=N');
+const extensionMode = ['--write-extension', '--resume-extension', '--refine-extension'].includes(mode);
+const firstAllowed = fixedMode ? 1 : extensionMode ? 101 : lateMode ? 51 : 16;
+const lastAllowed = fixedMode || extensionMode ? extendedLastLevel : lateMode ? publishedLastLevel : priorLastLevel;
+if ((!fixedMode && !lateMode && !extensionMode && !['--verify', '--write'].includes(mode)) ||
+    (selected !== undefined && (!Number.isInteger(selected) || selected < firstAllowed || selected > lastAllowed))) {
+  throw new Error('Use --verify, --write, --verify-fixed, --update-goals, --update-boosters, --write-expansion, --resume-expansion, --refine-expansion, --pilot-expansion, --write-extension, --resume-extension or --refine-extension, optionally followed by --level=N');
 }
 const original = readFileSync(fixturePath, 'utf8');
 const existingProofs = JSON.parse(original);
@@ -41,6 +46,7 @@ const scratch = new URL('scratch/campaign-progression-generation/', root);
 const searchPath = new URL('search.json', scratch);
 mkdirSync(scratch, { recursive: true });
 const lateScratch = new URL('scratch/campaign-51-100-authoring/', root);
+const extensionScratch = new URL('scratch/campaign-101-200/', root);
 
 const row = index => Math.floor(index / 6);
 const column = index => index % 6;
@@ -115,8 +121,8 @@ function cueFor(state, choice, rule) {
   return { shift: choice.shift, source, destination, message: rule.message };
 }
 
-function candidate(domain, level, tuning, random, extraGoalWeight = 0) {
-  const revision = level > priorLastLevel ? domain.LATE_CAMPAIGN_REVISION : domain.REVISED_CAMPAIGN_REVISION;
+function candidate(domain, level, tuning, random, extraGoalWeight = 0, revision =
+  level > priorLastLevel ? domain.LATE_CAMPAIGN_REVISION : domain.REVISED_CAMPAIGN_REVISION) {
   const { colors } = domain.campaignPolicy(level, revision);
   const favorite = tuning.goals.flatMap(goal => goal.color ? [goal.color] : []);
   const weights = [...colors, ...Array.from({ length: 1 + extraGoalWeight }, () => favorite).flat()];
@@ -293,6 +299,49 @@ function findLateProof(domain, level, fixedOpening) {
   }
   if (bestPair) return bestPair;
   throw new Error('No qualifying proof in bounded search for Level ' + level);
+}
+
+function findExtensionProof(domain, level, tuning, checkpoint, fixedOpening) {
+  const revision = domain.CAMPAIGN_BOOSTERS_REVISION;
+  const seed = campaignDecisionSeed(0xc9f31801, level, 0);
+  const random = randomSource(seed);
+  const colorGoals = tuning.goals.filter(goal => goal.color).length;
+  const desiredWins = level <= 120 ? 2 : 1;
+  const maxCandidates = fixedOpening ? 1 : 350;
+  const trials = fixedOpening ? 100 : 8;
+  let best;
+  for (let index = 0; index < maxCandidates; index++) {
+    let opening;
+    if (fixedOpening) {
+      const state = domain.createCampaignOpeningAttempt(level, revision, { ...tuning, ...fixedOpening });
+      opening = { authored: fixedOpening, state, starts: firstMatches(domain, state)
+        .filter(({ pieces }) => !tuning.ice || pieces.some(piece => piece.locked))
+        .map(({ shift }) => ({ shift, result: domain.attemptCampaignShift(state, shift) })) };
+    } else {
+      opening = candidate(domain, level, tuning, random, colorGoals >= 2 ? Math.min(colorGoals + 1, 2 + Math.floor(index / 20)) : 0, revision);
+    }
+    if (!opening?.starts.length) continue;
+    for (let trial = 0; trial < trials; trial++) {
+      const solved = rollout(domain, pick(opening.starts, random), random);
+      if (!solved) continue;
+      const proof = proofForOpening(domain, opening.state, solved.moves);
+      const result = { seed, authored: opening.authored, proof, candidate: index + 1, rollout: trial + 1 };
+      if (!best) writeFileSync(checkpoint, JSON.stringify(result, null, 2) + '\n');
+      if (fixedOpening) return result;
+      const pilotWins = Array.from({ length: 4 }, (_, i) => campaignDecisionSeed(0xa1850915, level, i))
+        .filter(decisionSeed => simulateCampaignAttempt(domain, opening.state, 'visible-goal-greedy', decisionSeed)
+          .outcome.status === 'won').length;
+      if (!best || pilotWins > best.pilotWins) {
+        best = { ...result, pilotWins };
+        writeFileSync(checkpoint, JSON.stringify(best, null, 2) + '\n');
+      }
+      if (pilotWins >= desiredWins) return best;
+      break;
+    }
+    if (best && index >= best.candidate + 35) return best;
+  }
+  if (best) return best;
+  throw new Error('No qualifying swipe proof in bounded search for Level ' + level);
 }
 
 // Pilot the measured color and star outliers on fresh boards with the same plan constraints.
@@ -487,7 +536,7 @@ function verifyArchive(domain, proof, revision) {
 
 function regenerateAuthored(domain) {
   const authored = selected ? { ...domain.CAMPAIGN_OPENINGS } : {};
-  const proofs = selected ? existingProofs.slice(15) : Array(35);
+  const proofs = selected ? existingProofs.slice(15, priorLastLevel) : Array(35);
   const search = selected && existsSync(searchPath) ? JSON.parse(readFileSync(searchPath)).levels : Array(35);
   for (let level = 16; level <= 50; level++) {
     if (selected !== undefined && level !== selected) continue;
@@ -528,7 +577,7 @@ function verifyFixedOpenings(domain) {
     if (continued) verifyArchive(domain, continued.proof, continued.sourceRevision);
     const starArchive = archivedStars.get(level);
     if (starArchive) verifyArchive(domain, starArchive.proof, starArchive.sourceRevision);
-    if (domain.currentCampaignRevision(level) === domain.CAMPAIGN_BOOSTERS_REVISION) {
+    if (level <= publishedLastLevel && domain.currentCampaignRevision(level) === domain.CAMPAIGN_BOOSTERS_REVISION) {
       const previous = archivedBoosters.get(level) ?? { proof, sourceRevision: domain.preBoostersCampaignRevision(level) };
       verifyArchive(domain, previous.proof, previous.sourceRevision);
       if (mode === '--update-boosters') {
@@ -547,10 +596,10 @@ function verifyFixedOpenings(domain) {
       throw new Error('Proof differs from the fixed current board for Level ' + level);
     }
   }
-  if (selected === undefined || selected === domain.LAST_CAMPAIGN_LEVEL) {
+  if (selected === undefined || selected === publishedLastLevel) {
     const alternate = JSON.parse(readFileSync(finalePath, 'utf8'));
     verifyArchive(domain, alternate, domain.LATE_CAMPAIGN_REVISION);
-    const primary = archivedStars.get(domain.LAST_CAMPAIGN_LEVEL).proof;
+    const primary = archivedStars.get(publishedLastLevel).proof;
     if (!sameShift(primary.moves[0], alternate.moves[0]) || sameShift(primary.moves[1], alternate.moves[1])) {
       throw new Error('The finale proofs must share a first move and then diverge');
     }
@@ -575,11 +624,47 @@ const formatOpenings = data => Object.entries(data).map(([level, { opening, refi
 }).join('\n');
 const priorReplays = original.slice(0, original.search(/\r?\n\]\s*$/)).split(/,\r?\n  \{\r?\n    "level": 51,/)[0];
 const serializeLateProofs = proofs => priorReplays + ',\n' + formatReplays(proofs) + '\n]\n';
-if (lateMode) {
+if (extensionMode) {
+  mkdirSync(extensionScratch, { recursive: true });
+  await withCampaignDomain(domain => {
+    const authored = { ...domain.CAMPAIGN_EXTENSION_OPENINGS };
+    const proofs = new Map(existingProofs.slice(publishedLastLevel).map(proof => [proof.level, proof]));
+    const levels = selected === undefined ? Object.keys(domain.CAMPAIGN_EXTENSION_TUNING).map(Number) : [selected];
+    for (const level of levels) {
+      const tuning = domain.CAMPAIGN_EXTENSION_TUNING[level];
+      const checkpoint = new URL('level-' + level + '.json', extensionScratch);
+      const fixed = mode === '--refine-extension' ? authored[level] : undefined;
+      if (mode === '--refine-extension' && !fixed) throw new Error('Missing opening for Level ' + level);
+      const prior = mode === '--resume-extension' && existsSync(checkpoint) ? JSON.parse(readFileSync(checkpoint, 'utf8')) : undefined;
+      const result = prior ?? findExtensionProof(domain, level, tuning, checkpoint, fixed);
+      const starting = domain.createCampaignOpeningAttempt(level, domain.CAMPAIGN_BOOSTERS_REVISION, {
+        ...tuning, ...result.authored,
+      });
+      if (!isDeepStrictEqual(proofForOpening(domain, starting, result.proof.moves), result.proof)) {
+        throw new Error('Saved checkpoint differs from Level ' + level + ' tuning');
+      }
+      authored[level] = result.authored;
+      proofs.set(level, result.proof);
+      console.log('Level %d · candidate %d, rollout %d, %d moves left%s', level, result.candidate, result.rollout,
+        result.proof.budget - result.proof.moves.length, result.pilotWins === undefined ? '' : ', pilot ' + result.pilotWins + '/4');
+    }
+    const generated = "import type { CampaignOpening } from './campaignDifficulty';\nimport type { ExtensionCampaignLevelId } from './campaignLevels';\n\n" +
+      '// Fixed openings authored with scripts/campaign-generate.mjs --write-extension.\n' +
+      'export const CAMPAIGN_EXTENSION_OPENINGS: Readonly<Record<ExtensionCampaignLevelId, CampaignOpening>> = {\n' +
+      formatOpenings(authored) + '\n};\n';
+    const prior = original.replace(/\r?\n\]\s*$/, '').split(/,\r?\n  \{\r?\n    "level": 101,/)[0];
+    const output = prior + ',\n' + formatReplays([...proofs.values()].sort((a, b) => a.level - b.level)) + '\n]\n';
+    if (!isDeepStrictEqual(JSON.parse(output).slice(0, publishedLastLevel), existingProofs.slice(0, publishedLastLevel))) {
+      throw new Error('Expansion output changed published proofs');
+    }
+    writeFileSync(extensionOpeningsPath, generated);
+    writeFileSync(fixturePath, output);
+  });
+} else if (lateMode) {
   mkdirSync(lateScratch, { recursive: true });
   await withCampaignDomain(async domain => {
     const authored = { ...domain.LATE_CAMPAIGN_OPENINGS };
-    const proofs = new Map(existingProofs.slice(priorLastLevel).map(proof => [proof.level, proof]));
+    const proofs = new Map(existingProofs.slice(priorLastLevel, publishedLastLevel).map(proof => [proof.level, proof]));
     const levels = selected === undefined ? mode === '--pilot-expansion' ? pilotLevels :
       Object.keys(domain.LATE_CAMPAIGN_TUNING).map(Number) : [selected];
     for (const level of levels) {
@@ -609,7 +694,7 @@ if (lateMode) {
       '// Fixed openings authored with scripts/campaign-generate.mjs.\n' +
       'export const LATE_CAMPAIGN_OPENINGS: Readonly<Record<LateCampaignLevelId, CampaignOpening>> = {\n' +
       formatOpenings(authored) + '\n};\n';
-    const output = serializeLateProofs([...proofs.values()].sort((a, b) => a.level - b.level));
+    const output = serializeLateProofs([...proofs.values(), ...existingProofs.slice(publishedLastLevel)].sort((a, b) => a.level - b.level));
     if (!isDeepStrictEqual(JSON.parse(output).slice(0, priorLastLevel), existingProofs.slice(0, priorLastLevel))) {
       throw new Error('Expansion output changed prior proofs');
     }

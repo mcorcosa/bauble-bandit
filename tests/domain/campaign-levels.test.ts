@@ -7,11 +7,12 @@ import {
   type CampaignAttempt, type CampaignColor, type CampaignLevelId, type Piece, type Shift,
 } from '../../src/domain/index';
 import {
-  campaignAttemptRevision, campaignDefinition, campaignOpeningCue, campaignPolicy, currentCampaignRevision, LATE_CAMPAIGN_REVISION,
+  campaignAttemptRevision, campaignBoosterCeiling, campaignDefinition, campaignOpeningCue, campaignPolicy, currentCampaignRevision, LATE_CAMPAIGN_REVISION,
   campaignReplenishesStars, preBoostersCampaignRevision, CAMPAIGN_BOOSTERS_REVISION,
   hasCampaignDefinition, CAMPAIGN_STARS_REVISION, CAMPAIGN_DEBUT_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, REVISED_CAMPAIGN_REVISION,
 } from '../../src/domain/campaignDifficulty';
-import type { LateCampaignLevelId } from '../../src/domain/campaignLevels';
+import { PRE_EXTENSION_LAST_LEVEL, type ExtensionCampaignLevelId, type LateCampaignLevelId } from '../../src/domain/campaignLevels';
+import { CAMPAIGN_EXTENSION_TUNING } from '../../src/domain/campaignExtensionTuning';
 import { CAMPAIGN_TUNING, type RevisedCampaignLevel } from '../../src/domain/campaignTuning';
 import replays from './campaign-winning-replays.json';
 import { preBoostersProof } from './campaign-proof-history';
@@ -40,8 +41,8 @@ function clearedByCascade(turn: ReturnType<typeof accepted>): string[][] {
   return turn.events.filter(event => event.type === 'clear').map(event => event.removed.map(piece => piece.color));
 }
 
-test('all 100 levels have a distinct six-by-six opening and one winning replay', () => {
-  const levels = Array.from({ length: 100 }, (_, index) => index + 1);
+test('all 200 levels have a distinct six-by-six opening and one winning replay', () => {
+  const levels = Array.from({ length: 200 }, (_, index) => index + 1);
   expect(LAST_CAMPAIGN_LEVEL).toBe(levels.length);
   expect(Object.keys(CAMPAIGN_LEVELS).map(Number)).toEqual(levels);
   expect(replays.map(({ level }) => level)).toEqual(levels);
@@ -54,6 +55,63 @@ test('all 100 levels have a distinct six-by-six opening and one winning replay',
     return opening.flat().join(',');
   });
   expect(new Set(openings).size).toBe(levels.length);
+});
+
+const publishedReplays = replays.slice(0, PRE_EXTENSION_LAST_LEVEL);
+
+test('Levels 1–100 preserve the captured current and historical definitions, policies and winning replays', () => {
+  const definitions = publishedReplays.map(({ level: n }) => {
+    const level = n as CampaignLevelId;
+    return {
+      level, current: currentCampaignRevision(level),
+      revisions: ([1, 2, 3, 4, 5, 6, 7, 8] as const).filter(revision => hasCampaignDefinition(level, revision))
+        .map(revision => [revision, campaignDefinition(level, revision), campaignPolicy(level, revision),
+          campaignBoosterCeiling(level, revision), campaignReplenishesStars(level, revision)]),
+    };
+  });
+  expect(definitions.flatMap(row => row.revisions)).toHaveLength(282);
+  expect(hash(definitions)).toBe('4e0fd4dcf8728e00e5c71dd8b7fafde77cbe4787430b36c45d24b47234c81fc8');
+  expect(hash(publishedReplays)).toBe('b9dd78bd0c32f23ae6e5e0e32856526e241b372680ee8d8519ee6992fc5d9833');
+});
+
+test('the extension uses the current rules and opens icy boards with a visible thaw', () => {
+  const rowOf = (index: number) => Math.floor(index / SIZE);
+  const colOf = (index: number) => index % SIZE;
+  for (const { level: n, moves } of replays.slice(PRE_EXTENSION_LAST_LEVEL)) {
+    const level = n as ExtensionCampaignLevelId;
+    const tuning = CAMPAIGN_EXTENSION_TUNING[level];
+    const start = createCampaignAttempt(level);
+    const { goals, locked = [], starred = [] } = campaignDefinition(level);
+    expect(currentCampaignRevision(level), n.toString()).toBe(CAMPAIGN_BOOSTERS_REVISION);
+    expect(hasCampaignDefinition(level, LATE_CAMPAIGN_REVISION), n.toString()).toBe(false);
+    expect(campaignBoosterCeiling(level, CAMPAIGN_BOOSTERS_REVISION), n.toString()).toBe('color-sweep');
+    expect(campaignReplenishesStars(level, CAMPAIGN_BOOSTERS_REVISION)).toBe(goals.some(goal => goal.kind === 'stars'));
+    if (tuning.excludedColor) expect(campaignPolicy(level, CAMPAIGN_BOOSTERS_REVISION).colors).not.toContain(tuning.excludedColor);
+    expect(starred).toHaveLength(tuning.starsAtStart ?? 0);
+    expect(starred.every(index => !locked.includes(index))).toBe(true);
+    const openers = legalMoves(start.board).filter(shift => shift.offset === 1 || shift.offset === 5);
+    expect(openers.filter(shift => accepted(start, shift).state.outcome.status !== 'retry').length).toBeGreaterThanOrEqual(2);
+    expect(locked.map(index => start.board.pieces['p' + index].color)).toEqual(tuning.ice?.colors ?? []);
+    if (!tuning.ice) continue;
+
+    const rows = new Set(locked.map(rowOf)).size;
+    const columns = new Set(locked.map(colOf)).size;
+    switch (tuning.ice.placement) {
+      case 'shared-row': expect([rows, columns]).toEqual([1, locked.length]); break;
+      case 'shared-column': expect([rows, columns]).toEqual([locked.length, 1]); break;
+      case 'separate-lines': expect([rows, columns]).toEqual([locked.length, locked.length]); break;
+      case 'two-rows-two-columns': expect([rows, columns]).toEqual([2, 2]); break;
+      case 'interior':
+      case 'edge':
+        expect([rowOf(locked[0]), colOf(locked[0])].some(edge => edge === 0 || edge === SIZE - 1))
+          .toBe(tuning.ice.placement === 'edge');
+        break;
+    }
+    const first = accepted(start, moves[0] as Shift);
+    expect(first.events.find(event => event.type === 'clear')?.removed.some(piece => piece.locked)).toBe(true);
+    const won = moves.slice(1).reduce((state, shift) => accepted(state, shift as Shift).state, first.state);
+    expect(Object.values(won.board.pieces).some(piece => piece.locked)).toBe(false);
+  }
 });
 
 test.each(replays)('L$level opens stable and replays to a win inside its move budget', ({ level, budget, targets, moves, collected }) => {
@@ -327,7 +385,7 @@ test('all 97 pre-expansion definitions and the first 50 replay entries match the
 test('Levels 51–100 keep the planned palettes, ice placement, star counts, objective order and budgets', () => {
   const plan = readFileSync(new URL('../../docs/handoff/campaign-100-plan.md', import.meta.url), 'utf8');
   const rows = [...plan.matchAll(/^\| (\d+) \| (.+?) \| (.+?) \| (.+?) \| (\d+) \|$/gm)]
-    .filter(([, level]) => Number(level) > 50);
+    .filter(([, level]) => Number(level) > 50 && Number(level) <= PRE_EXTENSION_LAST_LEVEL);
   const allColors = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'cyan', 'pink', 'gray'];
   const calibratedScores: Partial<Record<LateCampaignLevelId, number>> = {
     56: 11000, 59: 14000, 66: 13500, 68: 15000, 70: 13000, 76: 15000,
@@ -609,7 +667,7 @@ test('the same dead refill wins with its goal met and yields Retry with its goal
 });
 
 test('preserves all revisions 1–6, prior winning proofs and their complete baseline traces', () => {
-  const traces = replays.map(({ level }) => {
+  const traces = publishedReplays.map(({ level }) => {
     const id = level as CampaignLevelId;
     const revision = preStarsRevision(id);
     const opening = createCampaignAttempt(id, revision);
@@ -633,7 +691,7 @@ test('preserves all revisions 1–6, prior winning proofs and their complete bas
     };
   });
   expect(hash(definitions)).toBe(starsArchive.historicalDefinitionsHash);
-  expect(hash(replays.map(({ level }) => preStarsProof(level)))).toBe(starsArchive.historicalReplayHash);
+  expect(hash(publishedReplays.map(({ level }) => preStarsProof(level)))).toBe(starsArchive.historicalReplayHash);
   expect(hash(traces)).toBe(starsArchive.historicalReplayTraceHash);
   expect(replays.filter(({ level }) => preBoostersCampaignRevision(level as CampaignLevelId) === CAMPAIGN_STARS_REVISION)
     .map(({ level }) => level)).toEqual(starsArchive.levels.map(({ level }) => level));

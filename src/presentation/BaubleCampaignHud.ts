@@ -4,6 +4,8 @@ import { PUBLIC_TITLE } from '../branding';
 import { baubleGoalTexture } from './BaubleBanditArt';
 import { BANDIT_FONT, banditVignette } from './BaubleBanditHud';
 import { BANDIT_CREAM, BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
+import { caughtLightsBackground, caughtLightsStage, LIGHTS_SCALE } from './BaubleCampaignEvergreen';
+import { caughtLightsBowTie } from './BaubleWardrobe';
 import { CollectibleStarArt } from './CollectibleStarArt';
 import { campaignUiPanel, campaignUiX } from './BaubleCampaignPerspective';
 import type { BoardProjection } from './BaubleBoardPerspective';
@@ -34,36 +36,50 @@ export class BaubleCampaignHud {
   readonly root = new Container();
   private readonly meters = new Graphics({ label: 'campaign-meters' });
   private readonly bar = new Graphics({ label: 'campaign-goals-panel' });
-  private readonly title: Container;
+  private readonly stage = caughtLightsStage();
+  private readonly title?: Container;
   private readonly level: Text;
   private readonly moves: Text;
   private readonly collect?: Text;
   private projection?: BoardProjection;
-  private readonly catFallback: Sprite;
+  private readonly catFallback?: Sprite;
   private readonly cat3D?: Sprite;
   private readonly goalViews: {
     count: Text; check: Graphics; countX: number; pointsLabel?: Text; icon?: Container;
     iconX: number; iconWidth: number; iconScaleX: number; iconScaleY: number;
   }[];
 
-  constructor(attempt: CampaignAttempt, art: PolarArt, brand?: BrandArt, private readonly mascot?: CampaignCatLayer) {
+  constructor(attempt: CampaignAttempt, art: PolarArt, brand?: BrandArt, private readonly mascot?: CampaignCatLayer, bowTieEquipped = false) {
     this.root.label = 'campaign-hud';
     this.root.eventMode = 'none';
-    const vignette = banditVignette(art);
-    const cat = vignette.root;
-    this.catFallback = vignette.cat;
-    this.catFallback.label = 'campaign-cat-fallback';
-    if (mascot) {
-      this.cat3D = new Sprite({ texture: mascot.texture, label: 'campaign-cat-3d', eventMode: 'none', visible: false });
-      this.cat3D.anchor.set(.5);
-      this.cat3D.position.copyFrom(this.catFallback.position);
-      this.cat3D.width = 203; this.cat3D.height = 165.4;
-      cat.addChild(this.cat3D);
+    if (this.stage) {
+      // The reference plate includes the resting pose. The animated crop registers
+      // to that pose exactly, including its lit tail and the neighboring tree.
+      if (!mascot) this.root.addChild(caughtLightsBackground(this.stage));
+      if (mascot) {
+        this.cat3D = new Sprite({ texture: mascot.texture, label: 'campaign-cat-idle', visible: false });
+        this.cat3D.position.set(438 * LIGHTS_SCALE.x, 62 * LIGHTS_SCALE.y);
+        this.cat3D.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
+        this.root.addChild(this.cat3D);
+      }
+      if (bowTieEquipped) this.root.addChild(caughtLightsBowTie());
+    } else {
+      const vignette = banditVignette(art);
+      const cat = vignette.root;
+      this.catFallback = vignette.cat;
+      this.catFallback.label = 'campaign-cat-fallback';
+      if (mascot) {
+        this.cat3D = new Sprite({ texture: mascot.texture, label: 'campaign-cat-3d', eventMode: 'none', visible: false });
+        this.cat3D.anchor.set(.5);
+        this.cat3D.position.copyFrom(this.catFallback.position);
+        this.cat3D.width = 203; this.cat3D.height = 165.4;
+        cat.addChild(this.cat3D);
+      }
+      cat.scale.set(.74);
+      cat.position.set(79, 3);
+      this.title = brand?.logo('stacked', 101, 57, 159, 78) ?? caption(PUBLIC_TITLE.replace(' ', '\n'), 101, 57, 28);
+      this.root.addChild(cat, this.title);
     }
-    cat.scale.set(.74);
-    cat.position.set(79, 3);
-    this.title = brand?.logo('stacked', 101, 57, 159, 78) ?? caption(PUBLIC_TITLE.replace(' ', '\n'), 101, 57, 28);
-    this.root.addChild(cat, this.title);
 
     this.level = caption('Level ' + attempt.level, 57, 127.5, 17, BANDIT_CREAM);
     this.level.label = 'campaign-level';
@@ -109,13 +125,24 @@ export class BaubleCampaignHud {
   updateMascot(deltaMS: number, reduced: boolean, boardHealthy: boolean): void {
     const visible = boardHealthy && (this.mascot?.update(deltaMS, reduced) ?? false);
     if (this.cat3D) this.cat3D.visible = visible;
-    this.catFallback.visible = !visible;
+    if (this.catFallback) this.catFallback.visible = !visible;
   }
 
   get checklistSlots() { return this.goalViews; }
 
   private drawPanels(): void {
     const projection = this.projection;
+    if (this.stage) {
+      this.level.position.set(153 * LIGHTS_SCALE.x, 311 * LIGHTS_SCALE.y);
+      this.moves.position.set(329 * LIGHTS_SCALE.x, 311 * LIGHTS_SCALE.y);
+      if (this.collect) this.collect.position.set(40 + this.collect.width / 2, 187);
+      for (const { count, pointsLabel, icon } of this.goalViews) {
+        count.y = pointsLabel ? 192 : 187;
+        if (pointsLabel) pointsLabel.y = 175.5;
+        if (icon) icon.y = 186.5;
+      }
+      return;
+    }
     const levelY = this.level.y;
     const levelX = campaignUiX(projection, 16, levelY);
     // Keep room for Level 100 and double-digit moves on the narrow, far side of the tray.
@@ -126,7 +153,7 @@ export class BaubleCampaignHud {
     campaignUiPanel(this.meters.clear(), { x: 16, y: 110, width: levelWidth, height: 35 }, 17.5, projection).fill(BANDIT_TEAL);
     campaignUiPanel(this.meters, { x: meterX, y: 110, width: movesWidth, height: 35 }, 17.5, projection)
       .fill(0xfff9ef).stroke({ color: 0xe2d1bd, width: 1.2 });
-    this.title.x = projection ? levelX + 79.5 : 101;
+    if (this.title) this.title.x = projection ? levelX + 79.5 : 101;
     this.level.x = levelX + levelScreenWidth / 2;
     this.moves.x = campaignUiX(projection, meterX, levelY) + movesScreenWidth / 2;
     campaignUiPanel(this.bar.clear(), GOAL_BAR, 16, projection).fill(0xfff9ef).stroke({ color: 0xe2d1bd, width: 1.2 });
@@ -141,8 +168,8 @@ export class BaubleCampaignHud {
       this.drawPanels();
     }
     this.moves.text = attempt.movesRemaining === 1 ? '1 move' : attempt.movesRemaining + ' moves';
-    fitCaption(this.level, 17, projection ? PERSPECTIVE_LEVEL_WIDTH - 10 : Infinity);
-    fitCaption(this.moves, 16, projection ? PERSPECTIVE_MOVES_WIDTH - 10 : Infinity);
+    fitCaption(this.level, this.stage ? 15.5 : 17, this.stage ? 64 : projection ? PERSPECTIVE_LEVEL_WIDTH - 10 : Infinity);
+    fitCaption(this.moves, this.stage ? 15 : 16, this.stage ? 63 : projection ? PERSPECTIVE_MOVES_WIDTH - 10 : Infinity);
     attempt.goals.forEach(({ collected, target, kind }, index) => {
       const { count, check, countX, icon, iconX, iconWidth, iconScaleX, iconScaleY, pointsLabel } = this.goalViews[index];
       const numerator = Math.min(collected, target);
@@ -150,9 +177,10 @@ export class BaubleCampaignHud {
       count.text = kind === 'points' ? pointsFormat.format(numerator) + '/' + pointsFormat.format(target) : numerator + '/' + target;
       count.style.fill = complete ? COMPLETE_GREEN : BANDIT_INK;
       check.visible = complete;
-      if (projection) {
-        const start = this.collect ? this.collect.x + this.collect.width / 2 + 10 : campaignUiX(projection, GOAL_BAR.x, count.y);
-        const end = campaignUiX(projection, GOAL_BAR.x + GOAL_BAR.width, count.y);
+      if (this.stage || projection) {
+        const barLeft = this.stage ? 37 : campaignUiX(projection, GOAL_BAR.x, count.y);
+        const start = this.collect ? this.collect.x + this.collect.width / 2 + 8 : barLeft;
+        const end = this.stage ? 351 : campaignUiX(projection, GOAL_BAR.x + GOAL_BAR.width, count.y);
         const slot = (end - start) / attempt.goals.length;
         const left = start + index * slot;
         const center = left + slot / 2;

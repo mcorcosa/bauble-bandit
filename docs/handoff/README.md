@@ -1,6 +1,8 @@
 # Bauble Bandit new-machine handoff
 
-On **3 December 2026**, the PM accepted the standalone Levels 1–5 campaign and Cat Wardrobe for local play. The standalone campaign now has 100 fixed boards and is live on GitHub Pages. Human difficulty and physical-device testing remain open. [Play Bauble Bandit on GitHub Pages](https://mcorcosa.github.io/bauble-bandit/) · [Winning replays for all 100 levels](verification.md#winning-replays)
+On **3 December 2026**, the PM accepted the standalone Levels 1–5 campaign and Cat Wardrobe for local play. The published standalone campaign has 100 fixed boards. Human difficulty and physical-device testing remain open. [Play Bauble Bandit on GitHub Pages](https://mcorcosa.github.io/bauble-bandit/) · [Published 100-level verification](verification.md#7-december-2026-verification-through-level-100)
+
+The **11 December 2026** local worktree extends the campaign through Level 200. [Local replay and save verification](verification.md#11-december-2026-local-verification-through-level-200)
 
 Read the [8 December 2026 project report](2026-12-08-project-report.md) for the published campaign history and the changes being prepared.
 

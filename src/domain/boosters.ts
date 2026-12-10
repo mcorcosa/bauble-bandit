@@ -1,8 +1,28 @@
 import { SIZE, type Board, type Cell, type PieceId, type Shift } from './index';
+import { nextRandom } from './random';
 
 export type BoosterKind = 'bomb' | 'crossburst' | 'color-sweep';
 export const BLAST_POINTS = 100;
 export const BOOSTER_KINDS = ['bomb', 'crossburst', 'color-sweep'] as const;
+export interface BoosterActivation { readonly booster: BoosterKind; readonly index: number }
+export const CAMPAIGN_BOOSTERS = {
+  bomb: { name: 'Blast Bell', level: 3, cost: 20 },
+  crossburst: { name: 'Cross Key', level: 6, cost: 30 },
+  'color-sweep': { name: 'Swirl Lantern', level: 8, cost: 40 },
+} as const;
+
+export function eligibleBoosterPieces(board: Board): PieceId[] {
+  return board.cells.filter((id): id is PieceId => id !== null && !board.pieces[id].locked && !board.pieces[id].booster);
+}
+
+/** Draw from a separate seed. Order eligible identities by cell so saved turns replay exactly. */
+export function placeRandomBooster(board: Board, kind: BoosterKind, boardRng: number, attemptId: number, ordinal: number) {
+  const eligible = eligibleBoosterPieces(board);
+  if (!eligible.length) return;
+  const seed = (boardRng ^ Math.imul(attemptId + ordinal, 0x9e3779b1)) >>> 0;
+  const id = eligible[Math.floor(nextRandom(seed).value * eligible.length)];
+  return { id, board: { ...board, pieces: { ...board.pieces, [id]: { ...board.pieces[id], booster: kind } } } };
+}
 
 export type BoosterRules =
   | { readonly campaignCeiling: BoosterKind }
@@ -43,12 +63,15 @@ export function boosterRewards(board: Board, groups: readonly (readonly PieceId[
 }
 
 /** Resolve the entire chain from the pre-clear board. Queue each identity at most once. */
-export function chainedBoosterBlasts(board: Board, matched: ReadonlySet<PieceId>): BoosterBlast[] {
+export function chainedBoosterBlasts(board: Board, matched: ReadonlySet<PieceId>, activation?: BoosterActivation): BoosterBlast[] {
   const queue = board.cells.flatMap((id, i) => id !== null && matched.has(id) && board.pieces[id].booster ? [i] : []);
+  if (activation) queue.unshift(activation.index);
   const queued = new Set(queue);
   const blasts: BoosterBlast[] = [];
   for (const index of queue) {
-    const { booster: kind, color } = board.pieces[board.cells[index]!];
+    const piece = board.pieces[board.cells[index]!];
+    const kind = activation?.index === index ? activation.booster : piece.booster!;
+    const { color } = piece;
     const origin = toCell(index);
     const cells = board.cells.flatMap((target, i) => {
       if (target === null) return [];

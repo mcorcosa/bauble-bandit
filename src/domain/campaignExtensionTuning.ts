@@ -1,0 +1,123 @@
+import type { CampaignColor, CampaignGoal, ExtensionCampaignLevelId } from './campaignLevels';
+import type { CampaignTuning } from './campaignTuning';
+
+interface CampaignExtensionTuning extends Pick<CampaignTuning, 'moveBudget' | 'goals' | 'ice' | 'starsAtStart'> {
+  readonly excludedColor?: 'orange' | 'blue';
+}
+
+const color = (color: CampaignColor, target: number): CampaignGoal => ({ color, target });
+const points = (target: number): CampaignGoal => ({ kind: 'points', target });
+const stars = (target: number): CampaignGoal => ({ kind: 'stars', target });
+
+export const CAMPAIGN_EXTENSION_TUNING: Readonly<Record<ExtensionCampaignLevelId, CampaignExtensionTuning>> = {
+  // Levels 101–110
+  101: { excludedColor: 'orange', moveBudget: 22, goals: [color('red', 22), color('blue', 18)] },
+  102: { moveBudget: 23, goals: [color('yellow', 25), stars(4)], ice: { colors: ['yellow'], placement: 'edge' }, starsAtStart: 2 },
+  103: { excludedColor: 'blue', moveBudget: 22, goals: [points(14500)] },
+  104: { excludedColor: 'orange', moveBudget: 20, goals: [stars(4)], starsAtStart: 3 },
+  105: { moveBudget: 25, goals: [color('gray', 23), color('yellow', 18), color('blue', 15)], ice: { colors: ['gray', 'red'], placement: 'shared-row' } },
+  106: { moveBudget: 24, goals: [stars(5), points(14250)], ice: { colors: ['yellow'], placement: 'interior' }, starsAtStart: 3 },
+  107: { moveBudget: 24, goals: [color('green', 25), color('cyan', 21)], ice: { colors: ['green', 'cyan'], placement: 'separate-lines' } },
+  108: { excludedColor: 'blue', moveBudget: 23, goals: [stars(4), color('pink', 24)], ice: { colors: ['pink', 'orange'], placement: 'separate-lines' }, starsAtStart: 2 },
+  109: { moveBudget: 24, goals: [points(15800)], ice: { colors: ['gray', 'blue'], placement: 'separate-lines' } },
+  110: { moveBudget: 25, goals: [stars(5), points(15300)], ice: { colors: ['red', 'orange', 'cyan'], placement: 'separate-lines' }, starsAtStart: 3 },
+  // Levels 111–120
+  111: { moveBudget: 23, goals: [color('green', 25), stars(4)], ice: { colors: ['green'], placement: 'interior' }, starsAtStart: 2 },
+  112: { moveBudget: 24, goals: [color('purple', 25), color('gray', 21)], ice: { colors: ['purple', 'gray'], placement: 'shared-column' } },
+  113: { excludedColor: 'blue', moveBudget: 20, goals: [stars(4)], starsAtStart: 3 },
+  114: { moveBudget: 24, goals: [stars(5), points(14800)], ice: { colors: ['orange'], placement: 'interior' }, starsAtStart: 3 },
+  115: { excludedColor: 'orange', moveBudget: 22, goals: [points(15050)] },
+  116: { excludedColor: 'orange', moveBudget: 23, goals: [stars(4), color('cyan', 24)], ice: { colors: ['cyan', 'red'], placement: 'separate-lines' }, starsAtStart: 2 },
+  117: { moveBudget: 25, goals: [color('cyan', 23), color('red', 20), color('yellow', 15)], ice: { colors: ['cyan', 'pink'], placement: 'shared-row' } },
+  118: { moveBudget: 24, goals: [points(16350)], ice: { colors: ['red', 'purple'], placement: 'shared-row' } },
+  119: { excludedColor: 'blue', moveBudget: 22, goals: [color('green', 22), color('pink', 18)] },
+  120: { moveBudget: 25, goals: [stars(5), points(15850)], ice: { colors: ['green', 'blue', 'red'], placement: 'separate-lines' }, starsAtStart: 3 },
+  // Levels 121–130
+  121: { excludedColor: 'orange', moveBudget: 20, goals: [stars(4)], starsAtStart: 3 },
+  122: { excludedColor: 'orange', moveBudget: 22, goals: [color('red', 23), color('blue', 19)] },
+  123: { excludedColor: 'blue', moveBudget: 23, goals: [stars(4), color('yellow', 25)], ice: { colors: ['yellow', 'cyan'], placement: 'separate-lines' }, starsAtStart: 2 },
+  124: { moveBudget: 25, goals: [color('green', 24), color('cyan', 21), color('gray', 15)], ice: { colors: ['green', 'blue'], placement: 'shared-row' } },
+  125: { moveBudget: 23, goals: [color('purple', 26), stars(4)], ice: { colors: ['purple'], placement: 'edge' }, starsAtStart: 2 },
+  126: { moveBudget: 24, goals: [color('pink', 26), color('orange', 22)], ice: { colors: ['pink', 'orange'], placement: 'separate-lines' } },
+  127: { moveBudget: 24, goals: [stars(5), points(15350)], ice: { colors: ['orange'], placement: 'interior' }, starsAtStart: 3 },
+  128: { excludedColor: 'blue', moveBudget: 22, goals: [points(15600)] },
+  129: { moveBudget: 24, goals: [points(16900)], ice: { colors: ['purple', 'orange'], placement: 'separate-lines' } },
+  130: { moveBudget: 25, goals: [stars(5), points(16400)], ice: { colors: ['cyan', 'pink', 'green'], placement: 'separate-lines' }, starsAtStart: 3 },
+  // Levels 131–140
+  131: { moveBudget: 29, goals: [color('red', 27), color('green', 23)], ice: { colors: ['red', 'green'], placement: 'shared-column' } },
+  132: { moveBudget: 26, goals: [color('yellow', 25), color('purple', 22), color('pink', 16)], ice: { colors: ['yellow', 'green'], placement: 'shared-row' } },
+  133: { moveBudget: 24, goals: [color('blue', 27), stars(4)], ice: { colors: ['blue'], placement: 'interior' }, starsAtStart: 2 },
+  134: { excludedColor: 'orange', moveBudget: 23, goals: [points(16150)] },
+  135: { moveBudget: 25, goals: [stars(5), points(15900)], ice: { colors: ['gray', 'red'], placement: 'separate-lines' }, starsAtStart: 3 },
+  136: { excludedColor: 'blue', moveBudget: 23, goals: [color('green', 24), color('pink', 20)] },
+  137: { moveBudget: 25, goals: [points(17450)], ice: { colors: ['blue', 'red'], placement: 'shared-row' } },
+  138: { excludedColor: 'blue', moveBudget: 21, goals: [stars(5)], starsAtStart: 3 },
+  139: { excludedColor: 'orange', moveBudget: 24, goals: [stars(4), color('yellow', 26)], ice: { colors: ['yellow', 'purple'], placement: 'separate-lines' }, starsAtStart: 2 },
+  140: { moveBudget: 26, goals: [stars(6), points(16950)], ice: { colors: ['red', 'orange', 'cyan'], placement: 'separate-lines' }, starsAtStart: 3 },
+  // Levels 141–150
+  141: { moveBudget: 25, goals: [stars(6), points(16450)], ice: { colors: ['green', 'blue'], placement: 'separate-lines' }, starsAtStart: 3 },
+  142: { excludedColor: 'blue', moveBudget: 23, goals: [points(16700)] },
+  143: { moveBudget: 30, goals: [color('pink', 26), color('orange', 23), color('green', 16)], ice: { colors: ['pink', 'orange', 'gray'], placement: 'two-rows-two-columns' } },
+  144: { excludedColor: 'blue', moveBudget: 24, goals: [stars(5), color('yellow', 27)], ice: { colors: ['yellow', 'cyan'], placement: 'separate-lines' }, starsAtStart: 2 },
+  145: { moveBudget: 25, goals: [color('yellow', 28), color('purple', 24)], ice: { colors: ['yellow', 'purple'], placement: 'separate-lines' } },
+  146: { moveBudget: 24, goals: [color('blue', 28), stars(5)], ice: { colors: ['blue'], placement: 'edge' }, starsAtStart: 2 },
+  147: { excludedColor: 'orange', moveBudget: 23, goals: [color('red', 25), color('blue', 21)] },
+  148: { moveBudget: 25, goals: [points(18000)], ice: { colors: ['red', 'purple'], placement: 'separate-lines' } },
+  149: { excludedColor: 'orange', moveBudget: 21, goals: [stars(5)], starsAtStart: 3 },
+  150: { moveBudget: 26, goals: [stars(6), points(17500)], ice: { colors: ['green', 'blue', 'red'], placement: 'separate-lines' }, starsAtStart: 3 },
+  // Levels 151–160
+  151: { moveBudget: 24, goals: [color('cyan', 28), stars(5)], ice: { colors: ['cyan'], placement: 'interior' }, starsAtStart: 2 },
+  152: { moveBudget: 26, goals: [color('gray', 26), color('yellow', 19), color('blue', 16)], ice: { colors: ['gray', 'yellow', 'red'], placement: 'two-rows-two-columns' } },
+  153: { moveBudget: 25, goals: [stars(6), points(17000)], ice: { colors: ['orange', 'yellow'], placement: 'separate-lines' }, starsAtStart: 3 },
+  154: { excludedColor: 'blue', moveBudget: 23, goals: [color('cyan', 25), color('red', 21)] },
+  155: { excludedColor: 'blue', moveBudget: 21, goals: [stars(5)], starsAtStart: 3 },
+  156: { moveBudget: 25, goals: [points(18550)], ice: { colors: ['gray', 'blue'], placement: 'shared-row' } },
+  157: { moveBudget: 25, goals: [color('red', 20), color('green', 24)], ice: { colors: ['red', 'green'], placement: 'shared-column' } },
+  158: { excludedColor: 'orange', moveBudget: 23, goals: [points(17250)] },
+  159: { excludedColor: 'orange', moveBudget: 24, goals: [stars(5), color('gray', 27)], ice: { colors: ['gray', 'green'], placement: 'separate-lines' }, starsAtStart: 2 },
+  160: { moveBudget: 26, goals: [stars(6), points(18050)], ice: { colors: ['cyan', 'pink', 'green'], placement: 'separate-lines' }, starsAtStart: 3 },
+  // Levels 161–170
+  161: { moveBudget: 27, goals: [color('red', 20), color('green', 24), color('purple', 17)], ice: { colors: ['red', 'green', 'orange'], placement: 'two-rows-two-columns' } },
+  162: { excludedColor: 'blue', moveBudget: 24, goals: [points(17800)] },
+  163: { moveBudget: 26, goals: [points(19100)], ice: { colors: ['purple', 'orange'], placement: 'separate-lines' } },
+  164: { excludedColor: 'orange', moveBudget: 22, goals: [stars(6)], starsAtStart: 3 },
+  165: { excludedColor: 'blue', moveBudget: 25, goals: [stars(5), color('yellow', 28)], ice: { colors: ['yellow', 'cyan'], placement: 'separate-lines' }, starsAtStart: 2 },
+  166: { excludedColor: 'orange', moveBudget: 24, goals: [color('purple', 26), color('gray', 22)] },
+  167: { moveBudget: 26, goals: [stars(6), points(17550)], ice: { colors: ['green', 'blue'], placement: 'separate-lines' }, starsAtStart: 3 },
+  168: { moveBudget: 25, goals: [color('purple', 29), stars(5)], ice: { colors: ['purple'], placement: 'edge' }, starsAtStart: 2 },
+  169: { moveBudget: 30, goals: [color('pink', 29), color('orange', 25)], ice: { colors: ['pink', 'orange'], placement: 'separate-lines' } },
+  170: { moveBudget: 27, goals: [stars(6), points(18600)], ice: { colors: ['red', 'orange', 'cyan'], placement: 'separate-lines' }, starsAtStart: 3 },
+  // Levels 171–180
+  171: { moveBudget: 32, goals: [color('green', 30), color('cyan', 26)], ice: { colors: ['green', 'cyan'], placement: 'shared-column' } },
+  172: { moveBudget: 26, goals: [stars(6), points(18100)], ice: { colors: ['purple', 'cyan'], placement: 'separate-lines' }, starsAtStart: 3 },
+  173: { moveBudget: 25, goals: [color('pink', 30), stars(5)], ice: { colors: ['pink'], placement: 'interior' }, starsAtStart: 2 },
+  174: { excludedColor: 'orange', moveBudget: 25, goals: [stars(5), color('blue', 25)], ice: { colors: ['blue', 'pink'], placement: 'separate-lines' }, starsAtStart: 2 },
+  175: { excludedColor: 'blue', moveBudget: 22, goals: [stars(6)], starsAtStart: 3 },
+  176: { excludedColor: 'orange', moveBudget: 24, goals: [points(18350)] },
+  177: { moveBudget: 26, goals: [points(19650)], ice: { colors: ['pink', 'green'], placement: 'shared-row' } },
+  178: { excludedColor: 'blue', moveBudget: 24, goals: [color('green', 27), color('pink', 23)] },
+  179: { moveBudget: 29, goals: [color('orange', 28), color('blue', 25), color('cyan', 17)], ice: { colors: ['orange', 'blue', 'yellow'], placement: 'two-rows-two-columns' } },
+  180: { moveBudget: 27, goals: [stars(7), points(19150)], ice: { colors: ['green', 'blue', 'red'], placement: 'separate-lines' }, starsAtStart: 3 },
+  // Levels 181–190
+  181: { excludedColor: 'blue', moveBudget: 24, goals: [points(18900)] },
+  182: { excludedColor: 'orange', moveBudget: 22, goals: [stars(10)], starsAtStart: 3 },
+  183: { moveBudget: 26, goals: [color('orange', 22), color('blue', 27)], ice: { colors: ['orange', 'blue'], placement: 'separate-lines' } },
+  184: { moveBudget: 33, goals: [color('green', 29), color('cyan', 26), color('gray', 18)], ice: { colors: ['green', 'cyan', 'blue'], placement: 'two-rows-two-columns' } },
+  185: { moveBudget: 26, goals: [stars(7), points(18650)], ice: { colors: ['purple', 'cyan'], placement: 'separate-lines' }, starsAtStart: 3 },
+  186: { excludedColor: 'orange', moveBudget: 24, goals: [color('green', 28), color('cyan', 24)] },
+  187: { excludedColor: 'blue', moveBudget: 25, goals: [stars(6), color('purple', 30)], ice: { colors: ['purple', 'gray'], placement: 'separate-lines' }, starsAtStart: 2 },
+  188: { moveBudget: 25, goals: [color('yellow', 27), stars(6)], ice: { colors: ['yellow'], placement: 'edge' }, starsAtStart: 2 },
+  189: { moveBudget: 26, goals: [points(20200)], ice: { colors: ['purple', 'orange'], placement: 'separate-lines' } },
+  190: { moveBudget: 27, goals: [stars(7), points(19700)], ice: { colors: ['cyan', 'pink', 'green'], placement: 'separate-lines' }, starsAtStart: 3 },
+  // Levels 191–200
+  191: { excludedColor: 'orange', moveBudget: 26, goals: [stars(6), color('blue', 30)], ice: { colors: ['blue', 'pink'], placement: 'separate-lines' }, starsAtStart: 2 },
+  192: { moveBudget: 27, goals: [color('yellow', 31), color('purple', 27)], ice: { colors: ['yellow', 'purple'], placement: 'shared-column' } },
+  193: { excludedColor: 'blue', moveBudget: 25, goals: [color('gray', 28), color('yellow', 24)] },
+  194: { moveBudget: 28, goals: [color('cyan', 29), color('red', 26), color('yellow', 18)], ice: { colors: ['cyan', 'red', 'pink'], placement: 'two-rows-two-columns' } },
+  195: { excludedColor: 'orange', moveBudget: 25, goals: [points(19450)] },
+  196: { moveBudget: 27, goals: [stars(7), points(19200)], ice: { colors: ['orange', 'yellow'], placement: 'separate-lines' }, starsAtStart: 3 },
+  197: { excludedColor: 'blue', moveBudget: 23, goals: [stars(11)], starsAtStart: 3 },
+  198: { moveBudget: 26, goals: [color('purple', 28), stars(6)], ice: { colors: ['purple'], placement: 'interior' }, starsAtStart: 2 },
+  199: { moveBudget: 27, goals: [points(20750)], ice: { colors: ['gray', 'blue'], placement: 'shared-row' } },
+  200: { moveBudget: 29, goals: [stars(7), points(20250)], ice: { colors: ['red', 'orange', 'cyan'], placement: 'separate-lines' }, starsAtStart: 3 },
+};

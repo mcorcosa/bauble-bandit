@@ -9,8 +9,11 @@ export async function withCampaignDomain(run) {
     const openings = await server.ssrLoadModule('/src/domain/campaignOpenings.ts');
     const lateTuning = await server.ssrLoadModule('/src/domain/campaignLateTuning.ts');
     const lateOpenings = await server.ssrLoadModule('/src/domain/campaignLateOpenings.ts');
+    const extensionTuning = await server.ssrLoadModule('/src/domain/campaignExtensionTuning.ts');
+    const extensionOpenings = await server.ssrLoadModule('/src/domain/campaignExtensionOpenings.ts');
     const boosters = await server.ssrLoadModule('/src/domain/boosters.ts');
-    return await run({ ...domain, ...difficulty, ...tuning, ...openings, ...lateTuning, ...lateOpenings, ...boosters });
+    return await run({ ...domain, ...difficulty, ...tuning, ...openings, ...lateTuning, ...lateOpenings,
+      ...extensionTuning, ...extensionOpenings, ...boosters });
   } finally {
     await server.close();
   }

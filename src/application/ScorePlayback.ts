@@ -34,6 +34,7 @@ export class ScorePlayback {
     if (event === this.lastEvent) return;
     this.lastEvent = event;
     const awards = scoreAwards(event);
+    if (!awards.length && event.blastBonus) awards.push(event.blastBonus);
     const spacing = Math.min(SCORE_GROUP_SPACING_MS, SCORE_WAVE_MS / Math.max(1, awards.length - 1));
     const previous = this.rounds.at(-1);
     const start = previous ? Math.max(this.clock, previous.start + (previous.awards.length - 1) * previous.spacing + spacing) : this.clock;

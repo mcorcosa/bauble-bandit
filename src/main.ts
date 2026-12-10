@@ -1,6 +1,6 @@
 import { bindBrowserLifecycle } from './application/browserLifecycle';
 import { PUBLIC_TITLE } from './branding';
-import { Application, Assets } from 'pixi.js';
+import { AccessibilitySystem, accessibilityTarget, Application, Assets, Container, extensions } from 'pixi.js';
 import { Boot } from './application/Boot';
 import { CampaignBoot } from './application/CampaignBoot';
 import type { CampaignSaveObserver } from './application/CampaignSession';
@@ -37,6 +37,10 @@ async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   if (!canvas) throw new Error('Missing canvas host');
   if (__FACEBOOK__) Assets.setPreferences({ preferWorkers: false });
+  else {
+    extensions.add(AccessibilitySystem);
+    extensions.mixin(Container, accessibilityTarget);
+  }
   const app = new Application();
   await app.init({ canvas, resizeTo: window, background: BANDIT_PAPER, antialias: true, autoDensity: true, resolution: Math.min(window.devicePixelRatio || 1, 2) });
   const loadCampaign = __FACEBOOK__ ? undefined : async () =>

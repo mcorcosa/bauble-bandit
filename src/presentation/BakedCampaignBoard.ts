@@ -80,17 +80,6 @@ function wrapOcclusion(tuck: number): number {
   return 1 - progress * progress * (3 - 2 * progress);
 }
 
-function projectedDeck(inset: number, radius: number, color: number): Graphics {
-  const near = EDGE - inset - radius, far = inset + radius;
-  const corners = [[near, far], [near, near], [far, near], [far, far]];
-  const points = corners.flatMap(([x, y], corner) => Array.from({ length: 9 }, (_, i) => {
-    const angle = (corner - 1 + i / 8) * Math.PI / 2;
-    const point = BAUBLE_PERSPECTIVE.project(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
-    return [point.x, point.y];
-  }).flat());
-  return new Graphics({ eventMode: 'none' }).poly(points).fill(color);
-}
-
 class BakedCat {
   readonly texture: Texture;
   private age = 0;
@@ -178,7 +167,7 @@ export async function loadBakedCampaignBoard(): Promise<() => PixiCampaignBoardL
       return await response.json() as BakedManifest;
     }),
     Assets.load<Texture>(base + 'board.png'),
-    Assets.load<Texture>(base + 'cat.png'),
+    Assets.load<Texture>(BAUBLE_ASSETS + 'caught-lights/cat-idle.webp'),
     Assets.load<Texture>(base + 'boosters.png'),
   ]);
   if (!Number.isFinite(manifest?.density) || manifest.density <= 0 ||
@@ -233,10 +222,8 @@ class BakedBoard implements PixiCampaignBoardLayer {
   constructor(private readonly textures: ReadonlyMap<string, Texture>, cat: Texture, manifest: BakedManifest) {
     this.mascot = new BakedCat(cat, manifest.catFrames);
     this.shells = new BakedShellBreak(textures, manifest.density);
-    const surface=projectedDeck(4,16,0xf9f0e5);
-    surface.label='cream-surface';
     const crop=new Graphics().rect(0,0,EDGE,EDGE).fill(0xffffff);
-    this.root.addChild(surface,this.shadows,this.glow,this.dipped,this.bodyLayer,this.shells.root,this.iceLayer,this.starLayer,this.scoreLayer,crop);
+    this.root.addChild(this.shadows,this.glow,this.dipped,this.bodyLayer,this.shells.root,this.iceLayer,this.starLayer,this.scoreLayer,crop);
     this.root.mask=crop;
     const batch = (layer: Container, key: string, dipped?: Container) =>
       new BakedSpriteBatch(textures, layer, key, manifest.density, manifest.glyphColors[0], dipped);

@@ -15,9 +15,33 @@ The predecessor’s release context included a standalone GitHub Pages build and
 
 ## Confirmed decisions
 
-The standalone web entry is the campaign. Fresh players start on Level 1. Each level awards 20 coins on its first clear. Level 5 unlocks the main menu and Cat Wardrobe in the same save. The red bow tie costs 100 coins. Preview is temporary, equip and unequip are free, and the accessory appears on the menu cat and in Wardrobe. Existing V1 and V2 saves are supported, including saves parked after Level 5, which continue to the playable Level 6. Completed Level 50 saves continue to Level 51. Progress persists across reload, including Campaign Complete after Level 100.
+The standalone web entry is the campaign. Fresh players start on Level 1. Each level awards 20 base coins on its first clear. Current attempts can also earn bonuses for score and unused moves. Level 5 unlocks the main menu and Cat Wardrobe in the same save. The red bow tie costs 100 coins. Preview is temporary, equip and unequip are free, and the accessory appears on the menu cat and in Wardrobe. Existing V1 and V2 saves are supported, including saves parked after Level 5, which continue to the playable Level 6. Completed Level 50 saves continue to Level 51. In the 200-level local worktree, completed Level 100 saves continue to Level 101. Campaign Complete after Level 200 persists across reload. [Local replay and save verification](verification.md#11-december-2026-local-verification-through-level-200)
 
 The owner retained the soft 3D cat and teal tree, cream board, and tonal bauble set. In the campaign, the HUD prioritizes the move budget and collection targets. The later-color, lock, and star visuals in legacy stress fixtures document visual coverage. Levels 1–15 use the original six colors. Later levels introduce new colors, ice, stars, and score objectives.
+
+### Local campaign booster shop — 11 December 2026
+
+The owner chose immediate placement on a random eligible bauble when a coin purchase is confirmed. Frozen and already-boosted baubles are excluded. The placed booster fires through a normal match or chain. Placement spends zero swipes. Older purchased stock can place one booster the same way at no new coin cost. If the board has no eligible baubles, the wallet and stock stay unchanged.
+
+The shop uses the earned campaign wallet shared with Cat Wardrobe. The PM’s starting prices and availability apply to the local campaign worktree based on `1b3d75a`. The reference balances come from winning replays before purchases. [Winning replay fixture](../../tests/domain/campaign-winning-replays.json)
+
+- **Blast Bell** costs **20 coins** from Level 3. The reference replay opens Level 3 with 57 coins.
+- **Cross Key** costs **30 coins** from Level 6. The reference replay opens Level 6 with 172 coins.
+- **Swirl Lantern** costs **40 coins** from Level 8. The reference replay opens Level 8 with 285 coins.
+
+The PM’s local browser checks at 320 px in touch emulation and 1280 px desktop width verified that placement spent zero swipes and the same pictured bauble retained its booster after reload. A native IndexedDB run on Level 49 filled all 35 eligible cells without replacing ice or existing boosters, refused another purchase without debiting coins, and fired placed boosters through an ordinary match. The Art Director retains visual approval. Physical-phone and hosted checks remain open.
+
+### Historical direct-tap booster shop — 10 December 2026
+
+The owner chose “Tap a bauble to activate the effect there” for stocked boosters in the Art Director chat and delegated shop and pricing decisions to the PM. The Art Director retains visual approval. The booster tray implementer owns the local changes, and the Gameplay Manager owns the gameplay review.
+
+In that local version, players started with zero charges and each confirmed purchase added one. A valid targeted use spent one charge and left the swipe budget unchanged. Invalid targets preserved the attempt and stock. Retry preserved the balance and remaining stock after use.
+
+The Gameplay Manager accepted the shop locally after Edge touch emulation at 320 px on the shared 5173 origin. The check covered rejection of locked and already-boosted targets, reload of a mixed swipe and booster history, and a first clear using a purchased booster that awarded 42 coins once.
+
+The PM independently verified stock and coin changes in native Chromium IndexedDB, mixed history reload, targeted activation with no swipe spent, invalid target handling, and Retry without refunds. The in-game shop and tap flow passed at 320 px and 1280 px. Typecheck, 108 focused tests, and a separate run of 198 level tests passed. The implementer retained local evidence for all three effects and a paid win and reload at both widths in the ignored `scratch/booster-coin-tray/browser-results.json` file.
+
+The Art Director signed off the layout and requested more clearance beneath the instruction. The tray was moved to `y = 632` and the browser check was rerun. The PM accepted the shop locally. Physical-phone and hosted execution remain unverified.
 
 ## Open work and release decisions
 

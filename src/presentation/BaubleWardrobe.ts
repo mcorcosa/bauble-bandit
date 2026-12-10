@@ -93,7 +93,7 @@ function paintBowTie(ctx: CanvasRenderingContext2D | null): void {
   ctx.stroke();
 }
 
-function createBowTie(cat: Sprite): Sprite {
+function bowTieSprite(): Sprite {
   if (!equippedTexture) {
     const canvas = DOMAdapter.get().createCanvas(300, 164);
     paintBowTie(canvas.getContext('2d') as CanvasRenderingContext2D | null);
@@ -101,13 +101,28 @@ function createBowTie(cat: Sprite): Sprite {
   }
   const accessory = new Sprite(equippedTexture);
   accessory.anchor.set(.5);
+  accessory.eventMode = 'none';
+  return accessory;
+}
+
+/** Neck position in the Caught in the Lights campaign portrait. */
+export function caughtLightsBowTie(): Sprite {
+  const tie = bowTieSprite();
+  tie.label = 'campaign-cat-bow-tie';
+  tie.position.set(252.5, 120.5);
+  tie.setSize(33, 18);
+  tie.rotation = -.31;
+  return tie;
+}
+
+function createBowTie(cat: Sprite): Sprite {
+  const accessory = bowTieSprite();
   accessory.width = cat.width * TIE.width;
   accessory.height = cat.height * TIE.height;
   accessory.position.set(
     cat.x + cat.width * (TIE.x - cat.anchor.x),
     cat.y + cat.height * (TIE.y - cat.anchor.y),
   );
-  accessory.eventMode = 'none';
   accessory.visible = false;
   return accessory;
 }

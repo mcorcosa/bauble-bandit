@@ -8,11 +8,12 @@ const { values } = parseArgs({ options: {
   attempts: { type: 'string', default: '24' },
   seed: { type: 'string', default: '240531' },
   range: { type: 'string', default: '16-50' },
+  current: { type: 'boolean' },
   help: { type: 'boolean' },
 } });
 if (values.help) {
-  console.log('Usage: npm run campaign:difficulty -- [--range START-END] [--attempts 1..1000] [--seed 1..4294967295]');
-  console.log('The default range is 16-50. Use --range 51-100 to sample the expansion with both decision policies.');
+  console.log('Usage: npm run campaign:difficulty -- [--range START-END] [--attempts 1..1000] [--seed 1..4294967295] [--current]');
+  console.log('The default range is 16-50. Use --range 101-200 --current to sample the current expansion without purchases.');
   process.exit(0);
 }
 const attemptsPerLevelPerPolicy = Number(values.attempts);
@@ -34,7 +35,7 @@ const results = await withCampaignDomain(async domain => {
   if (endLevel > domain.LAST_CAMPAIGN_LEVEL) throw new Error('The range goes past Level ' + domain.LAST_CAMPAIGN_LEVEL);
   const rows = [], aggregates = [], definitions = [];
   for (let level = startLevel; level <= endLevel; level++) {
-    const revision = domain.preBoostersCampaignRevision(level);
+    const revision = values.current ? domain.currentCampaignRevision(level) : domain.preBoostersCampaignRevision(level);
     const definition = domain.campaignDefinition(level, revision);
     const { colors, refillRerolls } = domain.campaignPolicy(level, revision);
     const fingerprint = createHash('sha256').update(JSON.stringify({ definition, colors, refillRerolls })).digest('hex');
@@ -44,8 +45,10 @@ const results = await withCampaignDomain(async domain => {
       const group = [];
       for (let index = 0; index < attemptsPerLevelPerPolicy; index++) {
         const decisionSeed = campaignDecisionSeed(seed, level, index);
-        const result = domain.campaignTerminalResult(simulateCampaignAttempt(domain, opening, policy, decisionSeed));
-        group.push({ attempt: index + 1, mode: 'simulation-proxy', policy, seed: decisionSeed, ...result });
+        let firstSwipe;
+        const result = domain.campaignTerminalResult(simulateCampaignAttempt(domain, opening, policy, decisionSeed,
+          shift => { firstSwipe ??= shift; }));
+        group.push({ attempt: index + 1, mode: 'simulation-proxy', policy, seed: decisionSeed, firstSwipe, ...result });
       }
       const wins = group.filter(result => result.won);
       const left = wins.map(result => result.movesLeft);
@@ -73,6 +76,7 @@ writeFileSync(new URL('summary.json', directory), JSON.stringify({
   schemaVersion: 1, runId, mode: 'simulation-proxy',
   startedAt: start.toISOString(), finishedAt: new Date().toISOString(),
   config: { seed, attemptsPerLevelPerPolicy, levels: [startLevel, endLevel], policies, decisionRng: 'xorshift32 / per-level per-attempt paired seeds',
+    revisionSelection: values.current ? 'current' : 'historical where available', purchasedBoosters: false,
     shifts: 'All 60 distinct row/column and nonzero offset combinations; only currently legal shifts are considered.',
     node: process.version, definitions: results.definitions },
   aggregates: results.aggregates,

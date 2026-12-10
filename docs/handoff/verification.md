@@ -23,7 +23,7 @@ The normal build outputs `dist/`. The Facebook build outputs `dist-facebook/`. T
 
 ## Winning replays
 
-The [machine-readable winning replays](../../tests/domain/campaign-winning-replays.json) cover Levels 1–100. The [domain tests](../../tests/domain/campaign-levels.test.ts) replay each board to a win within its move budget.
+The [machine-readable winning replays](../../tests/domain/campaign-winning-replays.json) cover Levels 1–200 in the local worktree. The [domain tests](../../tests/domain/campaign-levels.test.ts) replay each board to a win within its move budget.
 
 Rows `R` and columns `C` are zero-indexed from the top and left. Each arrow is one cell. Wait for animation to settle before the next swipe. Use a fresh browser profile at the standalone root.
 
@@ -32,6 +32,29 @@ Rows `R` and columns `C` are zero-indexed from the top and left. Each arrow is o
 3. **L3, 6 gold star-print and 6 green bands in 9 moves.** `C1↑ C2↑ R1←` wins in 3.
 4. **L4, 9 green bands and 6 purple zigzags in 11 moves.** `C3↑ C4↑ C4↓ C3↓ R0→ C3↓ R3← C2↓` wins in 8. The first move clears blue and enables the green clear at `C4↑`. Resize to 320×568 before `R0→` to check the top row and its hit area.
 5. **L5, 9 red rings, 9 blue waves, 6 purple zigzags in 14 moves.** `R4← R1→ C1↑ R4→ C1↑ C0↓ C0↓ R4→ C4↓` wins in 9. Open Cat Wardrobe, Preview, Buy for 100 coins, Equip, Unequip, and Equip again. Back returns to the settled clear. Choose **Continue to Level 6** to open the playable board. Return to the menu, reload, and confirm the equipped bow tie and that Continue resumes Level 6.
+
+## 11 December 2026 local verification through Level 200
+
+The PM independently replayed all 200 fixed winning replays without purchased boosters and verified 200 distinct openings. The original 100 replay entries and all 282 supported definition and policy combinations for Levels 1–100 were byte-identical after serialization. The winning paths for Levels 101–200 averaged 5.14 swipes left, with a range of 0–18. The recorded wins left 10 swipes on Level 101 and five on Level 200. Of the 100 new levels, 70 open with ice, 40 have score goals, and 50 have star goals.
+
+The PM’s local native Chromium IndexedDB checks passed for parked Level 100 saves from revisions 6, 7, and 8 advancing to Level 101 and reopening there. A newly completed Level 100 also advanced to 101. Levels 199 and 200 led to durable campaign completion, with first-clear rewards awarded once. The PM also verified the normal menu route to Level 101 and the 200-level practice picker in a real browser. The standalone production build and 436 focused tests passed.
+
+Calibration adjusted 16 levels while preserving the authored openings and refill seeds. Two local simulation runs used current rules without purchased boosters on Levels 91–200, with 24 attempts per policy, level, and seed. The PM recomputed win ratios and moves-left summaries from all 10,560 raw attempts.
+
+```powershell
+npm run campaign:difficulty -- --range 91-200 --attempts 24 --seed 240531 --current
+npm run campaign:difficulty -- --range 91-200 --attempts 24 --seed 732451 --current
+```
+
+Each run writes `summary.json` and `attempts.jsonl` under the ignored `scratch/campaign-difficulty/<run-id>/` directory. The goal-aware policy (`visible-goal-greedy`) produced the following results across both seeds.
+
+- Levels 101–120 · 647 of 960 wins (67.4%).
+- Levels 121–140 · 585 of 960 wins (60.9%).
+- Levels 141–160 · 504 of 960 wins (52.5%).
+- Levels 161–180 · 501 of 960 wins (52.2%).
+- Levels 181–200 · 475 of 960 wins (49.5%).
+
+Every new board had at least one goal-aware simulated win. These rates are simulation results. Human difficulty, physical-phone behavior, and hosted execution for the 200-level campaign remain open.
 
 ## 7 December 2026 verification through Level 100
 

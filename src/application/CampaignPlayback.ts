@@ -192,19 +192,18 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
     this.steps = [{ board, after: board, duration: 200, slide: { shift, from, to } }];
   }
 
-  replay(move: CommittedMove<Attempt>, shift: Shift): void {
+  replay(move: CommittedMove<Attempt>, shift?: Shift): void {
     const release = this.released;
     this.discardReleasedSwipe();
     const from = release?.offset ?? 0;
-    const to = nearestEquivalent(shift.offset, from);
-    const settle = !this.reducedMotion && from !== to;
+    const to = shift ? nearestEquivalent(shift.offset, from) : from;
     let board = this.settled.board;
     this.steps = move.events.flatMap(event => {
       const after = applyEvent(board, event);
       const before = board;
       board = after;
       if (event.type === 'shift') {
-        return settle ? [{ board: before, after, duration: SETTLE_SLIDE_MS, slide: { shift, from, to, matches: release?.matches } }] : [];
+        return shift && !this.reducedMotion && from !== to ? [{ board: before, after, duration: SETTLE_SLIDE_MS, slide: { shift, from, to, matches: release?.matches } }] : [];
       }
       const step: ReplayStep = { board: before, after, event, duration: eventDuration(event) };
       const anticipation = this.reducedMotion ? 0 : eventAnticipationMs(event);
@@ -277,7 +276,7 @@ export class CampaignPlayback extends SlidePlayback<CampaignAttempt> {
     };
   }
 
-  override replay(move: CommittedMove<CampaignAttempt>, shift: Shift): void {
+  override replay(move: CommittedMove<CampaignAttempt>, shift?: Shift): void {
     this.presentation?.start(this.state, move.state, move.events);
     super.replay(move, shift);
   }
