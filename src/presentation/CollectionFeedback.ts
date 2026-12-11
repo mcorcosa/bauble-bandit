@@ -97,6 +97,8 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   private clock = 0;
 
   constructor(private readonly slots: readonly SlotViews[], private readonly reduced: boolean) {
+    // Keep the moving particle stencil out of the color batch to avoid Firefox/ANGLE triangles over the HUD.
+    this.boardClip.context.batchMode = 'no-batch';
     this.boardFx.addChild(this.impactLayer);
     this.impacts = reduced ? [] : Array.from({ length: SIZE * SIZE }, () => {
       const core = new Graphics({ context: impactCore, label: 'collection-impact-flash', eventMode: 'none', visible: false });

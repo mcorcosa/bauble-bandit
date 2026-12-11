@@ -34,14 +34,17 @@ function fragments() {
   return pivots.map(([px, py], i) => {
     const rim = [...seams[i], corners[i], ...seams[(i + 1) % seams.length].slice(1).reverse()];
     const vertices = [[px, py], ...rim];
+    const geometry = new MeshGeometry({
+      positions: new Float32Array(vertices.flatMap(([x, y]) => [(x - px) * FRAME, (y - py) * FRAME])),
+      uvs: new Float32Array(vertices.flat()),
+      indices: new Uint32Array(rim.flatMap((_, j) => [0, j + 1, (j + 1) % rim.length + 1])),
+    });
+    // Draw these shards individually to avoid oversized atlas streaks on ANGLE D3D11.
+    geometry.batchMode = 'no-batch';
     return {
       x: (px - .5) * FRAME,
       y: (py - .5) * FRAME,
-      geometry: new MeshGeometry({
-        positions: new Float32Array(vertices.flatMap(([x, y]) => [(x - px) * FRAME, (y - py) * FRAME])),
-        uvs: new Float32Array(vertices.flat()),
-        indices: new Uint32Array(rim.flatMap((_, j) => [0, j + 1, (j + 1) % rim.length + 1])),
-      }),
+      geometry,
     };
   });
 }

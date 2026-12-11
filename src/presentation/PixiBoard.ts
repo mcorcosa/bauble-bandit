@@ -145,6 +145,12 @@ export class PixiBoard {
     }
     this.breakFx = new BlockerBreakFx(session.blockerBreaks, art?.skin === 'bubbles', this.reduced, art?.texture('lock_overlay_ice'));
     this.breakMask.label = 'blocker-break-envelope';
+    // During recoil, a hidden blocker layer's stencil can update a batch slot
+    // already reused by the HUD. Give both blocker stencils their own draws.
+    if (campaignLayer && 'root' in campaignLayer) {
+      this.blockerMask.context.batchMode = 'no-batch';
+      this.breakMask.context.batchMode = 'no-batch';
+    }
     this.root.addChild(this.blockerMask, this.breakMask, this.breakFx.back, this.breakFx.front);
     this.breakFx.back.mask = this.blockerMask; this.breakFx.front.mask = this.breakMask;
     for (let i = 0; i < TILE_POOL_SIZE; i++) {
