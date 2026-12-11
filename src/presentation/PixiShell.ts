@@ -37,6 +37,7 @@ import { BANDIT_CAMPAIGN_LAYOUT, BANDIT_CREAM, BANDIT_INK, BANDIT_LAYOUT, BANDIT
 
 import { BaubleCampaignHud } from './BaubleCampaignHud';
 import { campaignBoosterTray, campaignTopControls, loadTrayArt } from './BaubleBoosterTray';
+import { BoosterArrivalFx } from './BoosterArrivalFx';
 import { loadCampaignEvergreen } from './BaubleCampaignEvergreen';
 import { BaubleCampaignResult } from './BaubleCampaignResult';
 import { BAUBLE_WARDROBE_SIZE, BaubleWardrobe, createWardrobeMenuCat } from './BaubleWardrobe';
@@ -423,6 +424,11 @@ export class PixiShell implements Shell, CampaignShell {
     const baked = this.campaignLayer && 'root' in this.campaignLayer;
     if (baked && this.createCampaignEvergreen) this.content.addChild(this.createCampaignEvergreen());
     const { playback } = view;
+    const arrivals = this.campaignLayer && 'root' in this.campaignLayer
+      ? new BoosterArrivalFx(this.campaignLayer, view.arrivingPlacement, () => {
+        const controls = view.controls();
+        return !controls.shop && !controls.error && playback.state.outcome.status === 'playing';
+      }) : undefined;
     const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, this.campaignLayer?.mascot, view.bowTieEquipped);
     const feedback = baked ? new CollectionFeedback(hud.checklistSlots, this.reducedMotion) : undefined;
     const footer = new Container({ label: 'campaign-controls' });
@@ -450,7 +456,8 @@ export class PixiShell implements Shell, CampaignShell {
         hudAttempt = displayed;
         hud.update(displayed, projection);
       }
-      feedback?.draw(board);
+      feedback?.draw(board, reduced, this.textResolution);
+      hud.showTreeWin(feedback?.winAge, playback.state.level, reduced);
       if (lastAttempt === playback.state && (result || lastProjection === projection) && lastControls?.busy === controls.busy && lastControls.error === controls.error
         && lastControls.notice === controls.notice && lastControls.unlocked === controls.unlocked
         && lastControls.coinBalance === controls.coinBalance
@@ -463,7 +470,7 @@ export class PixiShell implements Shell, CampaignShell {
           for (const child of footer.removeChildren()) child.destroy({ children: true });
           result = new BaubleCampaignResult(lastAttempt, controls.clearReward, reduced, this.textResolution);
           const modal = result.root;
-          footer.addChild(modal);
+          result.mount(footer, reduced, feedback?.takeWinRibbon());
           if (controls.clearReward?.fresh && !reduced) this.sound.starCollect(() => !modal.destroyed && !this.backgrounded);
         }
         result.setActions(controls, view, (label, run, bounds, parent, secondary) => {
@@ -472,8 +479,9 @@ export class PixiShell implements Shell, CampaignShell {
       } else {
         this.campaignFooter(footer, view, controls, projection);
       }
-    }, this.art, new MatchScores(this.art?.skin, undefined, true), BANDIT_CAMPAIGN_LAYOUT.board,
-    this.campaignBoosterTextures, this.campaignLayer ?? undefined);
+    }, this.art, new MatchScores(this.art?.skin, undefined, true, !!arrivals), BANDIT_CAMPAIGN_LAYOUT.board,
+    this.campaignBoosterTextures, this.campaignLayer ?? undefined, arrivals);
+    if (arrivals) this.content.addChild(arrivals.root);
     if (feedback) this.content.addChild(feedback.hudFx);
     this.content.addChild(footer);
     this.layout();

@@ -24,6 +24,7 @@ interface CampaignBoardSurface {
 export interface PixiCampaignBoardLayer extends CampaignBoardSurface {
   readonly root: Container;
   hasReplacement(kind: BoosterKind, color: string): boolean;
+  arrivalArt(kind: BoosterKind, color: string): { body: Texture; star: Texture; density: number };
 }
 
 export interface TexturedCampaignBoardLayer extends CampaignBoardSurface {

@@ -6,16 +6,19 @@ import type { CampaignAttempt } from '../domain';
 import { LAST_CAMPAIGN_LEVEL } from '../domain/campaignLevels';
 import { BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_INK } from './BaubleBanditLayout';
+import { CampaignWinRibbon } from './CampaignWinRibbon';
 import { LOGICAL_SCREEN, type LayoutRect } from './layout';
 
 const CENTER = LOGICAL_SCREEN.width / 2;
 const GOLD_INK = 0x75420e;
-const HERO_COIN_Y = 253;
-const CARD = { x: 44, y: 138, width: 302, height: 440 };
+const HERO_COIN_Y = 278;
+const CARD = { x: 44, y: 151, width: 302, height: 427 };
 const PRIMARY_ACTION = { x: 62, y: 473, width: 266, height: 42 };
 const SECONDARY_ACTION = { x: 62, y: 524, width: 266, height: 37 };
 const COUNT_MS = 460;
 const CELEBRATION_MS = 660;
+const RIBBON_DOCK_MS = 340;
+const REDUCED_DISSOLVE_MS = 140;
 const numberFormat = new Intl.NumberFormat();
 const cardPaper = new FillGradient({
   start: { x: 0, y: 0 }, end: { x: 1, y: 1 }, textureSpace: 'local',
@@ -59,6 +62,7 @@ function heroCoin(): Graphics {
     .quadraticCurveTo(-2.4, -12, 0, -12).closePath()
     .fill(0xc88716).stroke({ color: 0xffe48a, width: 1.15 });
   medal.position.set(CENTER, HERO_COIN_Y);
+  medal.scale.set(.84);
   medal.eventMode = 'none';
   return medal;
 }
@@ -71,75 +75,103 @@ function coinGlints(): Graphics {
       .circle(x - .4, y - .5, radius * .48).fill(0xfff6cf);
   }
   glints.position.set(CENTER, HERO_COIN_Y);
+  glints.scale.set(.84);
   glints.eventMode = 'none';
   return glints;
 }
 
 export class BaubleCampaignResult {
   readonly root = new Container({ label: 'campaign-result' });
+  private readonly paper = new Container();
+  private readonly veil = new Graphics().rect(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height)
+    .fill({ color: 0x0d3935, alpha: .72 });
   private readonly actions = new Container({ label: 'campaign-result-actions' });
   private readonly details = new Container({ label: 'campaign-result-stats' });
   private readonly amount?: Text;
   private readonly particles: Graphics[] = [];
+  private readonly glint?: Graphics;
   private readonly coins: number;
+  private readonly milestone: boolean;
   private elapsed = CELEBRATION_MS;
+  private movingRibbon?: CampaignWinRibbon;
+  private handoffAge = 0;
 
   constructor(attempt: CampaignAttempt, reward: CampaignBoardControls['clearReward'], reduced: boolean, private readonly resolution: number) {
     const { level, score, movesRemaining } = attempt;
     this.coins = reward?.coins ?? 0;
+    this.milestone = level % 10 === 0;
     this.root.eventMode = 'static';
     this.root.hitArea = new Rectangle(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height);
     const { x, y, width, height } = CARD;
-    const veil = new Graphics().rect(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height).fill({ color: 0x0d3935, alpha: .72 });
     const card = new Graphics({ label: 'campaign-result-card' })
       .roundRect(x - 2, y + 6, width + 4, height, 31).fill({ color: 0x152b27, alpha: .15 })
       .roundRect(x, y + 4, width, height, 30).fill({ color: 0x22302a, alpha: .27 })
       .roundRect(x, y, width, height, 30).fill(0xffe6ad).stroke({ color: 0xd4a15b, width: 1 })
       .roundRect(x + 2.5, y + 2.5, width - 5, height - 5, 27.5).fill(cardPaper)
       .stroke({ color: 0xfffbef, width: 1.6 });
-    veil.eventMode = 'none';
+    this.veil.eventMode = 'none';
     card.eventMode = 'none';
-    this.root.addChild(veil, card);
-    this.text(`LEVEL ${level}`, CENTER, 162, 15, 700);
-    this.text('Level Complete', CENTER, 196, 34, 700);
+    this.root.addChild(this.veil, this.paper);
+    this.paper.addChild(card);
+    this.text(`LEVEL ${level}`, CENTER, 180, 15, 700);
 
     if (reward) {
-      this.root.addChild(coinGlints(), heroCoin());
+      this.paper.addChild(coinGlints(), heroCoin());
       const amountSize = numberFormat.format(reward.coins).length > 8 ? 35 : 47;
-      this.amount = this.text('', CENTER, 309, amountSize, 700, GOLD_INK);
+      this.amount = this.text('', CENTER, 324, amountSize, 700, GOLD_INK);
       this.amount.label = 'campaign-result-award';
-      this.text('coins', CENTER, 339, 22, 700, GOLD_INK);
+      this.text('coins', CENTER, 351, 22, 700, GOLD_INK);
       if (reward.fresh && !reduced) {
         this.elapsed = 0;
+        this.glint = new Graphics({ label: 'campaign-result-rim-glint', eventMode: 'none' })
+          .circle(0, 0, 5).fill({ color: 0xffe491, alpha: .58 })
+          .poly([0,-12, 2.4,-2, 9.5,0, 2.4,1.8, 0,12, -1.9,2, -9.5,0, -2.4,-1.8]).fill(0xfffdef);
+        this.glint.position.set(CENTER + 12, HERO_COIN_Y - 25);
         for (let i = 0; i < 8; i++) {
           const particle = flyingCoin(i % 2 === 0 ? 6 : 4);
           this.particles.push(particle);
-          this.root.addChild(particle);
+          this.paper.addChild(particle);
         }
+        this.paper.addChild(this.glint);
       }
     } else {
-      this.text('First-clear reward', CENTER, 262, 23, 700);
-      this.text('already collected', CENTER, 293, 20, 500);
+      this.text('First-clear reward', CENTER, 284, 23, 700);
+      this.text('already collected', CENTER, 315, 20, 500);
     }
 
-    this.root.addChild(this.details);
-    this.details.addChild(new Graphics().moveTo(68, 359).lineTo(322, 359)
-      .moveTo(CENTER, 372).lineTo(CENTER, reward ? 433 : 422)
+    this.paper.addChild(this.details);
+    this.details.addChild(new Graphics().moveTo(68, 370).lineTo(322, 370)
+      .moveTo(CENTER, 382).lineTo(CENTER, reward ? 440 : 425)
       .stroke({ color: 0xe6cda8, width: 1, cap: 'round' }));
-    this.text('Final score', 128, 378, 16, 600, BANDIT_INK, this.details);
-    this.text('Moves left', 262, 378, 16, 600, BANDIT_INK, this.details);
+    this.text('Final score', 128, 387, 16, 600, BANDIT_INK, this.details);
+    this.text('Moves left', 262, 387, 16, 600, BANDIT_INK, this.details);
     const scoreText = numberFormat.format(score);
-    this.text(scoreText, 128, 403, scoreText.length > 8 ? 16 : 29, 700, BANDIT_INK, this.details);
-    this.text(numberFormat.format(movesRemaining), 262, 403, 29, 700, BANDIT_INK, this.details);
+    this.text(scoreText, 128, 411, scoreText.length > 8 ? 16 : 29, 700, BANDIT_INK, this.details);
+    this.text(numberFormat.format(movesRemaining), 262, 411, 29, 700, BANDIT_INK, this.details);
     if (reward) {
       const { scoreCoins, moveCoins } = campaignClearReward(score, movesRemaining);
       const bonus = (coins: number) => `+${numberFormat.format(coins)} ${coins === 1 ? 'coin' : 'coins'}`;
-      this.text(bonus(scoreCoins), 128, 427, 15, 600, GOLD_INK, this.details);
-      this.text(bonus(moveCoins), 262, 427, 15, 600, GOLD_INK, this.details);
-      this.text(`Includes ${FIRST_CLEAR_BASE_COINS} base coins`, CENTER, 452, 14, 600, GOLD_INK, this.details);
+      this.text(bonus(scoreCoins), 128, 433, 15, 600, GOLD_INK, this.details);
+      this.text(bonus(moveCoins), 262, 433, 15, 600, GOLD_INK, this.details);
+      this.text(`Includes ${FIRST_CLEAR_BASE_COINS} base coins`, CENTER, 454, 14, 600, GOLD_INK, this.details);
     }
-    this.root.addChild(this.actions);
+    this.paper.addChild(this.actions);
     this.update(0, reduced);
+  }
+
+  mount(parent: Container, reduced: boolean, ribbon?: CampaignWinRibbon): void {
+    parent.addChild(this.root);
+    if (!ribbon) {
+      this.root.addChild(new CampaignWinRibbon(this.milestone, this.resolution)).showHeader();
+      return;
+    }
+    // The result container has not rendered yet. Compute both poses from current local transforms.
+    const pose = ribbon.getGlobalTransform();
+    this.root.addChild(ribbon);
+    ribbon.setFromMatrix(pose.prepend(this.root.getGlobalTransform().invert()));
+    ribbon.startHandoff();
+    this.movingRibbon = ribbon;
+    this.updateHandoff(0, reduced);
   }
 
   setActions(controls: CampaignBoardControls, view: CampaignBoardView, button: ResultButton): void {
@@ -160,6 +192,7 @@ export class BaubleCampaignResult {
   }
 
   update(milliseconds: number, reduced: boolean): void {
+    this.updateHandoff(milliseconds, reduced);
     if (!this.amount || (milliseconds > 0 && this.elapsed === CELEBRATION_MS)) return;
     const elapsed = this.elapsed = reduced ? CELEBRATION_MS : Math.min(this.elapsed + milliseconds, CELEBRATION_MS);
     const count = Math.min(1, Math.max(0, (elapsed - 50) / COUNT_MS));
@@ -168,6 +201,12 @@ export class BaubleCampaignResult {
     const reveal = Math.min(1, Math.max(0, (elapsed - 70) / 170));
     this.details.alpha = .6 + .4 * reveal;
     this.details.y = 5 * (1 - reveal);
+    if (this.glint) {
+      const phase = Math.max(0, Math.min(1, (elapsed - 90) / 290));
+      this.glint.visible = phase > 0 && phase < 1;
+      this.glint.alpha = Math.sin(Math.PI * phase);
+      this.glint.scale.set(.4 + .95 * this.glint.alpha);
+    }
     const drift = elapsed / CELEBRATION_MS;
     this.particles.forEach((particle, i) => {
       const direction = i % 2 ? 1 : -1;
@@ -179,8 +218,23 @@ export class BaubleCampaignResult {
     });
   }
 
+  private updateHandoff(milliseconds: number, reduced: boolean): void {
+    const ribbon = this.movingRibbon;
+    if (!ribbon) return;
+    this.handoffAge += milliseconds;
+    const duration = reduced ? REDUCED_DISSOLVE_MS : RIBBON_DOCK_MS;
+    const t = Math.min(1, this.handoffAge / duration);
+    this.veil.alpha = Math.min(1, t * 1.85);
+    this.paper.alpha = Math.min(1, t * 1.25);
+    if (!reduced) ribbon.dock(t);
+    if (t === 1) {
+      ribbon.showHeader();
+      this.movingRibbon = undefined;
+    }
+  }
+
   private text(value: string, x: number, y: number, fontSize: number, fontWeight: 500 | 600 | 700,
-    fill = BANDIT_INK, parent = this.root): Text {
+    fill = BANDIT_INK, parent = this.paper): Text {
     const text = new Text({ text: value, resolution: this.resolution,
       style: { fontFamily: BANDIT_FONT, fontSize, fontWeight: `${fontWeight}`, fill, align: 'center' } });
     text.eventMode = 'none';

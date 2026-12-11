@@ -19,6 +19,7 @@ export interface CampaignBoardControls {
 
 export interface CampaignBoardView {
   readonly playback: CampaignPlayback;
+  readonly arrivingPlacement?: { readonly id: string; readonly kind: BoosterKind };
   readonly bowTieEquipped: boolean;
   selectBooster(kind: BoosterKind): void;
   cancelBooster(): void;
@@ -100,7 +101,7 @@ export class CampaignBoot {
     }
   }
 
-  private async showResume(): Promise<void> {
+  private async showResume(arrivingPlacement?: CampaignBoardView['arrivingPlacement']): Promise<void> {
     this.shop = undefined;
     const session = this.session!;
     const { resume, progress } = session.snapshot;
@@ -122,17 +123,18 @@ export class CampaignBoot {
         this.reducedMotion,
       );
       this.playback = playback;
-      this.showBoard();
+      this.showBoard(arrivingPlacement);
     }
   }
 
-  private showBoard(): void {
+  private showBoard(arrivingPlacement?: CampaignBoardView['arrivingPlacement']): void {
     const playback = this.playback!;
     const session = this.session!;
     this.screen = 'board';
     const canAct = () => this.playback === playback && this.canAct('board');
     this.shell.campaignBoard({
       playback,
+      arrivingPlacement,
       bowTieEquipped: this.progress!.wardrobe.bowTieEquipped,
       controls: () => ({
         busy: this.busy || playback.replaying,
@@ -280,7 +282,9 @@ export class CampaignBoot {
       this.playback?.replay(result.move, command.shift);
     } else if (result.status === 'saved' && command.placement) {
       this.notice = CAMPAIGN_BOOSTERS[command.placement].name + ' placed. Match it to activate.';
-      await this.showResume();
+      const { resume } = result.snapshot;
+      const placed = resume.kind === 'attempt' ? resume.attempt.placements?.at(-1) : undefined;
+      await this.showResume(placed);
     } else {
       this.playback?.discardReleasedSwipe();
       if (result.status === 'saved' || result.status === 'stale' || result.status === 'superseded') {

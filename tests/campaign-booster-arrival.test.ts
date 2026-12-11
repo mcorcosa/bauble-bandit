@@ -1,0 +1,136 @@
+import { Container, Graphics, Texture } from 'pixi.js';
+import { expect, test, vi } from 'vitest';
+import { applyEvent } from '../src/application/PlaySession';
+import { attemptCampaignShift, createCampaignAttempt } from '../src/domain';
+import { arrivalPose, BoosterArrivalFx, earnedArrivals } from '../src/presentation/BoosterArrivalFx';
+import { BAUBLE_PERSPECTIVE } from '../src/presentation/BaubleBoardPerspective';
+import { projectTiles } from '../src/presentation/playProjection';
+
+test('earned glints come from the scoring group containing the actual reward cell', () => {
+  const state = createCampaignAttempt(3);
+  const result = attemptCampaignShift(state, { axis: 'row', index: 1, offset: -1 });
+  let board = state.board;
+  for (const event of result.events) {
+    const after = applyEvent(board, event);
+    if (event.added.some(p => p.booster)) {
+      const [arrival] = earnedArrivals(board, event);
+      const index = after.cells.indexOf(arrival.id);
+      expect(after.pieces[arrival.id].booster).toBe('bomb');
+      const group = event.score!.groups.find(g => g.ids.includes(board.cells[index]!))!;
+      expect(arrival.sources).toHaveLength(3);
+      for (const source of arrival.sources!) {
+        expect(group.ids).toContain(board.cells[source]);
+        expect(source).not.toBe(index);
+      }
+      return;
+    }
+    board = after;
+  }
+  throw new Error('Expected the authored Level 3 opening to earn a booster');
+});
+
+const art = { arrivalArt: () => ({ body: Texture.WHITE, star: Texture.WHITE, density: 2.5 }) };
+
+function placementFixture() {
+  const opening = createCampaignAttempt(8).board;
+  const id = opening.cells[35]!;
+  const board = { ...opening, pieces: { ...opening.pieces, [id]: { ...opening.pieces[id], booster: 'bomb' as const, starred: true } } };
+  const tiles = projectTiles({ board });
+  const fx = new BoosterArrivalFx(art, { id, kind: 'bomb' });
+  const parent = new Container();
+  const draw = (age: number, reduced = false) => fx.update({ board },tiles,parent,BAUBLE_PERSPECTIVE,reduced,age);
+  return { id, board, tiles, fx, parent, draw };
+}
+
+test('one enlarged foreground stamp holds for 255ms, follows its identity and hands back the board at 850ms', () => {
+  const { id, board, tiles, fx, parent, draw } = placementFixture();
+  const opening = draw(0);
+  expect(opening.find(t => t.id === id)?.booster).toBeUndefined();
+  const peak = draw(310.25);
+  expect(peak.find(t => t.id === id)?.alpha).toBe(0);
+  const hero = fx.root.getChildByLabel('arrival-hero')!;
+  expect(hero.visible).toBe(true);
+  expect(fx.emphasis).toBe(1);
+  expect(fx.root.getChildByLabel('arrival-gold-fan')?.visible).toBe(true);
+  const before = hero.position.clone();
+  const moved = tiles.map(t => t.id === id ? { ...t, x: 2, y: 1.5 } : t);
+  fx.update({board},moved,parent,BAUBLE_PERSPECTIVE,false,255);
+  expect(hero.position.x).toBeLessThan(before.x);
+  expect(hero.position.y).toBeLessThan(before.y);
+  fx.update({board},moved,parent,BAUBLE_PERSPECTIVE,false,283.75);
+  expect(fx.root.visible).toBe(true);
+  expect(fx.update({board},moved,parent,BAUBLE_PERSPECTIVE,false,1)).toBe(moved);
+  expect(fx.root.visible).toBe(false);
+  const ink = fx.root.getChildByLabel('booster-arrival-glint') as Graphics;
+  expect(ink.context.batchMode).toBe('no-batch');
+  const paint = vi.spyOn(ink,'clear');
+  for (let i=0;i<60;i++) expect(draw(16)).toBe(tiles);
+  expect(paint).not.toHaveBeenCalled();
+  fx.root.destroy({children:true});
+  parent.destroy();
+});
+
+test('each kind has its own pose through a steady 1.82× peak and reduced motion holds the frame at native size', () => {
+  const kinds = ['bomb','color-sweep','crossburst'] as const;
+  expect(new Set(kinds.map(kind => arrivalPose(kind,500,false).rotation)).size).toBe(3);
+  for (const kind of kinds) {
+    for (const age of [365,500,665]) expect(arrivalPose(kind,age,false).scale).toBeCloseTo(1.82);
+    for (const age of [0,150,500,720]) expect(arrivalPose(kind,age,true)).toMatchObject({ scale: 1, rotation: 0, lift: 0 });
+    expect(arrivalPose(kind,500,true).light).toBe(1);
+  }
+  const { draw, fx, tiles } = placementFixture();
+  draw(662,true);
+  expect(fx.root.getChildByLabel('arrival-gold-fan')?.visible).toBe(true);
+  expect(draw(1,true)).toBe(tiles);
+  expect(fx.root.visible).toBe(false);
+  fx.root.destroy({children:true});
+});
+
+test('drag, removal, pause and disposal release a live spotlight without replaying it', () => {
+  for (const reason of ['swipe','removed','pause']) {
+    const { id, board, tiles, fx, parent, draw } = placementFixture();
+    draw(430);
+    if (reason === 'swipe') {
+      fx.update({ board,preview:{shift:{axis:'row',index:5,offset:1},offset:.45} },tiles,parent,BAUBLE_PERSPECTIVE,false,16);
+    } else if (reason === 'removed') {
+      fx.update({ board },tiles.filter(t=>t.id!==id),parent,BAUBLE_PERSPECTIVE,false,16);
+    } else fx.cancel();
+    expect(draw(16)).toBe(tiles);
+    expect(fx.root.visible).toBe(false);
+    expect(fx.emphasis).toBe(0);
+    fx.root.destroy({children:true});
+    expect(Texture.WHITE.destroyed).toBe(false);
+    parent.destroy();
+  }
+});
+
+test('a later award waits for the active hero and only takes over if its piece still exists', () => {
+  const state=createCampaignAttempt(3);
+  const result=attemptCampaignShift(state,{axis:'row',index:1,offset:-1});
+  let board=state.board;
+  for (const event of result.events) {
+    const after=applyEvent(board,event);
+    const earned=event.added.find(p=>p.booster);
+    if (earned) {
+      const survivor=board.cells.find(id=>id && after.pieces[id])!;
+      const unmarked=board.pieces[survivor];
+      const marked={...unmarked,booster:'bomb' as const};
+      const fx=new BoosterArrivalFx(art,{id:survivor,kind:'bomb'});
+      const parent=new Container();
+      const mixed={...board,pieces:{...board.pieces,[survivor]:marked}};
+      const frame={board:mixed,transition:{event,after,progress:.25}};
+      const first=fx.update(frame,projectTiles(frame),parent,BAUBLE_PERSPECTIVE,false,400);
+      expect(first.find(t=>t.id===survivor)?.alpha).toBe(0);
+      expect(first.find(t=>t.id===earned.id)?.alpha).toBe(1);
+      const settled={board:{...after,pieces:{...after.pieces,[survivor]:marked}}};
+      const second=fx.update(settled,projectTiles(settled),parent,BAUBLE_PERSPECTIVE,false,600);
+      expect(second.find(t=>t.id===survivor)?.alpha).toBe(1);
+      expect(second.find(t=>t.id===earned.id)?.alpha).toBe(0);
+      fx.root.destroy({children:true});
+      parent.destroy();
+      return;
+    }
+    board=after;
+  }
+  throw new Error('Expected an earned booster');
+});

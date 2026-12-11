@@ -4,7 +4,8 @@ import { PUBLIC_TITLE } from '../branding';
 import { baubleGoalTexture } from './BaubleBanditArt';
 import { BANDIT_FONT, banditVignette } from './BaubleBanditHud';
 import { BANDIT_CREAM, BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
-import { caughtLightsBackground, caughtLightsStage, LIGHTS_SCALE } from './BaubleCampaignEvergreen';
+import { caughtLightsBackground, caughtLightsStage, caughtLightsWinArt, LIGHTS_SCALE } from './BaubleCampaignEvergreen';
+import { CaughtLightsWin } from './CaughtLightsWin';
 import { caughtLightsBowTie } from './BaubleWardrobe';
 import { CollectibleStarArt } from './CollectibleStarArt';
 import { campaignUiPanel, campaignUiX } from './BaubleCampaignPerspective';
@@ -44,6 +45,7 @@ export class BaubleCampaignHud {
   private projection?: BoardProjection;
   private readonly catFallback?: Sprite;
   private readonly cat3D?: Sprite;
+  private win?: CaughtLightsWin;
   private readonly goalViews: {
     count: Text; check: Graphics; countX: number; pointsLabel?: Text; icon?: Container;
     iconX: number; iconWidth: number; iconScaleX: number; iconScaleY: number;
@@ -126,6 +128,23 @@ export class BaubleCampaignHud {
     const visible = boardHealthy && (this.mascot?.update(deltaMS, reduced) ?? false);
     if (this.cat3D) this.cat3D.visible = visible;
     if (this.catFallback) this.catFallback.visible = !visible;
+  }
+
+  showTreeWin(age: number | undefined, level: number, reduced: boolean): void {
+    if (age === undefined) {
+      if (this.win) this.win.root.visible = false;
+      return;
+    }
+    if (!this.win) {
+      const art = caughtLightsWinArt();
+      if (!art) return;
+      this.win = new CaughtLightsWin(art, level % 10 === 0);
+      // Keep the equipped bow tie and the live HUD above the changed expression.
+      const foreground = this.root.getChildByLabel('campaign-cat-bow-tie') ?? this.meters;
+      this.root.addChildAt(this.win.root, this.root.getChildIndex(foreground));
+    }
+    if (this.cat3D) this.cat3D.visible = false;
+    this.win.update(age, reduced);
   }
 
   get checklistSlots() { return this.goalViews; }

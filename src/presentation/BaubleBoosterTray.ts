@@ -6,6 +6,9 @@ import { BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
 
 const ORDER: readonly BoosterKind[] = ['bomb', 'color-sweep', 'crossburst'];
+export function boosterTrayCenter(kind: BoosterKind) {
+  return { x: 104 + ORDER.indexOf(kind) * 91, y: 626 };
+}
 const COLORS = { bomb: 'red', 'color-sweep': 'purple', crossburst: 'blue' };
 const PAPER = 0xfff4df, EDGE = 0xcda879;
 const EFFECT = {
@@ -86,12 +89,13 @@ export function campaignTopControls(parent: Container, pause: () => void, soundO
 
 export function campaignBoosterTray(parent: Container, view: CampaignBoardView, controls: CampaignBoardControls,
   art: Art | undefined, resolution: number) {
-  ORDER.forEach((kind, i) => {
+  ORDER.forEach(kind => {
     const { name, level } = CAMPAIGN_BOOSTERS[kind];
     const count = controls.stock[kind];
     const hint = count ? `${name}, ${count} owned. Place one on a random bauble.`
       : view.playback.state.level < level ? `${name}. Unlocks at Level ${level}.` : `Buy ${name}.`;
-    const button = control(parent, name, hint, 104 + i * 91, 632, 86, 74,
+    const center = boosterTrayCenter(kind);
+    const button = control(parent, name, hint, center.x, center.y + 6, 86, 74,
       controls.busy || controls.shop ? undefined : () => view.selectBooster(kind));
     button.addChild(new Graphics().circle(0, -4, 27).fill(EDGE)
       .circle(0, -6, 27).fill(PAPER).stroke({ width: 1.2, color: EDGE })

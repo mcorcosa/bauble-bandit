@@ -10,6 +10,7 @@ import { lockPose } from './lockFeedback';
 import { MatchScores } from './MatchScores';
 import { MatchBurstFx } from './MatchBurstFx';
 import { BoosterEffects } from './BoosterEffects';
+import type { BoosterArrivalFx } from './BoosterArrivalFx';
 import { Application, ColorMatrixFilter, Container, FederatedPointerEvent, Graphics, Polygon, Rectangle, Sprite, Text, Texture, type GraphicsContext, type Ticker } from 'pixi.js';
 import type { PlaySession } from '../application/PlaySession';
 import type { BoosterKind } from '../domain/boosters';
@@ -103,14 +104,15 @@ export class PixiBoard {
     const started = this.perfText ? performance.now() : 0;
     this.session.update(ticker.deltaMS); this.flapTime = (this.flapTime + ticker.deltaMS) % 520;
     this.swipeMotion?.advance(ticker.deltaMS);
-    this.draw();
+    this.draw(ticker.deltaMS);
     if (this.releasedSwipe !== undefined && !this.swipeMotion?.catchingUp) this.finishSwipe();
     if (this.perfText) { this.perfFrames++; this.perfDrawMs += performance.now() - started; this.perfElapsed += ticker.deltaMS; this.updatePerf(); }
   };
   constructor(private readonly app: Application, private readonly parent: Container, private readonly session: BoardPlayback,
     private readonly onFrame: (projection: BoardProjection | undefined, board: Container) => void = () => {},
     private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect,
-    private readonly boosterTextures?: Readonly<Record<BoosterKind, Texture>>, private readonly campaignLayer?: CampaignBoardLayer) {
+    private readonly boosterTextures?: Readonly<Record<BoosterKind, Texture>>, private readonly campaignLayer?: CampaignBoardLayer,
+    private readonly arrivals?: BoosterArrivalFx) {
     this.bandit = art?.skin === 'bauble-bandit';
     this.boardLayout = layout ?? (this.bandit ? BANDIT_LAYOUT.board : art?.skin === 'soft-penguins' ? WARM_LAYOUT.board : GAME_LAYOUT.board);
     this.root.position.set(this.boardLayout.x, this.boardLayout.y);
@@ -352,7 +354,7 @@ export class PixiBoard {
       fleck.rotation = (i % 2 ? 1 : -1) * Math.PI / 4;
     }
   }
-  private draw(): void {
+  private draw(delta = 0): void {
     const frame = this.session.frame;
     const impact = this.session.boardImpact.pose(this.reduced);
     const layout = this.boardLayout;
@@ -368,18 +370,24 @@ export class PixiBoard {
       potentialMatches: Math.round(offset) === Math.round(preview.offset) ? frame.potentialMatches : undefined,
     } : frame;
     const projectedTiles = projectTiles(depthFrame, this.reduced);
-    const depthTiles = this.campaignLayer ? projectBaublePreview(projectedTiles, depthFrame, this.reduced) : projectedTiles;
+    let depthTiles = this.campaignLayer ? projectBaublePreview(projectedTiles, depthFrame, this.reduced) : projectedTiles;
+    if (this.arrivals && this.campaignLayer) {
+      depthTiles = this.arrivals.update(frame, depthTiles, this.root, this.campaignLayer.projection, this.reduced, delta);
+    }
     const usingCampaignLayer = this.campaignLayer?.update(frame, depthTiles, this.parent.scale.x * this.app.renderer.resolution,
       this.reduced, this.scores.labels(), this.session.blockerBreaks) ?? false;
     const tiles = usingCampaignLayer ? depthTiles : depthFrame === frame ? projectedTiles : projectTiles(frame, this.reduced);
     this.applyProjection(usingCampaignLayer ? this.campaignLayer?.projection : undefined);
     this.boosterEffects?.update(frame, this.reduced, this.projection);
-    if (this.campaignLayerView) this.campaignLayerView.visible = usingCampaignLayer;
+    if (this.campaignLayerView) {
+      this.campaignLayerView.visible = usingCampaignLayer;
+      if (this.arrivals) this.campaignLayerView.alpha = 1 - .43 * this.arrivals.emphasis;
+    }
     this.scores.root.renderable = !usingCampaignLayer;
     this.matchBursts.root.visible = !usingCampaignLayer;
     if (!usingCampaignLayer) this.matchBursts.update(frame, this.reduced, this.projection);
     this.perfTiles = tiles.length;
-    const hint = frame.hint;
+    const hint = this.arrivals?.root.visible ? undefined : frame.hint;
     this.hintArrow.visible = this.hintDestination.visible = !!hint;
     if (hint) {
       const row = hint.shift.axis === 'row';
@@ -434,6 +442,8 @@ export class PixiBoard {
     this.scoresDetached = true; this.unobserve(); this.scores.setProjection(undefined); this.scores.root.removeFromParent(); return this.scores;
   }
   destroy(): void {
+    this.arrivals?.cancel();
+    if (this.arrivals && this.campaignLayerView) this.campaignLayerView.alpha = 1;
     this.unobserve(); if (!this.scoresDetached) this.scores.destroy();
     this.parent.off('pointerdowncapture', this.interaction); this.parent.off('pointerupcapture', this.interaction);
     this.parent.off('globalpointermove', this.pointerMotion);

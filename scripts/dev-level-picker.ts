@@ -8,6 +8,7 @@ import type { CampaignStore } from '../src/platform/CampaignSave';
 import { BANDIT_PAPER } from '../src/presentation/BaubleBanditLayout';
 import { PixiShell } from '../src/presentation/PixiShell';
 import { loadCampaignBoosterArt } from '../src/presentation/BaubleCampaignBoosterArt';
+import { BAKED_CAMPAIGN_MATERIALS, loadBaubleBanditArt } from '../src/presentation/BaubleBanditArt';
 
 export const pickerLevels = (Object.keys(CAMPAIGN_LEVELS).map(Number) as CampaignLevelId[]).map(level => ({
   level,
@@ -70,9 +71,13 @@ async function createPracticeBoard(canvas: HTMLCanvasElement, host: HTMLElement)
   const app = new Application();
   await app.init({ canvas, resizeTo: host, background: BANDIT_PAPER, antialias: true, autoDensity: true,
     resolution: Math.min(window.devicePixelRatio || 1, 2) });
-  const boosterArt = await loadCampaignBoosterArt();
+  const [boosterArt, baked] = await Promise.all([
+    loadCampaignBoosterArt(),
+    import('../src/presentation/BakedCampaignBoard').then(m => m.loadBakedCampaignBoard()).catch(() => undefined),
+  ]);
   const shell = new PixiShell(app, undefined, undefined, undefined, undefined, undefined, 'bauble-bandit',
-    undefined, () => undefined, undefined, boosterArt);
+    baked ? () => loadBaubleBanditArt(BAKED_CAMPAIGN_MATERIALS) : undefined, () => undefined,
+    baked ? async () => baked : undefined, boosterArt);
   const observer = new ResizeObserver(() => app.queueResize());
   observer.observe(host);
   await shell.preload();

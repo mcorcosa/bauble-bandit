@@ -2,6 +2,8 @@ import { Container, Graphics, GraphicsContext, Point } from 'pixi.js';
 import { SIZE, type Board, type CampaignAttempt, type ResolutionEvent } from '../domain';
 import type { CampaignPlaybackPresentation } from '../application/CampaignPlayback';
 import { bakedCampaignMaterial } from './BaubleBanditArt';
+import { CAMPAIGN_WIN_HOLD_MS, winExitOpacity } from './campaignWinTiming';
+import { CampaignWinRibbon } from './CampaignWinRibbon';
 import { BAUBLE_PERSPECTIVE } from './BaubleBoardPerspective';
 import { breaksBaubleShell, SHELL_SPARK_MS } from './baubleBreakTiming';
 import { BOARD_CELL, GAME_LAYOUT } from './layout';
@@ -9,7 +11,10 @@ import { BOARD_CELL, GAME_LAYOUT } from './layout';
 const BURST_CAP = 216;
 const FLIGHT_CAP = 36;
 const IMPACT_MS = 174;
-const WIN_HOLD = 1000;
+const FLIGHT_START_MS = 45;
+const FLIGHT_DURATION_MS = 410;
+const ARRIVAL_SPACING_MS = 68;
+const REDUCED_ARRIVAL_MS = 90;
 const GOLD = 0xffc159;
 const TEAL = 0x168678;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -50,7 +55,7 @@ type Mote = { born: number; life: number; x: number; y: number; node: Graphics }
 type Burst = Mote & { dx: number; dy: number; size: number; heading: number; spin: number; tumble: number };
 type Impact = { core: Graphics; wave: Graphics; born: number; scale: number };
 type Flight = Mote & { slot: number; bend: number };
-type Arrival = { time: number; slot: number };
+type Arrival = { time: number; slot: number; amount: number };
 type SlotViews = { icon?: Container; count: Container; check: Graphics };
 
 function createPool<T extends Mote>(root: Container, cap: number, extra: () => Omit<T, keyof Mote>, context: GraphicsContext): T[] {
@@ -86,13 +91,13 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   private readonly target = new Point();
   private readonly pending: Arrival[] = [];
   private readonly seen = new Set<string>();
-  private readonly goalClearEvents = new Set<ResolutionEvent>();
   private readonly pulseAt: number[] = [];
-  private readonly collectAt: number[] = [];
+  private remainingCredit: number[] = [];
   private projected?: CampaignAttempt;
   private baseline?: CampaignAttempt;
-  private completionAt?: number;
+  private committed?: CampaignAttempt;
   private celebrationAt?: number;
+  private ribbon?: CampaignWinRibbon;
   private freshWin = false;
   private clock = 0;
 
@@ -120,71 +125,75 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     }
   }
 
-  get waitingForWin(): boolean {
-    return this.freshWin && (this.celebrationAt === undefined || this.clock < this.celebrationAt + WIN_HOLD);
+  /** Elapsed time in the existing hold, only on the move that earned the win. */
+  get winAge(): number | undefined {
+    if (!this.freshWin || this.celebrationAt === undefined) return;
+    const age = this.clock - this.celebrationAt;
+    return age < CAMPAIGN_WIN_HOLD_MS ? age : undefined;
   }
 
-  start(before: CampaignAttempt, committed: CampaignAttempt, events: readonly ResolutionEvent[]): void {
+  get waitingForWin(): boolean {
+    return this.freshWin && (this.celebrationAt === undefined || this.clock < this.celebrationAt + CAMPAIGN_WIN_HOLD_MS);
+  }
+
+  takeWinRibbon(): CampaignWinRibbon | undefined {
+    const ribbon = this.ribbon;
+    this.ribbon = undefined;
+    return ribbon;
+  }
+
+  start(before: CampaignAttempt, committed: CampaignAttempt): void {
+    const displayed = this.view(before);
     this.baseline = before;
-    this.projected = { ...before, movesRemaining: committed.movesRemaining };
+    this.committed = committed;
+    this.projected = { ...before, goals: displayed.goals, movesRemaining: committed.movesRemaining };
+    // Reserve this turn's credits from the committed goals, including when a previous turn's dots are still in flight.
+    this.remainingCredit = before.goals.map((goal, slot) =>
+      Math.max(0, Math.min(goal.target, committed.goals[slot].collected) - Math.min(goal.target, goal.collected)));
     this.seen.clear();
     this.freshWin = before.outcome.status === 'playing' && committed.outcome.status === 'won';
-    this.goalClearEvents.clear();
-    if (this.freshWin) {
-      const colors = new Set<string>(before.goals.flatMap(goal => goal.color ? [goal.color] : []));
-      for (const event of events) {
-        if (event.type === 'clear' && event.removed.some(piece => colors.has(piece.color))) this.goalClearEvents.add(event);
-      }
-    }
-    this.completionAt = this.celebrationAt = undefined;
+    this.celebrationAt = undefined;
   }
 
   view(settled: CampaignAttempt): CampaignAttempt {
-    return this.baseline === settled ? this.projected ?? settled : settled;
+    return this.baseline === settled || (this.committed === settled && this.pending.length)
+      ? this.projected ?? settled : settled;
   }
 
   clear(board: Board, event: ResolutionEvent): void {
-    const prior = this.projected;
-    if (!prior) return;
-    this.goalClearEvents.delete(event);
+    if (!this.projected) return;
     const pieces = event.removed.filter(piece => {
       if (this.seen.has(piece.id)) return false;
       this.seen.add(piece.id);
       return true;
     });
+    if (!pieces.length) return;
     const tiers = new Map(event.score?.groups.flatMap(group => group.ids.map(id => [id, group.ids.length] as const)));
     const sparkDelay = !this.reduced && pieces.some(breaksBaubleShell) ? SHELL_SPARK_MS : 0;
     this.burst(board, pieces, tiers, event.cascade, sparkDelay);
-    const goals = prior.goals.map((goal, slot) => {
+    this.projected.goals.forEach((goal, slot) => {
       const awarded = pieces.filter(piece => goal.kind === 'stars' ? piece.starred : piece.color === goal.color);
-      const collected = goal.kind === 'points' ? event.scoreTotal ?? goal.collected + event.scoreDelta
-        : goal.collected + awarded.length;
-      const credited = Math.min(goal.target, collected) - Math.min(goal.target, goal.collected);
-      if (credited > 0) this.collectAt[slot] = this.clock;
-      if (goal.color && awarded.length) this.launch(board, awarded, slot, goal.color, credited, sparkDelay);
-      return { ...goal, collected };
+      const credited = Math.min(this.remainingCredit[slot], goal.kind === 'points' ? event.scoreDelta : awarded.length);
+      if (credited <= 0) return;
+      this.remainingCredit[slot] -= credited;
+      if (goal.color) this.launch(board, awarded.slice(0, credited), slot, goal.color, credited, sparkDelay);
+      else this.credit(slot, credited);
     });
-    this.projected = { ...prior, goals };
-    if (this.freshWin && this.completionAt === undefined && goals.every(goal => goal.collected >= goal.target)) {
-      this.completionAt = this.clock;
-    }
-    this.beginCelebration(this.clock);
+    this.beginCelebration();
   }
 
   advance(ms: number): void {
     this.clock += ms;
-    let latest = this.completionAt ?? 0;
     for (let i = this.pending.length - 1; i >= 0; i--) {
-      const { time, slot } = this.pending[i];
+      const { time, slot, amount } = this.pending[i];
       if (time > this.clock) continue;
       this.pending.splice(i, 1);
-      this.pulseAt[slot] = Math.max(time, this.pulseAt[slot] ?? -Infinity);
-      latest = Math.max(latest, time);
+      this.credit(slot, amount);
     }
-    this.beginCelebration(latest);
+    this.beginCelebration();
   }
 
-  draw(board?: Container): void {
+  draw(board?: Container, reduced = this.reduced, resolution = 1): void {
     if (board && !this.boardFx.parent) {
       board.addChild(this.boardClip, this.boardFx);
       this.boardFx.mask = this.boardClip;
@@ -206,6 +215,15 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     }
     this.boardFx.visible = active;
     if (!board || !this.hudFx.parent) return;
+    const age = this.winAge;
+    if (age !== undefined && !this.ribbon && this.projected) {
+      this.ribbon = new CampaignWinRibbon(this.projected.level % 10 === 0, resolution);
+      this.hudFx.addChild(this.ribbon);
+    }
+    if (this.ribbon) {
+      if (age !== undefined) this.ribbon.update(age, reduced);
+      board.alpha = age === undefined ? 1 : 1 - .34 * this.ribbon.alpha * winExitOpacity(age);
+    }
     for (const mote of this.flights) {
       const t = (this.clock - mote.born) / mote.life;
       const { node } = mote;
@@ -220,24 +238,25 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
         lerp(this.origin.y, this.target.y, travel) - Math.sin(Math.PI * travel) * 48);
       node.rotation = Math.atan2(this.target.x - this.origin.x + Math.cos(Math.PI * travel) * mote.bend * Math.PI,
         this.origin.y - this.target.y + Math.cos(Math.PI * travel) * 48 * Math.PI);
-      node.alpha = Math.min(1, .6 + 4 * t, (1 - t) * 13);
+      node.alpha = Math.min(1, .6 + 4 * t);
       node.scale.set(1.05 - .4 * t);
     }
     const celebrationAge = this.clock - (this.celebrationAt ?? Infinity);
     this.drawSweep(celebrationAge);
     this.slots.forEach(({ check }, slot) => {
-      const collect = this.clock - (this.collectAt[slot] ?? -Infinity);
       const arrived = this.clock - (this.pulseAt[slot] ?? -Infinity);
-      const beat = celebrationAge - slot * 135;
-      const celebrate = !this.reduced && beat >= 0 && beat < 450;
+      const colorArrival = !!this.projected?.goals[slot]?.color;
+      const pulseDuration = reduced ? 130 : colorArrival ? 215 : 135;
+      const beat = celebrationAge - slot * 16;
+      const celebrate = !this.reduced && beat >= 0 && beat < 190;
       const flash = this.flashes[slot];
-      flash.visible = (!this.reduced && (collect < 135 || arrived < 260)) || celebrate;
+      flash.visible = arrived < pulseDuration || celebrate;
       if (flash.visible) {
         this.slotPosition(slot, this.target);
-        const time = celebrate ? beat / 450 : arrived < 260 ? arrived / 260 : collect / 135;
+        const time = celebrate ? beat / 190 : arrived / pulseDuration;
         flash.position.copyFrom(this.target);
-        flash.tint = celebrate ? (beat < 170 ? GOLD : TEAL) : arrived < 260 ? GOLD : TEAL;
-        flash.scale.set((celebrate ? .8 : .68) + time * .93);
+        flash.tint = celebrate ? (beat < 85 ? GOLD : TEAL) : colorArrival ? GOLD : TEAL;
+        flash.scale.set(reduced ? .88 : (celebrate ? .8 : .68) + time * .93);
         flash.alpha = (1 - time) * (celebrate ? .9 : .72);
       }
       const pop = this.checkPops[slot];
@@ -246,8 +265,8 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
         this.yoke.set(0, 0);
         this.hudFx.toLocal(this.yoke, check, this.target);
         pop.position.copyFrom(this.target);
-        pop.scale.set(1 + .45 * Math.sin(Math.PI * clamp(beat / 320)));
-        pop.alpha = Math.min(1, beat / 45, (450 - beat) / 140);
+        pop.scale.set(1 + .45 * Math.sin(Math.PI * clamp(beat / 155)));
+        pop.alpha = Math.min(1, beat / 45, (190 - beat) / 55);
       }
     });
   }
@@ -272,7 +291,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   }
 
   private drawSweep(age: number): void {
-    const duration = 410 + 105 * (this.slots.length - 1);
+    const duration = 190;
     this.sweep.visible = !this.reduced && this.slots.length > 0 && age >= 0 && age < duration;
     if (!this.sweep.visible) return;
     this.slotPosition(0, this.origin);
@@ -341,34 +360,44 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
 
   private launch(board: Board, pieces: ResolutionEvent['removed'], slot: number, color: string, credited: number, delay: number): void {
     const sources = pieces.map(piece => board.cells.indexOf(piece.id)).filter(index => index >= 0);
-    if (!sources.length) return;
-    if (this.reduced) {
-      this.pulseAt[slot] = this.clock;
+    const motes = this.reduced || !sources.length ? []
+      : this.flights.filter(mote => this.clock >= mote.born + mote.life).slice(0, Math.min(sources.length, 5));
+    const start = this.clock + delay + FLIGHT_START_MS;
+    if (!motes.length) {
+      // When no particle can be drawn, deliver the same reserved credit through the destination pulse.
+      this.pending.push({ time: this.reduced ? this.clock + REDUCED_ARRIVAL_MS : start + FLIGHT_DURATION_MS, slot, amount: credited });
       return;
     }
-    let last = this.clock;
-    let dots = 0;
     const material = bakedCampaignMaterial(color);
-    const quantity = credited > 0 ? Math.min(5, 2 + credited) : 2;
-    for (let i = 0; i < quantity; i++) {
-      const mote = this.flights.find(mote => this.clock >= mote.born + mote.life);
-      if (!mote) break;
-      const { x, y } = cellCenter(sources[i % sources.length]);
+    const perMote = Math.floor(credited / motes.length);
+    const remainder = credited % motes.length;
+    for (const [i, mote] of motes.entries()) {
+      const { x, y } = cellCenter(sources[i]);
       mote.x = x + (i % 3 - 1) * 6;
       mote.y = y;
       mote.slot = slot;
       mote.bend = (i % 2 ? -1 : 1) * (16 + i * 6);
-      mote.born = this.clock + delay + 45 + 23 * i;
-      mote.life = 375 + y * .21 + i * 9;
+      mote.born = start + 20 * i;
+      mote.life = FLIGHT_DURATION_MS + (ARRIVAL_SPACING_MS - 20) * i;
       mote.node.tint = i % 4 === 0 ? material?.lit ?? GOLD : material?.body ?? TEAL;
-      last = Math.max(last, mote.born + mote.life);
-      dots++;
+      this.pending.push({ time: mote.born + mote.life, slot, amount: perMote + Number(i < remainder) });
     }
-    if (dots) this.pending.push({ time: last, slot });
   }
 
-  private beginCelebration(at: number): void {
-    if (this.completionAt === undefined || this.celebrationAt !== undefined || this.pending.length || this.goalClearEvents.size) return;
-    this.celebrationAt = at;
+  private credit(slot: number, amount: number): void {
+    if (!this.projected) return;
+    const goal = this.projected.goals[slot];
+    const collected = Math.min(goal.target, goal.collected + amount);
+    if (collected <= goal.collected) return;
+    const goals = [...this.projected.goals];
+    goals[slot] = { ...goal, collected };
+    this.projected = { ...this.projected, goals };
+    this.pulseAt[slot] = this.clock;
+  }
+
+  private beginCelebration(): void {
+    if (!this.freshWin || this.celebrationAt !== undefined || this.pending.length ||
+      !this.projected?.goals.every(goal => goal.collected >= goal.target)) return;
+    this.celebrationAt = this.clock;
   }
 }

@@ -218,9 +218,11 @@ class BakedBoard implements PixiCampaignBoardLayer {
   private lastTiles?:readonly TileProjection[];
   private lastScores:readonly MatchScoreLabel[]=[];
   private lastIceStress=false;
+  private readonly density: number;
 
   constructor(private readonly textures: ReadonlyMap<string, Texture>, cat: Texture, manifest: BakedManifest) {
     this.mascot = new BakedCat(cat, manifest.catFrames);
+    this.density = manifest.density;
     this.shells = new BakedShellBreak(textures, manifest.density);
     const crop=new Graphics().rect(0,0,EDGE,EDGE).fill(0xffffff);
     this.root.addChild(this.shadows,this.glow,this.dipped,this.bodyLayer,this.shells.root,this.iceLayer,this.starLayer,this.scoreLayer,crop);
@@ -241,6 +243,9 @@ class BakedBoard implements PixiCampaignBoardLayer {
   }
   hasReplacement(kind: BoosterKind, color: string): boolean {
     return this.textures.has(boosterFrame(kind,color));
+  }
+  arrivalArt(kind: BoosterKind, color: string) {
+    return { body: this.textures.get(boosterFrame(kind,color))!, star: this.textures.get('star')!, density: this.density };
   }
   update(frame:PlayFrame,tiles:readonly TileProjection[],_density:number,reduced:boolean,scores:readonly MatchScoreLabel[],iceBreaks?:BlockerBreakPlayback):boolean {
     this.shells.update(frame, reduced);

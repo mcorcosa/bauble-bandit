@@ -46,7 +46,7 @@ export class MatchScores implements PlaybackObserver {
   private wave = 0;
   constructor(_skin: SkinId = 'penguins',
     private readonly reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
-    private readonly showBlastPoints = false) {
+    private readonly showBlastPoints = false, private readonly reserveBoosterCells = false) {
     this.root.label = 'match-scores';
     this.root.eventMode = 'none';
     this.root.zIndex = 3;
@@ -77,6 +77,12 @@ export class MatchScores implements PlaybackObserver {
     // Clear starts are >=650ms apart; even the largest award ends at600ms.
     for (const slot of this.pool) if (slot.wave < this.wave - 1) slot.root.visible = false;
     const awards = scoreAwards(event);
+    // Keep an earned silhouette readable for the entire score label's lifetime.
+    const landings = this.reserveBoosterCells ? event.added.flatMap(piece => {
+      if (!piece.booster) return [];
+      const cell = event.cells.find(c => c.after === piece.id)?.cell;
+      return cell ? [{ x: (cell.column + .5)*60, y: (cell.row + .5)*60, width: 56, height: 56, travel: 0 }] : [];
+    }) : [];
     const labels = event.score!.groups.map(({ ids }, i) => ({
       points: awards[i], cells: ids.map(id => board.cells.indexOf(id)), color: COLORS[board.pieces[ids[0]].color],
     }));
@@ -131,7 +137,8 @@ export class MatchScores implements PlaybackObserver {
       slot.x = Math.max(slot.width / 2, Math.min(360 - slot.width / 2, slot.x));
       const top = slot.height / 2 + slot.travel, bottom = 360 - slot.height / 2;
       const desired = Math.max(top, Math.min(bottom, slot.y));
-      const occupied = this.pool.filter(item => item.root.visible && Math.abs(item.x - slot.x) < (item.width + slot.width) / 2);
+      const occupied = [...this.pool.filter(item => item.root.visible), ...landings]
+        .filter(item => Math.abs(item.x - slot.x) < (item.width + slot.width) / 2);
       const candidates = [desired, top, bottom, ...occupied.flatMap(item => [
         item.y - item.travel - (item.height + slot.height) / 2 - 4,
         item.y + (item.height + slot.height) / 2 + slot.travel + 4,
