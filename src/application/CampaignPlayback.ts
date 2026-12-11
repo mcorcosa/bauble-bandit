@@ -3,6 +3,7 @@ import { campaignOpeningCue } from '../domain/campaignDifficulty';
 import { BlockerBreakPlayback, eventAnticipationMs } from './BlockerBreakPlayback';
 import { FROZEN_BUBBLE_MS, type BlockedLineReaction } from './BlockedLinePlayback';
 import { BoardImpactPlayback } from './BoardImpactPlayback';
+import { planBoosterStrike, type BoosterStrike, type BoosterStrikeFrame, type StrikeHit } from './BoosterStrikePlayback';
 import { applyEvent, eventDuration, type PlayFrame, type PlaybackObserver } from './PlaySession';
 
 interface Drag {
@@ -28,6 +29,11 @@ interface ReplayStep {
   readonly duration: number;
   readonly event?: ResolutionEvent;
   readonly anticipation?: boolean;
+  readonly strike?: BoosterStrike;
+  readonly strikeOffset?: number;
+  readonly strikeFractures?: BoosterStrikeFrame;
+  readonly strikeImpact?: true;
+  readonly earlyRemoved?: ReadonlySet<string>;
   readonly slide?: {
     readonly shift: Shift;
     readonly from: number;
@@ -87,17 +93,24 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
   }
 
   protected slideProgress(progress: number): number { return progress; }
+  protected boosterStrike(_board: Board, _event: ResolutionEvent, _reduced: boolean): BoosterStrike | undefined { return; }
 
   get frame(): PlayFrame {
     const step = this.steps[0];
     if (step) {
       const progress = this.elapsed / step.duration;
+      if (step.strike) return { board: step.board, boosterStrike: { strike: step.strike, age: this.elapsed + (step.strikeOffset ?? 0) } };
       if (step.anticipation) return { board: step.board };
       if (step.slide) {
         const { shift, from, to, matches } = step.slide;
         return { board: step.board, potentialMatches: matches, preview: { shift, offset: from + (to - from) * this.slideProgress(progress) } };
       }
-      return { board: step.board, transition: { event: step.event!, after: step.after, progress } };
+      const fractures = step.strikeFractures;
+      return { board: step.board,
+        ...(fractures ? { strikeFractures: { strike: fractures.strike, age: fractures.age + this.elapsed } } : {}),
+        transition: { event: step.event!, after: step.after, progress,
+        ...(step.strikeImpact ? { boosterStrikeImpact: true } : {}),
+        ...(step.earlyRemoved?.size ? { earlyRemoved: step.earlyRemoved } : {}) } };
     }
     const { board } = this.settled;
     const drag = this.drag;
@@ -198,6 +211,7 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
     const from = release?.offset ?? 0;
     const to = shift ? nearestEquivalent(shift.offset, from) : from;
     let board = this.settled.board;
+    let gravityFractures: BoosterStrikeFrame | undefined;
     this.steps = move.events.flatMap(event => {
       const after = applyEvent(board, event);
       const before = board;
@@ -205,8 +219,21 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
       if (event.type === 'shift') {
         return shift && !this.reducedMotion && from !== to ? [{ board: before, after, duration: SETTLE_SLIDE_MS, slide: { shift, from, to, matches: release?.matches } }] : [];
       }
-      const step: ReplayStep = { board: before, after, event, duration: eventDuration(event) };
-      const anticipation = this.reducedMotion ? 0 : eventAnticipationMs(event);
+      const step: ReplayStep = { board: before, after, event, duration: eventDuration(event),
+        strikeFractures: event.type === 'gravity' && gravityFractures?.strike.cascade === event.cascade ? gravityFractures : undefined };
+      const strike = this.boosterStrike(before, event, this.reducedMotion);
+      const anticipation = this.reducedMotion ? 0 : eventAnticipationMs(event, strike?.earlyRemoved);
+      if (strike) {
+        const hold = Math.max(anticipation, strike.holdMs);
+        const age = strike.revealMs + hold;
+        const strikeFractures = !strike.reduced && strike.hits.length ? { strike, age } : undefined;
+        gravityFractures = strikeFractures && { strike, age: age + step.duration };
+        return [
+          { board: before, after: before, event, duration: strike.revealMs, strike },
+          { board: before, after: before, event, duration: hold, strike, strikeOffset: strike.revealMs, anticipation: anticipation > 0 },
+          { ...step, strikeImpact: true, earlyRemoved: strike.earlyRemoved, strikeFractures },
+        ];
+      }
       return anticipation ? [{ board: step.board, after: step.board, event, duration: anticipation, anticipation: true }, step] : [step];
     });
     this.committed = move.state;
@@ -218,28 +245,59 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
     let remaining = milliseconds;
     while (this.steps.length && remaining >= this.steps[0].duration - this.elapsed) {
       const consumed = this.steps[0].duration - this.elapsed;
-      this.advanceEffects(consumed);
+      this.advanceStep(this.steps[0], consumed);
       remaining -= consumed;
       this.elapsed = 0;
       this.steps.shift();
       this.startStep(this.steps[0]);
     }
     if (this.steps.length) {
+      this.advanceStep(this.steps[0], remaining);
       this.elapsed += remaining;
-    } else if (this.committed) {
-      this.settled = this.committed;
-      this.committed = undefined;
+    } else {
+      if (this.committed) {
+        this.settled = this.committed;
+        this.committed = undefined;
+      }
+      this.advanceEffects(remaining);
     }
-    this.advanceEffects(remaining);
   }
 
   private startStep(step: ReplayStep | undefined): void {
+    if (step?.strike && !step.strikeOffset) {
+      this.boardImpact.reset();
+      const initial = step.strike.hits.filter(hit => hit.atMs === 0);
+      if (initial.length) this.notifyStrikeHits(step, initial);
+    }
     if (step?.anticipation) {
-      this.blockerBreaks.start(step.board, step.event!);
-    } else if (step?.event?.type === 'clear') {
-      this.boardImpact.clear(step.event);
+      this.blockerBreaks.start(step.board, step.event!, step.strike?.earlyRemoved);
+    } else if (!step?.strike && step?.event?.type === 'clear') {
+      const bellImpact = step.strikeImpact && step.event.boosterBlasts?.some(blast => blast.kind === 'bomb');
+      this.boardImpact.clear(step.event, bellImpact ? 3 : 0);
       for (const observer of this.observers) observer.clear(step.board, step.event);
     }
+  }
+
+  private advanceStep(step: ReplayStep, milliseconds: number): void {
+    const from = this.elapsed + (step.strikeOffset ?? 0), to = from + milliseconds;
+    const hits = step.strike?.hits.filter(hit => hit.atMs > from && hit.atMs <= to) ?? [];
+    let cursor = from;
+    for (let first = 0; first < hits.length;) {
+      const atMs = hits[first].atMs;
+      let end = first + 1;
+      while (hits[end]?.atMs === atMs) end++;
+      this.advanceEffects(atMs - cursor);
+      this.notifyStrikeHits(step, hits.slice(first, end));
+      cursor = atMs;
+      first = end;
+    }
+    this.advanceEffects(to - cursor);
+  }
+
+  private notifyStrikeHits(step: ReplayStep, hits: readonly StrikeHit[]): void {
+    const frozen = hits.flatMap(hit => hit.source === 'color-sweep' && hit.piece.locked ? [hit.piece] : []);
+    if (frozen.length) this.blockerBreaks.impact(step.board, frozen);
+    for (const observer of this.observers) observer.strikeHits?.(step.board, step.event!, hits);
   }
 
   private advanceEffects(milliseconds: number): void {
@@ -265,6 +323,10 @@ export class CampaignPlayback extends SlidePlayback<CampaignAttempt> {
 
   protected override slideProgress(progress: number): number {
     return this.presentation ? progress * progress * (3 - 2 * progress) : progress;
+  }
+
+  protected override boosterStrike(board: Board, event: ResolutionEvent, reduced: boolean): BoosterStrike | undefined {
+    return planBoosterStrike(board, event, reduced);
   }
 
   observePresentation(presentation: CampaignPlaybackPresentation): () => void {

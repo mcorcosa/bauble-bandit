@@ -88,6 +88,14 @@ The standard goal-aware policy ran 48 paired attempts per level without purchase
 
 All 200 current replays and three archived revision 8 replays passed. The new routes each left five moves. Historical points attempts still load and Retry with their original goals. Local evidence is in `scratch/campaign-early-color/paired-comparison.json` and `scratch/early-goal-variety-pm/audit-results.json`. These simulations are difficulty proxies. Human feel remains open. [Archived points replays](../../tests/domain/campaign-early-color-revision-archive.json)
 
+## 11 December 2026 local difficulty curve
+
+Revision 12 reduces move budgets on 22 levels selected from the most forgiving stages in the baseline simulation. Eighteen lose one move each. Levels 87, 95, 103, and 140 lose two each. Goals, openings, refill rules, and authored tutorial cues are unchanged. The introductory Levels 1–15 and the finales at Levels 100 and 200 are unchanged. [Current move budgets](../../src/domain/campaignMoveBudgets.ts)
+
+The PM’s local audit verified all 200 current winning replays and all 22 earlier winning routes on their saved revisions. Earlier definitions and rules were preserved. Fresh attempts on the adjusted levels use revision 12 budgets, while saved attempts preserve their original budgets on reload and Retry. The PM checked those routes on all 22 levels. Local audit evidence is in `scratch/difficulty-curve-pm/audit-results.json`.
+
+Paired local simulations covered Levels 1–200 under current rules, without purchased boosters. Two seeds (621061 and 531802) and 24 trials per level, policy, and seed gave 19,200 attempts per snapshot. On the 22 selected levels, goal-aware wins went from 978/1,056 (92.6%) to 932/1,056 (88.3%) and average moves left on wins went from 5.07 to 4.13. Across all 200 levels, goal-aware wins went from 62.8% to 62.3% and uniform-policy wins went from 11.4% to 10.8%. These rates are simulation proxies. Human feel remains open. The paired results are in `scratch/difficulty-curve-pm/paired-curve-summary.json`.
+
 ## 7 December 2026 verification through Level 100
 
 All 100 fixed boards have winning replays within their move budgets. The PM independently checked that active and archived definitions and recorded replays for Levels 1–50 were unchanged. The PM validated captured in-progress, settled, and parked Level 50 saves and saved and reloaded all 50 new wins through `CampaignSession`. Rewards, Wardrobe access, and Level 100 results persisted. The production build and 242 campaign tests across seven files passed. The PM accepted local completion. The standalone campaign is live on GitHub Pages from commit `f90df01b62d8422fc515914318b1c7fa36d94984`. [Play Bauble Bandit on GitHub Pages](https://mcorcosa.github.io/bauble-bandit/) · [Published game commit](https://github.com/mcorcosa/bauble-bandit/commit/f90df01b62d8422fc515914318b1c7fa36d94984)

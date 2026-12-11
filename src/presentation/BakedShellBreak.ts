@@ -1,6 +1,6 @@
 import { Container, Graphics, GraphicsContext, Mesh, MeshGeometry, Sprite, Texture } from 'pixi.js';
 import { eventDuration, type PlayFrame } from '../application/PlaySession';
-import { SIZE, type Board, type ResolutionEvent } from '../domain';
+import { SIZE, type Board, type Piece, type ResolutionEvent } from '../domain';
 import { boardPoint, screenPoint, StampPose } from './BakedDepth';
 import { breaksBaubleShell, SHELL_GONE_MS, SHELL_SPLIT_MS } from './baubleBreakTiming';
 import { BOARD_CELL } from './layout';
@@ -50,12 +50,13 @@ function fragments() {
 }
 
 class ShellTile {
-  readonly root = new Container({ label: 'baked-shell-tile', eventMode: 'none' });
+  readonly root = new Container({ label: 'baked-shell-tile', eventMode: 'none', visible: false });
   private readonly body = new Sprite({ texture: Texture.EMPTY, anchor: .5, label: 'baked-shell-whole', eventMode: 'none' });
   private readonly crack = new Graphics({ label: 'baked-crack-lines', eventMode: 'none' });
   private readonly parts: readonly Mesh[];
   private size = 1;
   private direction = 1;
+  piece?: Piece;
 
   constructor(private readonly shapes: ReturnType<typeof fragments>, private readonly cracks: readonly GraphicsContext[]) {
     this.parts = shapes.map(({ geometry }) => new Mesh({
@@ -105,7 +106,7 @@ export class BakedShellBreak {
   private readonly cracks = [1, 2, 3].map(crackLines);
   private readonly pose = new StampPose();
   private readonly pool: ShellTile[] = [];
-  private count = 0;
+  private batch: readonly { piece: Piece; index: number }[] = [];
   private event?: ResolutionEvent;
   private duration = 0;
   cracking = false;
@@ -114,28 +115,48 @@ export class BakedShellBreak {
 
   update(frame: PlayFrame, reduced: boolean): void {
     const transition = frame.transition;
-    if (reduced || !transition || transition.anticipation) {
-      this.reset();
+    const fractures = frame.boosterStrike ?? frame.strikeFractures;
+    if (reduced || (!transition && !fractures)) {
+      if (this.root.visible || this.event) this.reset();
       return;
     }
-    const { event, progress } = transition;
-    let age: number;
-    if (event.type === 'clear') {
-      if (event !== this.event) this.start(frame.board, event);
-      age = this.duration * progress;
-    } else if (event.type === 'gravity' && this.event?.cascade === event.cascade) {
-      age = this.duration + progress * eventDuration(event);
+
+    let batchAge = Infinity;
+    if (transition?.event.type === 'clear' && !transition.anticipation) {
+      if (transition.event !== this.event) this.start(frame.board, transition.event, transition.earlyRemoved);
+      batchAge = this.duration * transition.progress;
+    } else if (transition?.event.type === 'gravity' && this.event?.cascade === transition.event.cascade) {
+      batchAge = this.duration + transition.progress * eventDuration(transition.event);
     } else {
-      this.reset();
-      return;
+      this.event = undefined;
+      this.batch = [];
     }
-    this.root.visible = this.count > 0 && age < SHELL_GONE_MS;
-    this.cracking = this.root.visible && age < SHELL_SPLIT_MS;
-    if (this.root.visible) for (let i = 0; i < this.count; i++) this.pool[i].draw(age);
+
+    const active = new Set<number>();
+    if (batchAge < SHELL_GONE_MS) {
+      for (const { piece, index } of this.batch) this.draw(active, piece, index, this.event!.cascade, batchAge);
+    }
+    // Only the regular clear's own crack beat controls its earned-booster stamp.
+    this.cracking = active.size > 0 && batchAge < SHELL_SPLIT_MS;
+
+    if (fractures) {
+      const { strike, age } = fractures;
+      for (const { piece, cell, atMs } of strike.hits) {
+        const hitAge = age - atMs;
+        if (hitAge >= 0 && hitAge < SHELL_GONE_MS && breaksBaubleShell(piece)) {
+          this.draw(active, piece, cell.row * SIZE + cell.column, strike.cascade, hitAge);
+        }
+      }
+    }
+
+    this.pool.forEach((tile, index) => { if (!active.has(index)) tile.root.visible = false; });
+    this.root.visible = active.size > 0;
   }
 
   reset(): void {
     this.event = undefined;
+    this.batch = [];
+    this.pool.forEach(tile => { tile.root.visible = false; });
     this.root.visible = this.cracking = false;
   }
 
@@ -145,29 +166,35 @@ export class BakedShellBreak {
     for (const crack of this.cracks) crack.destroy();
   }
 
-  private start(board: Board, event: ResolutionEvent): void {
+  private start(board: Board, event: ResolutionEvent, earlyRemoved?: ReadonlySet<string>): void {
     this.event = event;
     this.duration = eventDuration(event);
-    this.count = 0;
-    for (const piece of event.removed) {
-      if (!breaksBaubleShell(piece)) continue;
+    this.batch = event.removed.flatMap(piece => {
+      if (earlyRemoved?.has(piece.id) || !breaksBaubleShell(piece)) return [];
       const index = board.cells.indexOf(piece.id);
-      const texture = this.textures.get(`body-${piece.color}-2`);
-      if (index < 0 || !texture) continue;
+      return index < 0 ? [] : [{ piece, index }];
+    });
+  }
+
+  private draw(active: Set<number>, piece: Piece, index: number, cascade: number, age: number): void {
+    const texture = this.textures.get(`body-${piece.color}-2`);
+    if (!texture) return;
+    let tile = this.pool[index];
+    if (!tile) {
+      this.pool[index] = tile = new ShellTile(this.shapes, this.cracks);
+      this.root.addChild(tile.root);
+    }
+    if (!tile.root.visible || tile.piece !== piece) {
       const world = boardPoint((index % SIZE + .5) * BOARD_CELL, (Math.floor(index / SIZE) + .5) * BOARD_CELL, 0);
       const screen = screenPoint(world);
       this.pose.face(world);
       const axis = screenPoint(this.pose.atRight(10, world));
-      const slot = this.count++;
-      let tile = this.pool[slot];
-      if (!tile) {
-        this.pool[slot] = tile = new ShellTile(this.shapes, this.cracks);
-        this.root.addChild(tile.root);
-      }
-      tile.root.visible = true;
+      tile.piece = piece;
       tile.start(texture, screen.x, screen.y, screen.scale / this.density,
-        Math.atan2(axis.y - screen.y, axis.x - screen.x), (index + event.cascade) % 2 ? 1 : -1);
+        Math.atan2(axis.y - screen.y, axis.x - screen.x), (index + cascade) % 2 ? 1 : -1);
     }
-    for (let i = this.count; i < this.pool.length; i++) this.pool[i].root.visible = false;
+    active.add(index);
+    tile.root.visible = true;
+    tile.draw(age);
   }
 }

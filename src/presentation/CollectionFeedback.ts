@@ -1,6 +1,7 @@
 import { Container, Graphics, GraphicsContext, Point } from 'pixi.js';
 import { SIZE, type Board, type CampaignAttempt, type ResolutionEvent } from '../domain';
 import type { CampaignPlaybackPresentation } from '../application/CampaignPlayback';
+import type { StrikeHit } from '../application/BoosterStrikePlayback';
 import { bakedCampaignMaterial } from './BaubleBanditArt';
 import { CAMPAIGN_WIN_HOLD_MS, winExitOpacity } from './campaignWinTiming';
 import { CampaignWinRibbon } from './CampaignWinRibbon';
@@ -15,6 +16,8 @@ const FLIGHT_START_MS = 45;
 const FLIGHT_DURATION_MS = 410;
 const ARRIVAL_SPACING_MS = 68;
 const REDUCED_ARRIVAL_MS = 90;
+const KEY_BURST_COUNT = 14;
+const KEY_FADE_TAIL_MS = 128;
 const GOLD = 0xffc159;
 const TEAL = 0x168678;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -52,7 +55,7 @@ const flight = new GraphicsContext().poly([0, -6.5, 3.5, -.8, 0, 5.2, -3.5, -.8]
 const ring = new GraphicsContext().circle(0, 0, 11).stroke({ color: 0xffffff, width: 2 });
 
 type Mote = { born: number; life: number; x: number; y: number; node: Graphics };
-type Burst = Mote & { dx: number; dy: number; size: number; heading: number; spin: number; tumble: number };
+type Burst = Mote & { dx: number; dy: number; size: number; heading: number; spin: number; tumble: number; tailMs: number };
 type Impact = { core: Graphics; wave: Graphics; born: number; scale: number };
 type Flight = Mote & { slot: number; bend: number };
 type Arrival = { time: number; slot: number; amount: number };
@@ -80,7 +83,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   private readonly impactLayer = new Container({ label: 'collection-impacts', eventMode: 'none' });
   private readonly impacts: readonly Impact[];
   private readonly bursts = createPool<Burst>(this.boardFx, BURST_CAP, () => ({
-    dx: 0, dy: 0, size: 0, heading: 0, spin: 0, tumble: 0,
+    dx: 0, dy: 0, size: 0, heading: 0, spin: 0, tumble: 0, tailMs: 0,
   }), dot);
   private readonly flights = createPool<Flight>(this.hudFx, FLIGHT_CAP, () => ({ slot: 0, bend: 0 }), flight);
   private readonly sweep = new Graphics({ label: 'collection-check-sweep', eventMode: 'none', visible: false });
@@ -91,6 +94,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   private readonly target = new Point();
   private readonly pending: Arrival[] = [];
   private readonly seen = new Set<string>();
+  private readonly creditedWaves = new Set<ResolutionEvent>();
   private readonly pulseAt: number[] = [];
   private remainingCredit: number[] = [];
   private projected?: CampaignAttempt;
@@ -99,6 +103,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   private celebrationAt?: number;
   private ribbon?: CampaignWinRibbon;
   private freshWin = false;
+  private finalStrikeClear?: ResolutionEvent;
   private clock = 0;
 
   constructor(private readonly slots: readonly SlotViews[], private readonly reduced: boolean) {
@@ -142,7 +147,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     return ribbon;
   }
 
-  start(before: CampaignAttempt, committed: CampaignAttempt): void {
+  start(before: CampaignAttempt, committed: CampaignAttempt, events: readonly ResolutionEvent[] = []): void {
     const displayed = this.view(before);
     this.baseline = before;
     this.committed = committed;
@@ -151,7 +156,10 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     this.remainingCredit = before.goals.map((goal, slot) =>
       Math.max(0, Math.min(goal.target, committed.goals[slot].collected) - Math.min(goal.target, goal.collected)));
     this.seen.clear();
+    this.creditedWaves.clear();
     this.freshWin = before.outcome.status === 'playing' && committed.outcome.status === 'won';
+    this.finalStrikeClear = events.some(event => event.boosterBlasts?.some(blast => blast.kind !== 'bomb'))
+      ? events.filter(event => event.type === 'clear').at(-1) : undefined;
     this.celebrationAt = undefined;
   }
 
@@ -161,25 +169,50 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   }
 
   clear(board: Board, event: ResolutionEvent): void {
+    if (!this.projected || this.creditedWaves.has(event)) return;
+    this.creditedWaves.add(event);
+    if (this.finalStrikeClear === event) this.finalStrikeClear = undefined;
+    const pieces = this.unseen(event.removed);
+    const sparkDelay = !this.reduced && pieces.some(breaksBaubleShell) ? SHELL_SPARK_MS : 0;
+    this.showPieces(board, event, pieces, sparkDelay);
+    this.projected.goals.forEach((goal, slot) => {
+      if (goal.kind !== 'points') return;
+      const credited = Math.min(this.remainingCredit[slot], event.scoreDelta);
+      this.remainingCredit[slot] -= credited;
+      this.credit(slot, credited);
+    });
+    this.beginCelebration();
+  }
+
+  strikeHits(board: Board, event: ResolutionEvent, hits: readonly StrikeHit[]): void {
     if (!this.projected) return;
-    const pieces = event.removed.filter(piece => {
+    const pieces = this.unseen(hits.map(hit => hit.piece));
+    const directions = new Map(hits.map(hit => [hit.piece.id, hit]));
+    this.showPieces(board, event, pieces, 0, directions);
+  }
+
+  private unseen(pieces: ResolutionEvent['removed']): ResolutionEvent['removed'] {
+    return pieces.filter(piece => {
       if (this.seen.has(piece.id)) return false;
       this.seen.add(piece.id);
       return true;
     });
-    if (!pieces.length) return;
+  }
+
+  private showPieces(board: Board, event: ResolutionEvent, pieces: ResolutionEvent['removed'], delay: number,
+    directions?: ReadonlyMap<string, StrikeHit>): void {
+    if (!pieces.length || !this.projected) return;
     const tiers = new Map(event.score?.groups.flatMap(group => group.ids.map(id => [id, group.ids.length] as const)));
-    const sparkDelay = !this.reduced && pieces.some(breaksBaubleShell) ? SHELL_SPARK_MS : 0;
-    this.burst(board, pieces, tiers, event.cascade, sparkDelay);
+    this.burst(board, pieces, tiers, event.cascade, delay, directions);
     this.projected.goals.forEach((goal, slot) => {
+      if (goal.kind === 'points') return;
       const awarded = pieces.filter(piece => goal.kind === 'stars' ? piece.starred : piece.color === goal.color);
-      const credited = Math.min(this.remainingCredit[slot], goal.kind === 'points' ? event.scoreDelta : awarded.length);
+      const credited = Math.min(this.remainingCredit[slot], awarded.length);
       if (credited <= 0) return;
       this.remainingCredit[slot] -= credited;
-      if (goal.color) this.launch(board, awarded.slice(0, credited), slot, goal.color, credited, sparkDelay);
+      if (goal.color || directions) this.launch(board, awarded.slice(0, credited), slot, goal.color, credited, delay);
       else this.credit(slot, credited);
     });
-    this.beginCelebration();
   }
 
   advance(ms: number): void {
@@ -200,15 +233,18 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     }
     let active = this.drawImpacts();
     for (const mote of this.bursts) {
-      const t = (this.clock - mote.born) / mote.life;
+      const age = this.clock - mote.born;
       const { node } = mote;
-      const alive = t >= 0 && t < 1;
+      const alive = age >= 0 && age < mote.life;
       if (node.visible !== alive) node.visible = alive;
       if (!alive) continue;
       active = true;
-      const travel = 1 - (1 - t) ** 2.7;
-      node.position.set(mote.x + mote.dx * travel, mote.y + mote.dy * travel + (this.reduced ? 0 : 29 * t ** 2));
-      node.alpha = Math.min(1, (1 - t) * 2.9);
+      const motionMs = mote.life - mote.tailMs;
+      const t = Math.min(1, age / motionMs);
+      const drift = mote.tailMs ? .08 * Math.max(0, age - motionMs) / mote.tailMs : 0;
+      const travel = 1 - (1 - t) ** 2.7 + drift;
+      node.position.set(mote.x + mote.dx * travel, mote.y + mote.dy * travel + (this.reduced ? 0 : 29 * (t ** 2 + drift)));
+      node.alpha = Math.min(1, (mote.life - age) / (motionMs / 2.9 + mote.tailMs));
       node.rotation = mote.heading + mote.spin * t;
       const size = mote.size * (1 - .41 * t);
       node.scale.set(size * (1 - .46 * Math.sin(mote.tumble * t) ** 2), size);
@@ -310,21 +346,33 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     this.hudFx.toLocal(this.yoke, icon ?? count, out);
   }
 
-  private burst(board: Board, pieces: ResolutionEvent['removed'], tiers: Map<string, number>, cascade: number, delay: number): void {
+  private burst(board: Board, pieces: ResolutionEvent['removed'], tiers: Map<string, number>, cascade: number, delay: number,
+    directions?: ReadonlyMap<string, StrikeHit>): void {
     if (!pieces.length) return;
     let count = 0;
     const available = this.bursts.filter(mote => this.clock >= mote.born + mote.life);
+    if (!directions) {
+      // Regular clears can reclaim the extended fade once its original motion window has ended.
+      available.push(...this.bursts.filter(mote => this.clock < mote.born + mote.life &&
+        this.clock >= mote.born + mote.life - mote.tailMs));
+    } else if (available.length < pieces.length * 4) {
+      const occupied = this.bursts.filter(mote => this.clock < mote.born + mote.life).sort((a, b) => a.born - b.born);
+      available.push(...occupied.slice(0, pieces.length * 4 - available.length));
+    }
     const allotment = Math.max(1, Math.floor(available.length / pieces.length));
     for (const [pieceIndex, piece] of pieces.entries()) {
       const index = board.cells.indexOf(piece.id);
       if (index < 0) continue;
       const { x, y, scale } = cellCenter(index);
+      const impulse = directions?.get(piece.id);
+      const rich = !this.reduced && impulse?.source === 'crossburst' && breaksBaubleShell(piece);
+      const shellDelay = !this.reduced && impulse && breaksBaubleShell(piece) ? SHELL_SPARK_MS : 0;
       const power = Math.max(0, Math.min(5, (tiers.get(piece.id) ?? 3) - 3) + Math.min(3, cascade - 1));
-      const quantity = this.reduced ? 1 : Math.min(allotment, 20 + power);
-      const shardCount = this.reduced ? 0 : 5 + Math.min(2, Math.floor(power / 2));
+      const quantity = this.reduced ? 1 : Math.min(allotment, rich ? KEY_BURST_COUNT : impulse ? 9 : 20 + power);
+      const shardCount = this.reduced ? 0 : rich ? 8 : 5 + Math.min(2, Math.floor(power / 2));
       const material = bakedCampaignMaterial(piece.color);
       const impact = this.impacts[index];
-      if (impact) {
+      if (impact && !impulse) {
         impact.born = this.clock + delay;
         impact.scale = scale * (1 + .065 * power);
         impact.core.position.set(x, y);
@@ -336,17 +384,23 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
         const mote = available[count];
         if (!mote) return;
         const shard = i < shardCount;
+        const chip = rich && shard && i >= 4;
         const streak = !shard && !this.reduced && i % 3 === 1;
         const angle = 2 * Math.PI * ((i * .618034) % 1) + (index + pieceIndex) * 2.39996;
         const radius = this.reduced ? 0 : ((shard ? 43 : 36) + power * 4 + (i % 4) * 8) * scale;
-        mote.born = this.clock + delay + (shard || this.reduced ? 0 : (i % 4) * 13);
-        mote.life = this.reduced ? 100 : (shard ? 325 : 250) + power * 19 + (i % 3) * 22;
+        mote.born = this.clock + delay + shellDelay + (shard || this.reduced ? 0 : (i % 4) * 13);
+        mote.tailMs = rich ? KEY_FADE_TAIL_MS : 0;
+        mote.life = this.reduced ? 100 : (shard ? 325 : 250) + power * 19 + (i % 3) * 22 + mote.tailMs;
         const originOffset = this.reduced ? 0 : (shard ? 9 : 5) * scale;
-        mote.x = x + Math.cos(angle) * originOffset;
-        mote.y = y + Math.sin(angle) * originOffset;
-        mote.dx = Math.cos(angle) * radius;
-        mote.dy = Math.sin(angle) * radius;
-        mote.size = this.reduced ? 1.1 : ((shard ? 1.24 : .88) + (i % 3) * .21) * scale;
+        const kickX = this.reduced ? 0 : (impulse?.dx ?? 0) * scale;
+        const kickY = this.reduced ? 0 : (impulse?.dy ?? 0) * scale;
+        mote.x = x + Math.cos(angle) * originOffset + 3 * kickX;
+        mote.y = y + Math.sin(angle) * originOffset + 3 * kickY;
+        mote.dx = Math.cos(angle) * radius + 24 * kickX;
+        mote.dy = Math.sin(angle) * radius + 24 * kickY;
+        let size = (shard ? 1.24 : .88) + (i % 3) * .21;
+        if (rich && (chip || !shard)) size *= chip ? .55 : .74;
+        mote.size = this.reduced ? 1.1 : size * scale;
         mote.heading = streak ? angle - Math.PI / 2 : 0;
         mote.spin = this.reduced || streak ? 0 : (i % 2 ? 1 : -1) * (shard ? 5.2 + i % 3 : 2);
         mote.tumble = shard ? 4.1 + (i % 3) * 1.6 : 0;
@@ -358,7 +412,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     }
   }
 
-  private launch(board: Board, pieces: ResolutionEvent['removed'], slot: number, color: string, credited: number, delay: number): void {
+  private launch(board: Board, pieces: ResolutionEvent['removed'], slot: number, color: string | undefined, credited: number, delay: number): void {
     const sources = pieces.map(piece => board.cells.indexOf(piece.id)).filter(index => index >= 0);
     const motes = this.reduced || !sources.length ? []
       : this.flights.filter(mote => this.clock >= mote.born + mote.life).slice(0, Math.min(sources.length, 5));
@@ -368,7 +422,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       this.pending.push({ time: this.reduced ? this.clock + REDUCED_ARRIVAL_MS : start + FLIGHT_DURATION_MS, slot, amount: credited });
       return;
     }
-    const material = bakedCampaignMaterial(color);
+    const material = color ? bakedCampaignMaterial(color) : undefined;
     const perMote = Math.floor(credited / motes.length);
     const remainder = credited % motes.length;
     for (const [i, mote] of motes.entries()) {
@@ -379,7 +433,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       mote.bend = (i % 2 ? -1 : 1) * (16 + i * 6);
       mote.born = start + 20 * i;
       mote.life = FLIGHT_DURATION_MS + (ARRIVAL_SPACING_MS - 20) * i;
-      mote.node.tint = i % 4 === 0 ? material?.lit ?? GOLD : material?.body ?? TEAL;
+      mote.node.tint = i % 4 === 0 ? material?.lit ?? GOLD : material?.body ?? (color ? TEAL : GOLD);
       this.pending.push({ time: mote.born + mote.life, slot, amount: perMote + Number(i < remainder) });
     }
   }
@@ -396,7 +450,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   }
 
   private beginCelebration(): void {
-    if (!this.freshWin || this.celebrationAt !== undefined || this.pending.length ||
+    if (!this.freshWin || this.celebrationAt !== undefined || this.pending.length || this.finalStrikeClear ||
       !this.projected?.goals.every(goal => goal.collected >= goal.target)) return;
     this.celebrationAt = this.clock;
   }

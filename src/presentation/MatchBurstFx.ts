@@ -27,16 +27,17 @@ export class MatchBurstFx {
     const t = Math.max(0, Math.min(1, transition.progress));
     let slotIndex = 0;
     for (const group of transition.event.score?.groups ?? []) {
-      if (group.ids.length < 4) continue;
+      const ids = transition.earlyRemoved ? group.ids.filter(id => !transition.earlyRemoved!.has(id)) : group.ids;
+      if (ids.length < 4) continue;
       const slot = this.pool[slotIndex++];
       if (!slot) break;
-      const big = group.ids.length >= 5;
+      const big = ids.length >= 5;
       let x = 0, y = 0;
-      for (const id of group.ids) {
+      for (const id of ids) {
         const cell = frame.board.cells.indexOf(id);
         x += (cell % 6 + .5) * 60; y += (Math.floor(cell / 6) + .5) * 60;
       }
-      x /= group.ids.length; y /= group.ids.length;
+      x /= ids.length; y /= ids.length;
       const anchor = projection?.project(x, y);
       slot.view.position.set(anchor?.x ?? x, anchor?.y ?? y);
       slot.view.scale.set(anchor?.scale ?? 1);

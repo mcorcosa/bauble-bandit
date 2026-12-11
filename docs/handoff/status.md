@@ -23,11 +23,15 @@ The owner retained the soft 3D cat and teal tree, cream board, and tonal bauble 
 
 The owner chose immediate placement on a random eligible bauble when a coin purchase is confirmed. Frozen and already-boosted baubles are excluded. The placed booster fires through a normal match or chain. Placement spends zero swipes. Older purchased stock can place one booster the same way at no new coin cost. If the board has no eligible baubles, the wallet and stock stay unchanged.
 
-The shop uses the earned campaign wallet shared with Cat Wardrobe. The PM’s starting prices and availability apply to the local campaign worktree based on `1b3d75a`. The reference balances come from winning replays before purchases. [Winning replay fixture](../../tests/domain/campaign-winning-replays.json)
+The owner approved **100 coins for Blast Bell**, **150 for Cross Key**, and **200 for Swirl Lantern** on 11 December 2026. These prices apply only to new purchases in the local build. The shop shares the earned campaign wallet with Cat Wardrobe. Existing balances, stock, unlock levels, and random placement are unchanged.
 
-- **Blast Bell** costs **20 coins** from Level 3. The reference replay opens Level 3 with 57 coins.
-- **Cross Key** costs **30 coins** from Level 6. The reference replay opens Level 6 with 172 coins.
-- **Swirl Lantern** costs **40 coins** from Level 8. The reference replay opens Level 8 with 285 coins.
+The PM’s local save audit confirmed that four captured saves retained their balances and stock. It also checked the exact new debits across reload, wallet preservation on Retry, and no debit when the board was full. The evidence is in `scratch/booster-price-rollout-pm/verify-results.json`.
+
+**Starting prices before the rollout, 10–11 December 2026.** The previous local shop used the following prices. Saved purchases retain those costs. Reference balances come from winning replays before purchases. [Winning replay fixture](../../tests/domain/campaign-winning-replays.json)
+
+- **Blast Bell** cost **20 coins** from Level 3. The reference replay opens Level 3 with 57 coins.
+- **Cross Key** cost **30 coins** from Level 6. The reference replay opens Level 6 with 172 coins.
+- **Swirl Lantern** cost **40 coins** from Level 8. The reference replay opens Level 8 with 285 coins.
 
 The PM’s local browser checks at 320 px in touch emulation and 1280 px desktop width verified that placement spent zero swipes and the same pictured bauble retained its booster after reload. A native IndexedDB run on Level 49 filled all 35 eligible cells without replacing ice or existing boosters, refused another purchase without debiting coins, and fired placed boosters through an ordinary match. The Art Director retains visual approval. Physical-phone and hosted checks remain open.
 
@@ -45,6 +49,7 @@ The Art Director signed off the layout and requested more clearance beneath the 
 
 ## Open work and release decisions
 
+- **Rewarded wheel, 11 December 2026.** The future direction remains an optional rewarded ad for a wheel spin when the player is out of coins, with coins or boosters as prizes. Wheel and ad implementation is deferred. The low-balance eligibility threshold, prize values, and odds remain open.
 - **Human difficulty.** Evaluate whether players can discover viable routes and finish levels within budget. [Campaign verification and simulation](verification.md#7-december-2026-verification-through-level-100)
 - **Physical devices and first-time players.** Complete a physical-phone run through first swipe, resize or orientation changes, Level 5, Wardrobe, and resume. Record time to first useful swipe, failed attempts, and stopping points. Desktop Edge emulation covers layout and input mapping only. Small tree-topper overlap with the menu wordmark is non-blocking visual polish.
 - **Platform and privacy.** GitHub Pages hosts the standalone game. Decisions about consent, analytics, ads, hints, and progress policy for other platforms remain open. The standalone campaign route bypasses legacy `Boot` and its consent and ad flows. It has authored opening cues and browser-local IndexedDB progress. There is no account-backed campaign sync. The compiled Facebook target takes legacy `Boot` with `FacebookPlatform`; campaign parity and live platform behavior remain unverified for consent, rewarded Hint/Continue, and interstitials.

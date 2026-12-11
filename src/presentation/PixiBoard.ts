@@ -143,7 +143,7 @@ export class PixiBoard {
     this.root.addChild(this.burstMask, this.matchBursts.root);
     if (boosterTextures || (campaignLayer && 'root' in campaignLayer)) {
       this.boosterEffects = new BoosterEffects();
-      this.root.addChild(this.boosterEffects.root);
+      this.root.addChild(this.boosterEffects.root, this.boosterEffects.lantern.root);
     }
     this.breakFx = new BlockerBreakFx(session.blockerBreaks, art?.skin === 'bubbles', this.reduced, art?.texture('lock_overlay_ice'));
     this.breakMask.label = 'blocker-break-envelope';

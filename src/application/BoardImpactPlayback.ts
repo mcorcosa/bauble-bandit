@@ -8,10 +8,10 @@ export class BoardImpactPlayback {
   age = BOARD_IMPACT_MS;
   strength = 0;
   direction = 1;
-  clear(event: ResolutionEvent): void {
+  clear(event: ResolutionEvent, minimumMagnitude = 0): void {
     const groups = event.score?.groups ?? [];
     const largest = Math.max(0, ...groups.map(group => group.ids.length));
-    const magnitude = Math.max(event.cascade, groups.length, largest >= 5 ? 3 : 1);
+    const magnitude = Math.max(minimumMagnitude, event.cascade, groups.length, largest >= 5 ? 3 : 1);
     const ice = event.removed.filter(piece => piece.locked).length;
     if (magnitude < 3) return;
     this.strength = Math.min(3.2, Math.max(ice ? 1.4 + Math.min(3, ice) * .3 : 0, 1 + (magnitude - 2) * .55));

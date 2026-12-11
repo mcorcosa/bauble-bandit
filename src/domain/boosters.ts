@@ -6,9 +6,9 @@ export const BLAST_POINTS = 100;
 export const BOOSTER_KINDS = ['bomb', 'crossburst', 'color-sweep'] as const;
 export interface BoosterActivation { readonly booster: BoosterKind; readonly index: number }
 export const CAMPAIGN_BOOSTERS = {
-  bomb: { name: 'Blast Bell', level: 3, cost: 20 },
-  crossburst: { name: 'Cross Key', level: 6, cost: 30 },
-  'color-sweep': { name: 'Swirl Lantern', level: 8, cost: 40 },
+  bomb: { name: 'Blast Bell', level: 3, cost: 100 },
+  crossburst: { name: 'Cross Key', level: 6, cost: 150 },
+  'color-sweep': { name: 'Swirl Lantern', level: 8, cost: 200 },
 } as const;
 
 export function eligibleBoosterPieces(board: Board): PieceId[] {

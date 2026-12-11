@@ -6,7 +6,7 @@ import { campaignAttemptRevision, campaignDefinition, LEGACY_CAMPAIGN_REVISION }
 import type { CampaignStore } from '../platform/CampaignSave';
 import { BOOSTER_KINDS, CAMPAIGN_BOOSTERS, placeRandomBooster, type BoosterKind } from '../domain/boosters';
 import {
-  asCampaignSaveError, EMPTY_BOOSTER_STOCK, BOW_TIE_COST, campaignProgress, campaignResume,
+  asCampaignSaveError, boosterCoinsSpent, EMPTY_BOOSTER_STOCK, BOW_TIE_COST, campaignProgress, campaignResume,
   type CampaignProgress, type CampaignResume, type CampaignSave, type CampaignSaveError, type CampaignWardrobeState,
 } from './CampaignProgress';
 import { campaignClearReward } from './CampaignReward';
@@ -97,10 +97,12 @@ export class CampaignSession {
     const budget = campaignDefinition(state.level, campaignAttemptRevision(state)).moveBudget;
     const afterTurn = budget - state.movesRemaining + (attempt.boosterUses ?? 0);
     const bought = this.save.pouch?.bought ?? EMPTY_BOOSTER_STOCK;
+    const spent = boosterCoinsSpent(this.save.pouch);
     return this.write({
       ...this.save, revision: this.save.revision + 1,
-      pouch: payment === 'coins' ? { stock, bought: { ...bought, [kind]: bought[kind] + 1 } }
-        : { bought, stock: { ...stock, [kind]: stock[kind] - 1 } },
+      pouch: payment === 'coins' ? { stock, bought: { ...bought, [kind]: bought[kind] + 1 },
+        spent: { ...spent, [kind]: spent[kind] + cost } }
+        : { ...this.save.pouch, bought, stock: { ...stock, [kind]: stock[kind] - 1 } },
       attempt: { ...attempt, state: { ...state, board: placed.board },
         placements: [...placements, { afterTurn, kind, id: placed.id }] },
     });

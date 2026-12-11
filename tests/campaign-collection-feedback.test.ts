@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { attemptCampaignShift, createCampaignAttempt, type CampaignAttempt, type Piece, type ResolutionEvent, type Shift } from '../src/domain';
 import { CollectionFeedback } from '../src/presentation/CollectionFeedback';
+import { SHELL_SPARK_MS } from '../src/presentation/baubleBreakTiming';
 
 const opening: Shift = { axis: 'row', index: 2, offset: 1 };
 
@@ -37,6 +38,103 @@ function settled(attempt: CampaignAttempt, collected: readonly number[]) {
 }
 
 describe('baked campaign collection presentation', () => {
+  it('gives ordinary Key hits fourteen particles and a longer fade without changing Bell, ice, or reduced motion', () => {
+    function measure(source: 'crossburst' | 'bomb', reduced = false, locked = false) {
+      const { attempt, feedback, board: view } = fixture(reduced);
+      const { board, event } = clearWave('density', ['green']);
+      feedback.start(attempt, attempt);
+      const piece = { ...event.removed[0], locked };
+      feedback.strikeHits(board, event, [{ piece, cell: { row: 0, column: 0 }, atMs: 100, source, dx: 1, dy: 0 }]);
+      const emitted = new Set<Container>();
+      let start = -1;
+      let end = 0;
+      for (let age = 0; age <= 800; age += 2) {
+        feedback.draw(view);
+        for (const particle of feedback.boardFx.children) {
+          if (!particle.visible || particle.alpha < .05 || !particle.label.startsWith('collection-') ||
+            particle.label === 'collection-impacts') continue;
+          emitted.add(particle);
+          if (start < 0) start = age;
+          end = age;
+        }
+        feedback.advance(2);
+      }
+      return { count: emitted.size, start, span: end - start };
+    }
+    const bell = measure('bomb');
+    const key = measure('crossburst');
+    expect(bell.count).toBe(9);
+    expect(key.count).toBe(14);
+    expect(key.start).toBe(SHELL_SPARK_MS);
+    expect(key.span - bell.span).toBeGreaterThanOrEqual(100);
+    expect(key.span - bell.span).toBeLessThanOrEqual(150);
+    expect(measure('crossburst', false, true)).toEqual({ ...bell, start: 0 });
+    expect(measure('crossburst', true)).toEqual(measure('bomb', true));
+    expect(measure('crossburst', true).count).toBe(1);
+  });
+
+  it('keeps shell sparks on the split beat and credits each timed hit on particle arrival', () => {
+    const opening = createCampaignAttempt(1);
+    const attempt: CampaignAttempt = { ...opening, goals: [
+      { color: 'red', target: 3, collected: 0 }, { kind: 'stars', target: 1, collected: 0 },
+      { kind: 'points', target: 400, collected: 0 },
+    ] };
+    const { feedback, board: view } = fixture(false, attempt);
+    const committed = settled(attempt, [3, 1, 400]);
+    const { board, event } = clearWave('hit', ['red', 'red', 'red'], 400);
+    const first = { piece: event.removed[0], cell: { row: 0, column: 0 }, atMs: 100, source: 'crossburst', dx: 1, dy: 0 } as const;
+    const second = { piece: event.removed[1], cell: { row: 0, column: 1 }, atMs: 160, source: 'crossburst', dx: 1, dy: 0 } as const;
+    const goals = () => feedback.view(attempt).goals.map(goal => goal.collected);
+    feedback.start(attempt, committed);
+    feedback.strikeHits(board, event, [first]);
+    feedback.draw(view);
+    const visible = () => feedback.boardFx.children.filter(node => node.visible && node.label === 'collection-shell-shard').length;
+    expect(visible()).toBe(0);
+    feedback.strikeHits(board, event, [first]);
+    feedback.draw(view);
+    expect(visible()).toBe(0);
+    expect(goals()).toEqual([0, 0, 0]);
+
+    feedback.advance(60);
+    feedback.strikeHits(board, event, [second]);
+    feedback.clear(board, event);
+    feedback.clear(board, event);
+    expect(goals()).toEqual([0, 0, 400]);
+    feedback.advance(SHELL_SPARK_MS - 61);
+    feedback.draw(view);
+    expect(visible()).toBe(0);
+    feedback.advance(1);
+    feedback.draw(view);
+    expect(visible()).toBe(8);
+    feedback.advance(454 - SHELL_SPARK_MS);
+    expect(goals()).toEqual([0, 0, 400]);
+    feedback.advance(1);
+    expect(goals()).toEqual([1, 1, 400]);
+    feedback.advance(60);
+    expect(goals()).toEqual([2, 1, 400]);
+    feedback.advance(184);
+    expect(goals()).toEqual([3, 1, 400]);
+  });
+
+  it.each(['crossburst', 'color-sweep'] as const)('keeps the reduced-motion %s win gated until the batch clear', kind => {
+    const { attempt, feedback } = fixture(true);
+    const committed: CampaignAttempt = { ...settled(attempt, [3]), outcome: { status: 'won' } };
+    const wave = clearWave('winning-hit', ['red', 'red', 'red']);
+    const event: ResolutionEvent = { ...wave.event, boosterBlasts: [{ kind, origin: { row: 0, column: 0 }, cells: [] }] };
+    feedback.start(attempt, committed, [event]);
+    feedback.strikeHits(wave.board, event, event.removed.map((piece, column) => ({
+      piece, cell: { row: 0, column }, atMs: 100, source: kind, dx: 1, dy: 0,
+    })));
+    feedback.advance(90);
+    expect(feedback.view(attempt).goals[0].collected).toBe(3);
+    expect(feedback.winAge).toBeUndefined();
+    expect(feedback.waitingForWin).toBe(true);
+    feedback.clear(wave.board, event);
+    expect(feedback.winAge).toBe(0);
+    feedback.advance(2000);
+    expect(feedback.waitingForWin).toBe(false);
+  });
+
   it.each([false, true])('credits the clear once and gates a fresh win (reduced motion %s)', reduced => {
     const { attempt, playback, feedback, board } = fixture(reduced);
     const move = attemptCampaignShift(attempt, opening);

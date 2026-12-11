@@ -18,6 +18,8 @@ export const WARDROBE_UNLOCK_LEVEL = 5;
 export const BOW_TIE_COST = 100;
 export type BoosterStock = Readonly<Record<BoosterKind, number>>;
 export const EMPTY_BOOSTER_STOCK: BoosterStock = Object.freeze({ bomb: 0, 'color-sweep': 0, crossburst: 0 });
+// V2 pouches written before purchase amounts were recorded used these prices.
+const ORIGINAL_BOOSTER_COST = { bomb: 20, crossburst: 30, 'color-sweep': 40 } as const;
 // Storage ceiling above the maximum reward allowed by the authored move budgets and score validation.
 const MAX_BONUS_COINS_PER_CLEAR = 100_000_000;
 
@@ -51,7 +53,7 @@ export interface CampaignSave {
   readonly clearedThrough: 0 | CampaignLevelId;
   /** Coins earned above the historical 20 per clear. Older saves omit this field. */
   readonly bonusCoins?: number;
-  readonly pouch?: { readonly stock: BoosterStock; readonly bought: BoosterStock };
+  readonly pouch?: { readonly stock: BoosterStock; readonly bought: BoosterStock; readonly spent?: BoosterStock };
   readonly attempt: SavedCampaignAttempt | null;
   readonly wardrobe: CampaignWardrobeState;
   /** Cosmetic writes since this attempt was created. Its identity and state stay intact. */
@@ -99,6 +101,14 @@ export function emptyCampaignSave(): CampaignSave {
   };
 }
 
+export function boosterCoinsSpent(pouch: CampaignSave['pouch']): BoosterStock {
+  if (!pouch) return EMPTY_BOOSTER_STOCK;
+  if (pouch.spent) return pouch.spent;
+  const spent = { ...EMPTY_BOOSTER_STOCK };
+  for (const kind of BOOSTER_KINDS) spent[kind] = pouch.bought[kind] * ORIGINAL_BOOSTER_COST[kind];
+  return spent;
+}
+
 export function campaignProgress(save: CampaignSave): CampaignProgress {
   const { clearedThrough } = save;
   const unlocked = clearedThrough >= WARDROBE_UNLOCK_LEVEL;
@@ -106,7 +116,7 @@ export function campaignProgress(save: CampaignSave): CampaignProgress {
     clearedThrough,
     coinBalance: clearedThrough * FIRST_CLEAR_BASE_COINS + (save.bonusCoins ?? 0)
       - (save.wardrobe.bowTieOwned ? BOW_TIE_COST : 0)
-      - BOOSTER_KINDS.reduce((sum, kind) => sum + (save.pouch?.bought[kind] ?? 0) * CAMPAIGN_BOOSTERS[kind].cost, 0),
+      - Object.values(boosterCoinsSpent(save.pouch)).reduce((sum, coins) => sum + coins, 0),
     stock: { ...(save.pouch?.stock ?? EMPTY_BOOSTER_STOCK) },
     wardrobe: { ...save.wardrobe },
     unlocks: { mainMenu: unlocked, catWardrobe: unlocked },
@@ -134,7 +144,7 @@ function corrupt(): never {
 
 function validateAttempt(
   value: unknown, revision: number, clearedThrough: number, cosmeticWrites: number, definitionRevision: CampaignDefinitionRevision,
-  bonusCoins: number | undefined, purchases: number, used: BoosterStock,
+  bonusCoins: number | undefined, historicalPurchases: number, used: BoosterStock, historicalUses: BoosterStock,
 ): void {
   if (!isRecord(value) || !isInteger(value.id, 1, revision) || !isRecord(value.state)) corrupt();
   const state = value.state;
@@ -148,7 +158,7 @@ function validateAttempt(
   const purchaseWrites = value.purchases ?? 0, boosterUses = value.boosterUses ?? 0;
   const placements = value.placements === undefined ? [] : value.placements;
   if (!Array.isArray(placements)) corrupt();
-  if (!isInteger(purchaseWrites, 0, purchases) || !isInteger(boosterUses, 0, Object.values(used).reduce((a, b) => a + b, 0))) corrupt();
+  if (!isInteger(purchaseWrites, 0, historicalPurchases) || !isInteger(boosterUses, 0)) corrupt();
   if (!isInteger(state.movesRemaining, 0, definition.moveBudget) ||
       revision - value.id - cosmeticWrites - purchaseWrites - boosterUses - placements.length !== definition.moveBudget - state.movesRemaining ||
       !isInteger(state.rng, 1, 0xffffffff) || !isInteger(state.nextId, SIZE * SIZE) ||
@@ -170,6 +180,8 @@ function validateAttempt(
     lastTurn = placement.afterTurn;
     placedPieces.set(placement.id, kind);
   }
+  // Only an old stock charge could have paid for a historical direct activation.
+  for (const kind of BOOSTER_KINDS) remainingUses[kind] = Math.min(remainingUses[kind], historicalUses[kind]);
   if (boosterUses > Object.values(remainingUses).reduce((a, b) => a + b, 0)) corrupt();
   const policy = campaignPolicy(level, definitionRevision);
   const replenishesStars = campaignReplenishesStars(level, definitionRevision);
@@ -327,21 +339,32 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
 
   const { bonusCoins } = value;
   if (bonusCoins !== undefined && (legacy || !isInteger(bonusCoins, 0, value.clearedThrough * MAX_BONUS_COINS_PER_CLEAR))) corrupt();
-  let purchases = 0;
+  let historicalPurchases = 0;
   const used = { ...EMPTY_BOOSTER_STOCK };
+  const historicalUses = { ...EMPTY_BOOSTER_STOCK };
   if (value.pouch !== undefined) {
     const pouch = value.pouch;
     const earned = value.clearedThrough * FIRST_CLEAR_BASE_COINS + (bonusCoins ?? 0) - (wardrobe.bowTieOwned ? BOW_TIE_COST : 0);
     if (legacy || !isRecord(pouch) || !isRecord(pouch.bought) || !isRecord(pouch.stock)) corrupt();
+    const spent = pouch.spent;
+    if (spent !== undefined && (!isRecord(spent) || Object.keys(spent).length !== BOOSTER_KINDS.length)) corrupt();
     let remaining = earned;
     for (const kind of BOOSTER_KINDS) {
       const count = pouch.stock[kind], bought = pouch.bought[kind];
       const { cost, level } = CAMPAIGN_BOOSTERS[kind];
-      if (!isInteger(bought, 0, Math.floor(remaining / cost)) || !isInteger(count, 0, bought) ||
+      const oldCost = ORIGINAL_BOOSTER_COST[kind];
+      if (!isInteger(bought, 0, Math.floor(remaining / oldCost)) || !isInteger(count, 0, bought) ||
           (bought > 0 && value.clearedThrough + 1 < level)) corrupt();
-      remaining -= bought * cost;
-      purchases += bought;
+      const originalTotal = bought * oldCost;
+      const paid = spent === undefined ? originalTotal : spent[kind];
+      if (!isInteger(paid, originalTotal, remaining)) corrupt();
+      // Only old purchases could add stock. Each current-price purchase placed its booster immediately.
+      const currentPricePurchases = (paid - originalTotal) / (cost - oldCost);
+      if (!isInteger(currentPricePurchases, 0, bought - count)) corrupt();
+      remaining -= paid;
+      historicalPurchases += bought - currentPricePurchases;
       used[kind] = bought - count;
+      historicalUses[kind] = used[kind] - currentPricePurchases;
     }
   }
 
@@ -354,7 +377,8 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
     const currentEnd = value.clearedThrough === LAST_CAMPAIGN_LEVEL && hasCampaignDefinition(LAST_CAMPAIGN_LEVEL, definitionRevision);
     if ((!historicalEnd && !originalFinale && !currentEnd) || attemptCosmeticWrites !== 0) corrupt();
   } else {
-    validateAttempt(value.attempt, value.revision, value.clearedThrough, attemptCosmeticWrites, definitionRevision, bonusCoins, purchases, used);
+    validateAttempt(value.attempt, value.revision, value.clearedThrough, attemptCosmeticWrites, definitionRevision, bonusCoins,
+      historicalPurchases, used, historicalUses);
   }
 
   return legacy

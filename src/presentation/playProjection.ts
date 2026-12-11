@@ -1,4 +1,5 @@
 import { BLOCKED_LINE_MS, blockedLinePose } from '../application/BlockedLinePlayback';
+import { boosterStrikeTilePoses } from '../application/BoosterStrikePlayback';
 import { END_GAME_EMPTY_MS, terminalTile } from '../application/TerminalPlayback';
 import type { PlayFrame, PlaySession } from '../application/PlaySession';
 import { SIZE, levelMultiplier, starsRequired } from '../domain';
@@ -53,9 +54,13 @@ export function projectBaublePreview(tiles: readonly TileProjection[], { preview
   });
 }
 /** One projection per visible identity/circular copy. Metadata replacements never spawn tiles. */
-export function projectTiles({ board, preview, transition, terminal, blocked, hint }: PlayFrame, reduced = false): TileProjection[] {
+export function projectTiles({ board, preview, transition, terminal, blocked, hint, boosterStrike }: PlayFrame, reduced = false): TileProjection[] {
   const tiles: TileProjection[] = [];
   if (terminal && terminal.elapsed >= END_GAME_EMPTY_MS) return tiles;
+  const strikePoses = boosterStrike && boosterStrikeTilePoses(boosterStrike);
+  const earlyRemoved = boosterStrike?.strike.hits.length
+    ? new Set(boosterStrike.strike.hits.filter(hit => hit.atMs <= boosterStrike.age).map(hit => hit.piece.id))
+    : transition?.earlyRemoved;
   const releaseFade = transition?.event.type === 'clear' && transition.event.removed.some(piece => piece.locked);
   const matchSizes = transition?.event.type === 'clear'
     ? new Map(transition.event.score?.groups.flatMap(group => group.ids.map(id => [id, group.ids.length] as const)) ?? [])
@@ -67,7 +72,13 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
     : undefined;
   board.cells.forEach((id, index) => {
     if (!id) return;
+    const consumed = earlyRemoved?.has(id);
+    // Keep a struck booster continuously visible through its own launch. Its old badges are already consumed.
+    const relay = consumed && boosterStrike && boosterStrike.age < (boosterStrike.strike.relayUntil.get(id) ?? 0);
+    if (consumed && !relay) return;
     let x = index % SIZE, y = Math.floor(index / SIZE), alpha = 1, scale = 1, rotation = 0, stretchX = 1, stretchY = 1;
+    const strike = strikePoses?.get(index);
+    if (strike) { x += strike.x; y += strike.y; scale *= strike.scale; rotation += strike.rotation; }
     const piece = transition?.event.type === 'lock' ? transition.after.pieces[id] : board.pieces[id];
     if (terminal) {
       const exit = terminalTile(index, id, terminal.elapsed, reduced);
@@ -100,7 +111,7 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
         }
       }
     }
-    const tile = () => ({ id, color: piece.color, locked: piece.locked === true, starred: piece.starred === true, x, y, alpha, scale, stretchX, stretchY, rotation, blockedAge,
+    const tile = () => ({ id, color: piece.color, locked: !relay && piece.locked === true, starred: !relay && piece.starred === true, x, y, alpha, scale, stretchX, stretchY, rotation, blockedAge,
       ...(piece.booster ? { booster: piece.booster } : {}),
       lockAlpha: transition?.event.type === 'lock' && !board.pieces[id].locked && piece.locked ? transition.progress : 1 });
     if (preview && (preview.shift.axis === 'row' ? y : x) === preview.shift.index) {

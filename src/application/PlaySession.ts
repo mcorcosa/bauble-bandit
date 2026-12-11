@@ -1,6 +1,7 @@
 import { BlockerBreakPlayback, eventAnticipationMs } from './BlockerBreakPlayback';
 import { recoverContinuedRun, RunStatistics, type EndGameServices, type RunResult } from './EndGame';
 import { BoardImpactPlayback } from './BoardImpactPlayback';
+import type { BoosterStrikeFrame, StrikeHit } from './BoosterStrikePlayback';
 export { eventAnticipationMs } from './BlockerBreakPlayback';
 import { hintWait, IdleHintPlayback, type IdleHintFrame } from './IdleHintPlayback';
 import type { RewardedHintResult } from '../platform/Platform';
@@ -48,9 +49,14 @@ export interface PlayFrame {
   readonly terminal?: { readonly elapsed: number };
   readonly levelUp?: Readonly<LevelUpFrame>;
   readonly preview?: DragPreview;
-  readonly transition?: { readonly event: ResolutionEvent; readonly after: Board; readonly progress: number; readonly anticipation?: boolean };
+  readonly boosterStrike?: BoosterStrikeFrame;
+  readonly strikeFractures?: BoosterStrikeFrame;
+  readonly transition?: { readonly event: ResolutionEvent; readonly after: Board; readonly progress: number;
+    readonly anticipation?: boolean; readonly boosterStrikeImpact?: true; readonly earlyRemoved?: ReadonlySet<string> };
 }
-export interface PlaybackObserver { advance(milliseconds: number): void; clear(board: Board, event: ResolutionEvent): void; lock?(board: Board, event: ResolutionEvent): void; levelUp?(frame: LevelUpFrame): void; blocked?(reaction: BlockedLineReaction, current: () => boolean): void; starCollect?(current: () => boolean): void }
+export interface PlaybackObserver { advance(milliseconds: number): void; clear(board: Board, event: ResolutionEvent): void;
+  strikeHits?(board: Board, event: ResolutionEvent, hits: readonly StrikeHit[]): void;
+  lock?(board: Board, event: ResolutionEvent): void; levelUp?(frame: LevelUpFrame): void; blocked?(reaction: BlockedLineReaction, current: () => boolean): void; starCollect?(current: () => boolean): void }
 interface Step { anticipation?: boolean; before: Board; after: Board; event?: ResolutionEvent; shift?: Shift; from?: number; to?: number; duration: number }
 interface Gesture { pointer: number; x: number; y: number; row: number; column: number; axis?: Shift['axis']; offset: number; matchOffset?: number; matches?: readonly string[] }
 

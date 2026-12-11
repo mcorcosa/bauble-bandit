@@ -9,17 +9,19 @@ import {
 import {
   campaignAttemptRevision, campaignBoosterCeiling, campaignDefinition, campaignOpeningCue, campaignPolicy, currentCampaignRevision, LATE_CAMPAIGN_REVISION,
   campaignReplenishesStars, preBoostersCampaignRevision, CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STAR_QUOTA_REVISION,
-  CAMPAIGN_EARLY_COLOR_REVISION, CAMPAIGN_LATE_COLOR_REVISION, LEGACY_CAMPAIGN_REVISION,
+  CAMPAIGN_EARLY_COLOR_REVISION, CAMPAIGN_LATE_COLOR_REVISION, CAMPAIGN_MOVE_BUDGET_REVISION,
+  LEGACY_CAMPAIGN_REVISION, preBudgetCampaignRevision,
   hasCampaignDefinition, CAMPAIGN_STARS_REVISION, CAMPAIGN_DEBUT_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, REVISED_CAMPAIGN_REVISION,
 } from '../../src/domain/campaignDifficulty';
 import { PRE_EXTENSION_LAST_LEVEL, type ExtensionCampaignLevelId, type LateCampaignLevelId } from '../../src/domain/campaignLevels';
 import { CAMPAIGN_EXTENSION_TUNING } from '../../src/domain/campaignExtensionTuning';
 import { CAMPAIGN_TUNING, type RevisedCampaignLevel } from '../../src/domain/campaignTuning';
 import replays from './campaign-winning-replays.json';
-import { beforeEarlyColorProof, beforeLateColorProof, beforeStarQuotaProof, preBoostersProof } from './campaign-proof-history';
+import { beforeBudgetProof, beforeEarlyColorProof, beforeLateColorProof, beforeStarQuotaProof, preBoostersProof } from './campaign-proof-history';
 import quotaArchive from './campaign-star-quota-revision-archive.json';
 import lateScoreArchive from './campaign-late-color-revision-archive.json';
 import earlyScoreArchive from './campaign-early-color-revision-archive.json';
+import moveBudgetArchive from './campaign-move-budget-archive.json';
 import archivedMixed from './campaign-mixed-revision-2.json';
 import archivedScores from './campaign-score-revision-archive.json';
 import archivedDebuts from './campaign-debut-revision-archive.json';
@@ -71,10 +73,11 @@ test('only the 84 later star levels change, and revision 9 changes only their st
     const previous = n <= 2 ? LEGACY_CAMPAIGN_REVISION : CAMPAIGN_BOOSTERS_REVISION;
     const prior = campaignDefinition(level, previous);
     const stars = prior.goals.find(goal => goal.kind === 'stars');
-    const current = campaignDefinition(level);
-    if (currentCampaignRevision(level) >= CAMPAIGN_LATE_COLOR_REVISION) continue;
+    const active = preBudgetCampaignRevision(level);
+    const current = campaignDefinition(level, active);
+    if (active >= CAMPAIGN_LATE_COLOR_REVISION) continue;
     if (!stars || introTargets.has(n)) {
-      expect(currentCampaignRevision(level), 'L' + n).toBe(previous);
+      expect(active, 'L' + n).toBe(previous);
       expect(current, 'L' + n).toEqual(prior);
       expect(stars?.target, 'L' + n).toBe(introTargets.get(n));
       continue;
@@ -82,7 +85,7 @@ test('only the 84 later star levels change, and revision 9 changes only their st
 
     adjusted.push(n);
     const revision = CAMPAIGN_STAR_QUOTA_REVISION;
-    expect(currentCampaignRevision(level), 'L' + n).toBe(revision);
+    expect(active, 'L' + n).toBe(revision);
     const target = current.goals.find(goal => goal.kind === 'stars')!.target;
     expect(target, 'L' + n).toBeGreaterThan(stars.target);
     expect(current, 'L' + n).toEqual({
@@ -92,7 +95,7 @@ test('only the 84 later star levels change, and revision 9 changes only their st
     expect(campaignPolicy(level, revision), 'L' + n).toEqual(campaignPolicy(level, previous));
     expect(campaignBoosterCeiling(level, revision), 'L' + n).toBe(campaignBoosterCeiling(level, previous));
     expect(campaignReplenishesStars(level, revision), 'L' + n).toBe(true);
-    expect(campaignOpeningCue(createCampaignAttempt(level)), 'L' + n).toEqual(campaignOpeningCue(createCampaignAttempt(level, previous)));
+    expect(campaignOpeningCue(createCampaignAttempt(level, active)), 'L' + n).toEqual(campaignOpeningCue(createCampaignAttempt(level, previous)));
   }
   expect(adjusted).toHaveLength(84);
   expect(quotaArchive.map(proof => proof.level)).toEqual(adjusted);
@@ -104,8 +107,8 @@ test('only the 12 late score replacements gain a color revision and shorten cons
   let scoreBefore = 0;
   for (const { level: n } of replays) {
     const level = n as CampaignLevelId;
-    const revision = currentCampaignRevision(level);
-    const current = campaignDefinition(level);
+    const revision = preBudgetCampaignRevision(level);
+    const current = campaignDefinition(level, revision);
     if (level <= PRE_EXTENSION_LAST_LEVEL) {
       expect(hasCampaignDefinition(level, CAMPAIGN_LATE_COLOR_REVISION)).toBe(false);
       continue;
@@ -160,8 +163,8 @@ test('three early score boards get a single color quota and break the 79–80 sc
     const quota = expected.get(level);
     expect(hasCampaignDefinition(level, revision), 'L' + n).toBe(Boolean(quota));
     if (level > PRE_EXTENSION_LAST_LEVEL) continue;
-    const active = currentCampaignRevision(level);
-    const current = campaignDefinition(level);
+    const active = preBudgetCampaignRevision(level);
+    const current = campaignDefinition(level, active);
     const before = campaignDefinition(level, quota ? CAMPAIGN_BOOSTERS_REVISION : active);
     if (before.goals.some(goal => goal.kind === 'points')) oldScoreCount++;
     if (current.goals.some(goal => goal.kind === 'points')) scores.push(level);
@@ -183,6 +186,44 @@ test('three early score boards get a single color quota and break the 79–80 sc
   expect(scores).toHaveLength(14);
   expect(scores.slice(1).every((level, index) => level - scores[index] > 1)).toBe(true);
   expect(hash(replays.map(({ level }) => beforeEarlyColorProof(level)))).toBe('fe45f7c9c2a0bfe56b26900c7c2e0a26615b90b4c3cbd7d38b44d22a2d3cd759');
+});
+
+test('revision 12 scopes one- or two-move cuts and keeps the original winning swipes', () => {
+  const changed: number[] = [];
+  const twoMoves: number[] = [];
+  const protectedLevels = [16, 17, 21, 22, 24, 31, 32, 35, 36, 38, 39, 41, 42, 45, 50, 100, 101, 200];
+  for (const proof of replays) {
+    const level = proof.level as CampaignLevelId;
+    const source = preBudgetCampaignRevision(level);
+    const old = beforeBudgetProof(level);
+    const active = currentCampaignRevision(level);
+    if (active === source) {
+      expect(hasCampaignDefinition(level, CAMPAIGN_MOVE_BUDGET_REVISION), 'L' + level).toBe(false);
+      continue;
+    }
+
+    changed.push(level);
+    expect(active, 'L' + level).toBe(CAMPAIGN_MOVE_BUDGET_REVISION);
+    expect(level).toBeGreaterThan(15);
+    expect(protectedLevels).not.toContain(level);
+    const previous = campaignDefinition(level, source);
+    const current = campaignDefinition(level, active);
+    const cut = previous.moveBudget - current.moveBudget;
+    expect([1, 2]).toContain(cut);
+    if (cut === 2) twoMoves.push(level);
+    expect(current).toEqual({ ...previous, moveBudget: proof.budget });
+    expect(proof).toEqual({ ...old, budget: proof.budget });
+    expect(proof.budget - proof.moves.length).toBeGreaterThanOrEqual(2);
+    expect(campaignOpeningCue(createCampaignAttempt(level, source))).toBeUndefined();
+    expect(campaignOpeningCue(createCampaignAttempt(level, active))).toBeUndefined();
+    expect(campaignPolicy(level, active)).toEqual(campaignPolicy(level, source));
+    expect(campaignBoosterCeiling(level, active)).toBe(campaignBoosterCeiling(level, source));
+    expect(campaignReplenishesStars(level, active)).toBe(campaignReplenishesStars(level, source));
+  }
+  expect(twoMoves).toEqual([87, 95, 103, 140]);
+  expect(changed).toEqual([20, 23, 26, 29, 33, 54, 61, 76, 84, 87, 95, 98, 103, 113, 127, 138, 140, 149, 155, 164, 175, 197]);
+  expect(moveBudgetArchive.map(({ proof }) => proof.level)).toEqual(changed);
+  expect(hash(replays.map(({ level }) => beforeBudgetProof(level)))).toBe('cdff4dfaf61657fc38bd60fc8f66506dbc2012f1426d3c10b56ecaf265f41d24');
 });
 
 test('Levels 1–100 preserve the captured current and historical definitions, policies and winning replays', () => {
@@ -208,7 +249,7 @@ test('the extension uses the current rules and opens icy boards with a visible t
     const tuning = CAMPAIGN_EXTENSION_TUNING[level];
     const start = createCampaignAttempt(level);
     const { goals, locked = [], starred = [] } = campaignDefinition(level);
-    const revision = currentCampaignRevision(level);
+    const revision = preBudgetCampaignRevision(level);
     const expectedRevision = lateScoreArchive.some(proof => proof.level === level) ? CAMPAIGN_LATE_COLOR_REVISION
       : goals.some(goal => goal.kind === 'stars') ? CAMPAIGN_STAR_QUOTA_REVISION : CAMPAIGN_BOOSTERS_REVISION;
     expect(revision, n.toString()).toBe(expectedRevision);

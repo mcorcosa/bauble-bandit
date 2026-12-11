@@ -1,0 +1,141 @@
+{
+  "version": 2,
+  "levelDefinitionVersion": 8,
+  "revision": 8,
+  "clearedThrough": 2,
+  "attempt": {
+    "id": 6,
+    "state": {
+      "level": 3,
+      "definitionRevision": 8,
+      "board": {
+        "cells": [
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9",
+          "p10",
+          "p11",
+          "p12",
+          "p13",
+          "p14",
+          "p15",
+          "p16",
+          "p17",
+          "p18",
+          "p19",
+          "p20",
+          "p21",
+          "p22",
+          "p23",
+          "p24",
+          "p25",
+          "p26",
+          "p27",
+          "p28",
+          "p29",
+          "p30",
+          "p31",
+          "p32",
+          "p33",
+          "p34",
+          "p35"
+        ],
+        "pieces": {
+          "p0": {"id":"p0","color":"red","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p1": {"id":"p1","color":"purple","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p2": {"id":"p2","color":"green","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p3": {"id":"p3","color":"red","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p4": {"id":"p4","color":"blue","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p5": {"id":"p5","color":"orange","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p6": {"id":"p6","color":"blue","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p7": {"id":"p7","color":"blue","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p8": {"id":"p8","color":"yellow","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p9": {"id":"p9","color":"green","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p10": {"id":"p10","color":"green","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p11": {"id":"p11","color":"orange","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p12": {"id":"p12","color":"orange","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p13": {"id":"p13","color":"purple","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p14": {"id":"p14","color":"green","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p15": {"id":"p15","color":"purple","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p16": {"id":"p16","color":"orange","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p17": {"id":"p17","color":"yellow","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p18": {"id":"p18","color":"green","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p19": {"id":"p19","color":"yellow","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p20": {"id":"p20","color":"green","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p21": {"id":"p21","color":"yellow","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p22": {"id":"p22","color":"purple","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p23": {"id":"p23","color":"red","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p24": {"id":"p24","color":"yellow","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p25": {"id":"p25","color":"green","kind":"base","footprint":[{"row":0,"column":0}],"booster":"bomb"},
+          "p26": {"id":"p26","color":"orange","kind":"base","footprint":[{"row":0,"column":0}],"booster":"bomb"},
+          "p27": {"id":"p27","color":"green","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p28": {"id":"p28","color":"red","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p29": {"id":"p29","color":"purple","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p30": {"id":"p30","color":"green","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p31": {"id":"p31","color":"purple","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p32": {"id":"p32","color":"orange","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p33": {"id":"p33","color":"green","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p34": {"id":"p34","color":"blue","kind":"base","footprint":[{"row":0,"column":0}]},
+          "p35": {"id":"p35","color":"red","kind":"base","footprint":[{"row":0,"column":0}]}
+        }
+      },
+      "rng": 614974598,
+      "nextId": 36,
+      "score": 0,
+      "movesRemaining": 9,
+      "goals": [
+        {
+          "color": "yellow",
+          "target": 6,
+          "collected": 0
+        },
+        {
+          "color": "green",
+          "target": 6,
+          "collected": 0
+        }
+      ],
+      "outcome": {
+        "status": "playing"
+      }
+    },
+    "shifts": [],
+    "placements": [
+      {
+        "afterTurn": 0,
+        "kind": "bomb",
+        "id": "p25"
+      },
+      {
+        "afterTurn": 0,
+        "kind": "bomb",
+        "id": "p26"
+      }
+    ]
+  },
+  "wardrobe": {
+    "bowTieOwned": false,
+    "bowTieEquipped": false
+  },
+  "attemptCosmeticWrites": 0,
+  "bonusCoins": 17,
+  "pouch": {
+    "stock": {
+      "bomb": 0,
+      "color-sweep": 0,
+      "crossburst": 0
+    },
+    "bought": {
+      "bomb": 2,
+      "color-sweep": 0,
+      "crossburst": 0
+    }
+  }
+}

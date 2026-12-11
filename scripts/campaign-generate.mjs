@@ -18,6 +18,8 @@ const lateColorArchivePath = new URL('tests/domain/campaign-late-color-revision-
 const archivedLateScores = new Map(JSON.parse(readFileSync(lateColorArchivePath, 'utf8')).map(proof => [proof.level, proof]));
 const earlyColorArchivePath = new URL('tests/domain/campaign-early-color-revision-archive.json', root);
 const archivedEarlyScores = new Map(JSON.parse(readFileSync(earlyColorArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const moveBudgetArchivePath = new URL('tests/domain/campaign-move-budget-archive.json', root);
+const archivedBudgets = new Map(JSON.parse(readFileSync(moveBudgetArchivePath, 'utf8')).map(entry => [entry.proof.level, entry]));
 const openingsPath = new URL('src/domain/campaignOpenings.ts', root);
 const lateOpeningsPath = new URL('src/domain/campaignLateOpenings.ts', root);
 const extensionOpeningsPath = new URL('src/domain/campaignExtensionOpenings.ts', root);
@@ -583,14 +585,17 @@ function verifyFixedOpenings(domain) {
     if (continued) verifyArchive(domain, continued.proof, continued.sourceRevision);
     const starArchive = archivedStars.get(level);
     if (starArchive) verifyArchive(domain, starArchive.proof, starArchive.sourceRevision);
-    const revisionEight = archivedStarQuotas.get(level) ?? archivedLateScores.get(level) ?? archivedEarlyScores.get(level);
+    const oldBudget = archivedBudgets.get(level);
+    if (oldBudget) verifyArchive(domain, oldBudget.proof, oldBudget.sourceRevision);
+    const revisionEight = archivedStarQuotas.get(level) ?? archivedLateScores.get(level) ?? archivedEarlyScores.get(level)
+      ?? (oldBudget?.sourceRevision === domain.CAMPAIGN_BOOSTERS_REVISION ? oldBudget.proof : undefined);
     if (revisionEight) verifyArchive(domain, revisionEight, domain.CAMPAIGN_BOOSTERS_REVISION);
     if (level <= publishedLastLevel && domain.hasCampaignDefinition(level, domain.CAMPAIGN_BOOSTERS_REVISION)) {
       const previous = archivedBoosters.get(level) ?? {
         proof: revisionEight ?? proof, sourceRevision: domain.preBoostersCampaignRevision(level),
       };
       verifyArchive(domain, previous.proof, previous.sourceRevision);
-      if (mode === '--update-boosters' && !revisionEight) {
+      if (mode === '--update-boosters' && !revisionEight && !oldBudget) {
         const current = boosterPracticeProof(domain, domain.createCampaignAttempt(level), previous.proof, proof);
         if (!isDeepStrictEqual(current, proof)) updates.set(level, current);
         if (!isDeepStrictEqual(current, previous.proof)) archivedBoosters.set(level, previous);
@@ -599,9 +604,9 @@ function verifyFixedOpenings(domain) {
       }
     }
     const current = currentProof(domain, level, archived ?? proof);
-    if (mode === '--update-goals' && (revisionEight || archived || continued)) {
+    if (mode === '--update-goals' && (oldBudget || revisionEight || archived || continued)) {
       if (!isDeepStrictEqual(current, proof)) updates.set(level, current);
-      console.log('Level %d · %d → %d moves', level, (revisionEight ?? continued?.proof ?? archived).moves.length, current.moves.length);
+      console.log('Level %d · %d → %d moves', level, (oldBudget?.proof ?? revisionEight ?? continued?.proof ?? archived).moves.length, current.moves.length);
     } else if (!isDeepStrictEqual(current, proof)) {
       throw new Error('Proof differs from the fixed current board for Level ' + level);
     }

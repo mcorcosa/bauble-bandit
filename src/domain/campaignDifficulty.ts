@@ -5,6 +5,7 @@ import {
 import { CAMPAIGN_STARS } from './campaignStars';
 import { CAMPAIGN_STAR_QUOTAS } from './campaignStarQuotas';
 import { CAMPAIGN_LATE_COLOR_QUOTAS } from './campaignLateColorQuotas';
+import { CAMPAIGN_MOVE_BUDGETS } from './campaignMoveBudgets';
 import { CAMPAIGN_BOOSTER_OPENINGS } from './campaignBoosterOpenings';
 import { CAMPAIGN_OPENINGS } from './campaignOpenings';
 import { LATE_CAMPAIGN_OPENINGS } from './campaignLateOpenings';
@@ -28,10 +29,11 @@ export const CAMPAIGN_BOOSTERS_REVISION = 8;
 export const CAMPAIGN_STAR_QUOTA_REVISION = 9;
 export const CAMPAIGN_LATE_COLOR_REVISION = 10;
 export const CAMPAIGN_EARLY_COLOR_REVISION = 11;
+export const CAMPAIGN_MOVE_BUDGET_REVISION = 12;
 const DEFINITION_REVISIONS = [
   LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, CAMPAIGN_DEBUT_REVISION,
   LATE_CAMPAIGN_REVISION, CAMPAIGN_STARS_REVISION, CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STAR_QUOTA_REVISION,
-  CAMPAIGN_LATE_COLOR_REVISION, CAMPAIGN_EARLY_COLOR_REVISION,
+  CAMPAIGN_LATE_COLOR_REVISION, CAMPAIGN_EARLY_COLOR_REVISION, CAMPAIGN_MOVE_BUDGET_REVISION,
 ] as const;
 export type CampaignDefinitionRevision = typeof DEFINITION_REVISIONS[number];
 
@@ -74,6 +76,11 @@ function isExtensionCampaignLevel(level: CampaignLevelId): level is ExtensionCam
 }
 
 export function currentCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
+  if (Object.hasOwn(CAMPAIGN_MOVE_BUDGETS, level)) return CAMPAIGN_MOVE_BUDGET_REVISION;
+  return preBudgetCampaignRevision(level);
+}
+
+export function preBudgetCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
   if (Object.hasOwn(CAMPAIGN_EARLY_COLOR_QUOTAS, level)) return CAMPAIGN_EARLY_COLOR_REVISION;
   if (Object.hasOwn(CAMPAIGN_LATE_COLOR_QUOTAS, level)) return CAMPAIGN_LATE_COLOR_REVISION;
   if (Object.hasOwn(CAMPAIGN_STAR_QUOTAS, level)) return CAMPAIGN_STAR_QUOTA_REVISION;
@@ -95,6 +102,7 @@ function preStarsCampaignRevision(level: CampaignLevelId): Exclude<CampaignDefin
 }
 
 export function hasCampaignDefinition(level: CampaignLevelId, revision: CampaignDefinitionRevision): boolean {
+  if (revision === CAMPAIGN_MOVE_BUDGET_REVISION) return Object.hasOwn(CAMPAIGN_MOVE_BUDGETS, level);
   if (revision === CAMPAIGN_EARLY_COLOR_REVISION) return Object.hasOwn(CAMPAIGN_EARLY_COLOR_QUOTAS, level);
   if (revision === CAMPAIGN_LATE_COLOR_REVISION) return Object.hasOwn(CAMPAIGN_LATE_COLOR_QUOTAS, level);
   if (revision === CAMPAIGN_STAR_QUOTA_REVISION) return Object.hasOwn(CAMPAIGN_STAR_QUOTAS, level);
@@ -119,6 +127,10 @@ export function campaignDefinition(
   level: CampaignLevelId, revision = currentCampaignRevision(level),
 ): CampaignDefinition {
   if (!hasCampaignDefinition(level, revision)) throw new Error('Unknown campaign level or definition revision');
+  if (revision === CAMPAIGN_MOVE_BUDGET_REVISION) {
+    const prior = campaignDefinition(level, preBudgetCampaignRevision(level));
+    return { ...prior, moveBudget: CAMPAIGN_MOVE_BUDGETS[level]! };
+  }
   if (revision === CAMPAIGN_EARLY_COLOR_REVISION) {
     return { ...campaignDefinition(level, CAMPAIGN_BOOSTERS_REVISION), goals: [CAMPAIGN_EARLY_COLOR_QUOTAS[level]!] };
   }
@@ -176,6 +188,7 @@ export function campaignPolicy(level: CampaignLevelId, revision: CampaignDefinit
   readonly colors: readonly CampaignColor[];
   readonly refillRerolls: RefillRerolls;
 } {
+  if (revision === CAMPAIGN_MOVE_BUDGET_REVISION) return campaignPolicy(level, preBudgetCampaignRevision(level));
   if (revision > CAMPAIGN_BOOSTERS_REVISION) return campaignPolicy(level, CAMPAIGN_BOOSTERS_REVISION);
   if (isExtensionCampaignLevel(level)) {
     const { excludedColor } = CAMPAIGN_EXTENSION_TUNING[level];
@@ -200,6 +213,7 @@ export function campaignBoosterCeiling(level: CampaignLevelId, revision: Campaig
 }
 
 export function campaignReplenishesStars(level: CampaignLevelId, revision: CampaignDefinitionRevision): boolean {
+  if (revision === CAMPAIGN_MOVE_BUDGET_REVISION) return campaignReplenishesStars(level, preBudgetCampaignRevision(level));
   if (revision > CAMPAIGN_BOOSTERS_REVISION) return campaignReplenishesStars(level, CAMPAIGN_BOOSTERS_REVISION);
   if (isExtensionCampaignLevel(level)) {
     return revision === CAMPAIGN_BOOSTERS_REVISION && CAMPAIGN_EXTENSION_TUNING[level].starsAtStart !== undefined;

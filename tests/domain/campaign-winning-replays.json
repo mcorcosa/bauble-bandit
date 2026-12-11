@@ -247,7 +247,7 @@
     "collected": [17,15]
   },
   {
-    "level": 20, "budget": 16, "targets": [["cyan",16],["yellow",14],["orange",12]],
+    "level": 20, "budget": 15, "targets": [["cyan",16],["yellow",14],["orange",12]],
     "moves": [
       {"axis":"column","index":1,"offset":1},
       {"axis":"row","index":3,"offset":1},
@@ -295,7 +295,7 @@
     "collected": [15,13]
   },
   {
-    "level": 23, "budget": 14, "targets": [["cyan",17],["blue",14]],
+    "level": 23, "budget": 13, "targets": [["cyan",17],["blue",14]],
     "moves": [
       {"axis":"column","index":0,"offset":-1},
       {"axis":"row","index":4,"offset":1},
@@ -345,7 +345,7 @@
     "collected": [18,14]
   },
   {
-    "level": 26, "budget": 16, "targets": [["green",16],["cyan",14]],
+    "level": 26, "budget": 15, "targets": [["green",16],["cyan",14]],
     "moves": [
       {"axis":"column","index":5,"offset":1},
       {"axis":"row","index":1,"offset":-1},
@@ -399,7 +399,7 @@
     "collected": [14538]
   },
   {
-    "level": 29, "budget": 17, "targets": [["cyan",17],["blue",15],["yellow",12]],
+    "level": 29, "budget": 16, "targets": [["cyan",17],["blue",15],["yellow",12]],
     "moves": [
       {"axis":"column","index":3,"offset":-1},
       {"axis":"column","index":4,"offset":-1},
@@ -466,7 +466,7 @@
     "collected": [15]
   },
   {
-    "level": 33, "budget": 16, "targets": [["pink",16],["red",14]],
+    "level": 33, "budget": 15, "targets": [["pink",16],["red",14]],
     "moves": [
       {"axis":"row","index":5,"offset":1},
       {"axis":"column","index":2,"offset":1},
@@ -868,7 +868,7 @@
     "collected": [22]
   },
   {
-    "level": 54, "budget": 18, "targets": [["stars",6],["pink",19]],
+    "level": 54, "budget": 17, "targets": [["stars",6],["pink",19]],
     "moves": [
       {"axis":"row","index":3,"offset":-1},
       {"axis":"row","index":1,"offset":-2},
@@ -1013,7 +1013,7 @@
     "collected": [22,21,5]
   },
   {
-    "level": 61, "budget": 18, "targets": [["stars",9]],
+    "level": 61, "budget": 17, "targets": [["stars",9]],
     "moves": [
       {"axis":"column","index":3,"offset":-2},
       {"axis":"column","index":1,"offset":2},
@@ -1365,7 +1365,7 @@
     "collected": [24,24,5]
   },
   {
-    "level": 76, "budget": 20, "targets": [["points",15000]],
+    "level": 76, "budget": 19, "targets": [["points",15000]],
     "moves": [
       {"axis":"row","index":4,"offset":1},
       {"axis":"column","index":2,"offset":3},
@@ -1544,7 +1544,7 @@
     "collected": [26,22,5]
   },
   {
-    "level": 84, "budget": 21, "targets": [["stars",8],["points",14500]],
+    "level": 84, "budget": 20, "targets": [["stars",8],["points",14500]],
     "moves": [
       {"axis":"column","index":1,"offset":-2},
       {"axis":"row","index":1,"offset":-2},
@@ -1616,7 +1616,7 @@
     "collected": [24,23,7]
   },
   {
-    "level": 87, "budget": 22, "targets": [["purple",26],["yellow",23]],
+    "level": 87, "budget": 20, "targets": [["purple",26],["yellow",23]],
     "moves": [
       {"axis":"column","index":2,"offset":1},
       {"axis":"column","index":3,"offset":-2},
@@ -1819,7 +1819,7 @@
     "collected": [14]
   },
   {
-    "level": 95, "budget": 24, "targets": [["stars",8],["points",11200]],
+    "level": 95, "budget": 22, "targets": [["stars",8],["points",11200]],
     "moves": [
       {"axis":"column","index":1,"offset":1},
       {"axis":"column","index":1,"offset":2},
@@ -1892,7 +1892,7 @@
     "collected": [26,26,6]
   },
   {
-    "level": 98, "budget": 22, "targets": [["gray",24]],
+    "level": 98, "budget": 21, "targets": [["gray",24]],
     "moves": [
       {"axis":"column","index":3,"offset":2},
       {"axis":"column","index":5,"offset":1},
@@ -1999,7 +1999,7 @@
     "collected": [26,7]
   },
   {
-    "level": 103, "budget": 22, "targets": [["points",14500]],
+    "level": 103, "budget": 20, "targets": [["points",14500]],
     "moves": [
       {"axis":"row","index":2,"offset":-1},
       {"axis":"row","index":4,"offset":3},
@@ -2253,7 +2253,7 @@
     "collected": [25,22]
   },
   {
-    "level": 113, "budget": 20, "targets": [["stars",14]],
+    "level": 113, "budget": 19, "targets": [["stars",14]],
     "moves": [
       {"axis":"column","index":4,"offset":2},
       {"axis":"row","index":0,"offset":-2},
@@ -2603,7 +2603,7 @@
     "collected": [26,22]
   },
   {
-    "level": 127, "budget": 24, "targets": [["stars",7],["points",15350]],
+    "level": 127, "budget": 23, "targets": [["stars",7],["points",15350]],
     "moves": [
       {"axis":"row","index":2,"offset":-1},
       {"axis":"column","index":2,"offset":3},
@@ -2889,7 +2889,7 @@
     "collected": [20376]
   },
   {
-    "level": 138, "budget": 21, "targets": [["stars",16]],
+    "level": 138, "budget": 20, "targets": [["stars",16]],
     "moves": [
       {"axis":"column","index":1,"offset":-1},
       {"axis":"row","index":1,"offset":2},
@@ -2936,7 +2936,7 @@
     "collected": [7,26]
   },
   {
-    "level": 140, "budget": 26, "targets": [["stars",8],["points",16950]],
+    "level": 140, "budget": 24, "targets": [["stars",8],["points",16950]],
     "moves": [
       {"axis":"row","index":0,"offset":-2},
       {"axis":"column","index":5,"offset":3},
@@ -3171,7 +3171,7 @@
     "collected": [18089]
   },
   {
-    "level": 149, "budget": 21, "targets": [["stars",15]],
+    "level": 149, "budget": 20, "targets": [["stars",15]],
     "moves": [
       {"axis":"column","index":1,"offset":2},
       {"axis":"row","index":1,"offset":2},
@@ -3314,7 +3314,7 @@
     "collected": [33,23]
   },
   {
-    "level": 155, "budget": 21, "targets": [["stars",14]],
+    "level": 155, "budget": 20, "targets": [["stars",14]],
     "moves": [
       {"axis":"row","index":3,"offset":1},
       {"axis":"column","index":4,"offset":3},
@@ -3560,7 +3560,7 @@
     "collected": [19476]
   },
   {
-    "level": 164, "budget": 22, "targets": [["stars",16]],
+    "level": 164, "budget": 21, "targets": [["stars",16]],
     "moves": [
       {"axis":"column","index":0,"offset":-2},
       {"axis":"row","index":1,"offset":-2},
@@ -3849,7 +3849,7 @@
     "collected": [8,25]
   },
   {
-    "level": 175, "budget": 22, "targets": [["stars",16]],
+    "level": 175, "budget": 21, "targets": [["stars",16]],
     "moves": [
       {"axis":"row","index":3,"offset":3},
       {"axis":"row","index":1,"offset":-2},
@@ -4457,7 +4457,7 @@
     "collected": [10,19289]
   },
   {
-    "level": 197, "budget": 23, "targets": [["stars",18]],
+    "level": 197, "budget": 22, "targets": [["stars",18]],
     "moves": [
       {"axis":"column","index":4,"offset":-2},
       {"axis":"column","index":5,"offset":-1},

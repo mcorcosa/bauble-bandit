@@ -1,9 +1,12 @@
 import { Graphics, type PointData } from 'pixi.js';
 import type { PlayFrame } from '../application/PlaySession';
+import { firingBellPose, KEY_CELL_MS, type BoosterStrikeFrame, type StrikeBeat } from '../application/BoosterStrikePlayback';
 import { SIZE, type Cell, type ResolutionEvent } from '../domain';
+import type { BoosterBlast } from '../domain/boosters';
 import type { BoardProjection } from './BaubleBoardPerspective';
 import { BOARD_CELL } from './layout';
 import { bakedCampaignMaterial } from './BaubleBanditArt';
+import { SwirlLanternEffects } from './SwirlLanternEffects';
 
 type ScreenPoint = PointData & { scale: number };
 type Cue =
@@ -13,40 +16,62 @@ type Cue =
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
 const limit = (t: number) => Math.min(1, Math.max(0, t));
 const MAX_CUES = 6;
+const GOLD = 0xffbd3e;
+const LIGHT = 0xfffbdc;
+const AMBER = 0xca7324;
+
+function screenCell({ row, column }: Cell, projection?: BoardProjection): ScreenPoint {
+  const x = (column + .5) * BOARD_CELL, y = (row + .5) * BOARD_CELL;
+  return projection?.project(x, y) ?? { x, y, scale: 1 };
+}
+
+function keyPoint(origin: Cell, end: Cell, progress: number, projection?: BoardProjection): ScreenPoint {
+  return screenCell({ row: lerp(origin.row, end.row, progress), column: lerp(origin.column, end.column, progress) }, projection);
+}
+
+function projectCue({ kind, origin: cell, cells }: BoosterBlast, frame: PlayFrame, projection?: BoardProjection): Cue {
+  const origin = screenCell(cell, projection);
+  const project = (target: Cell) => screenCell(target, projection);
+  const others = (target: Cell) => target.row !== cell.row || target.column !== cell.column;
+  if (kind === 'bomb') return { kind, origin };
+  if (kind === 'crossburst') {
+    const row = cells.filter(target => target.row === cell.row);
+    const column = cells.filter(target => target.column === cell.column);
+    return { kind, origin, arms: [row[0], row.at(-1), column[0], column.at(-1)].filter((target): target is Cell => !!target)
+      .filter(others).map(project) };
+  }
+  const id = frame.board.cells[cell.row * SIZE + cell.column];
+  const color = (id && bakedCampaignMaterial(frame.board.pieces[id].color)?.body) || 0x168678;
+  return { kind, origin, color, targets: cells.filter(others).slice(0, 12).map(project) };
+}
 
 /** Brief origin, lane, and link cues live on the board and use the domain's recorded blast footprints. */
 export class BoosterEffects {
   readonly root = new Graphics({ label: 'booster-light-cues', eventMode: 'none', zIndex: .8 });
+  readonly lantern = new SwirlLanternEffects();
   private lastEvent?: ResolutionEvent;
+  private lastStrike?: BoosterStrikeFrame['strike'];
   private lastProjection?: BoardProjection;
   private cues: Cue[] = [];
+  private strikeCues: { cue: Cue; targets: readonly ScreenPoint[] }[] = [];
 
   update(frame: PlayFrame, reduced: boolean, projection?: BoardProjection): void {
+    this.lantern.hide();
+    if (frame.boosterStrike) {
+      this.strike(frame, frame.boosterStrike, projection);
+      return;
+    }
     const transition = frame.transition;
     const event = transition?.event;
     const blasts = event?.boosterBlasts;
-    this.root.visible = !!transition && !!blasts?.length && !transition.anticipation && transition.progress < (reduced ? .24 : .74);
+    this.root.visible = !!transition && !!blasts?.length && !transition.anticipation && !transition.boosterStrikeImpact &&
+      transition.progress < (reduced ? .24 : .74);
     if (!this.root.visible || !transition || !blasts) return;
-    if (event !== this.lastEvent || projection !== this.lastProjection) {
+    if (event !== this.lastEvent || projection !== this.lastProjection || this.lastStrike) {
       this.lastEvent = event;
+      this.lastStrike = undefined;
       this.lastProjection = projection;
-      const project = ({ row, column }: Cell) => {
-        const x = (column + .5) * BOARD_CELL, y = (row + .5) * BOARD_CELL;
-        return projection?.project(x, y) ?? { x, y, scale: 1 };
-      };
-      this.cues = blasts.slice(0, MAX_CUES).map(({ kind, origin: cell, cells }) => {
-        const origin = project(cell);
-        if (kind === 'bomb') return { kind, origin };
-        if (kind === 'crossburst') {
-          const row = cells.filter(target => target.row === cell.row);
-          const column = cells.filter(target => target.column === cell.column);
-          return { kind, origin, arms: [row[0], row.at(-1), column[0], column.at(-1)].filter((target): target is Cell => !!target)
-            .filter(target => target.row !== cell.row || target.column !== cell.column).map(project) };
-        }
-        const id = frame.board.cells[cell.row * SIZE + cell.column];
-        const color = (id && bakedCampaignMaterial(frame.board.pieces[id].color)?.body) || 0x168678;
-        return { kind, origin, color, targets: cells.filter(target => target.row !== cell.row || target.column !== cell.column).slice(0, 12).map(project) };
-      });
+      this.cues = blasts.slice(0, MAX_CUES).map(blast => projectCue(blast, frame, projection));
     }
     this.root.clear();
     const t = transition.progress / .74;
@@ -58,6 +83,98 @@ export class BoosterEffects {
       else if (cue.kind === 'crossburst') this.cross(cue.origin, cue.arms, t);
       else this.sweep(cue.origin, cue.targets, cue.color, t);
     }
+  }
+
+  private strike(frame: PlayFrame, strikeFrame: BoosterStrikeFrame, projection?: BoardProjection): void {
+    const { strike, age } = strikeFrame;
+    this.root.visible = true;
+    this.root.clear();
+    const index = strike.beats.findIndex(beat => age >= beat.startMs && age < beat.endMs);
+    const beat = index < 0 ? strike.beats.at(-1)! : strike.beats[index];
+    if (index >= 0 && beat.blast.kind === 'color-sweep') {
+      const { row, column } = beat.blast.origin;
+      const id = frame.board.cells[row * SIZE + column];
+      this.lantern.draw(beat, age - beat.startMs, strike.reduced, id ? frame.board.pieces[id].color : '',
+        cell => screenCell(cell, projection));
+      return;
+    }
+    if (strike.reduced) {
+      if (beat.blast.kind === 'crossburst') this.staticKey(beat, projection);
+      return;
+    }
+    if (index < 0) return;
+    const elapsed = age - beat.startMs;
+    if (beat.blast.kind === 'crossburst') {
+      if (elapsed >= beat.windupMs) this.key(beat, elapsed - beat.windupMs, projection);
+      return;
+    }
+    if (strike !== this.lastStrike || projection !== this.lastProjection) {
+      this.lastStrike = strike;
+      this.lastProjection = projection;
+      this.strikeCues = strike.beats.map(({ blast, targets }) => ({ cue: projectCue(blast, frame, projection),
+        targets: targets.map(({ cell }) => screenCell(cell, projection)) }));
+    }
+    const { cue, targets } = this.strikeCues[index];
+    const pose = firingBellPose(elapsed, beat.windupMs);
+    const origin = { ...cue.origin, scale: cue.origin.scale * pose.scale };
+    if (elapsed < beat.windupMs) {
+      this.rim(origin, pose.rotation);
+      return;
+    }
+    const flight = elapsed - beat.windupMs;
+    for (const [i, target] of beat.targets.entries()) {
+      if (flight < target.flightMs) this.spark(origin, targets[i], flight / target.flightMs);
+    }
+  }
+
+  private key({ blast, arms }: StrikeBeat, age: number, projection?: BoardProjection): void {
+    for (const { cell, flightMs } of arms) {
+      if (age >= flightMs) continue;
+      const head = keyPoint(blast.origin, cell, age / flightMs, projection);
+      const tail = keyPoint(blast.origin, cell, Math.max(0, age - KEY_CELL_MS) / flightMs, projection);
+      const streak = () => this.root.beginPath().moveTo(tail.x, tail.y).lineTo(head.x, head.y);
+      streak().stroke({ color: 0x684d94, width: 7.4 * head.scale, alpha: .8, cap: 'round' });
+      streak().stroke({ color: 0xd4b9ff, width: 4.1 * head.scale, cap: 'round' });
+      streak().stroke({ color: 0xf1e3ff, width: 1.6 * head.scale, cap: 'round' });
+      this.root.beginPath().circle(head.x, head.y, 3.25 * head.scale).fill(LIGHT);
+    }
+  }
+
+  private staticKey({ blast, targets }: StrikeBeat, projection?: BoardProjection): void {
+    // Marks live in the space before each hit bauble, leaving its own art untouched.
+    for (const { cell } of targets) {
+      const span = Math.abs(cell.row - blast.origin.row) + Math.abs(cell.column - blast.origin.column);
+      const start = keyPoint(blast.origin, cell, 1 - .63 / span, projection);
+      const end = keyPoint(blast.origin, cell, 1 - .37 / span, projection);
+      this.root.beginPath().moveTo(start.x, start.y).lineTo(end.x, end.y)
+        .stroke({ color: 0x7755a6, width: 2.5 * end.scale, alpha: .82, cap: 'round' });
+    }
+  }
+
+  private rim({ x, y, scale }: ScreenPoint, tilt = 0, color = GOLD): void {
+    const c = Math.cos(tilt), s = Math.sin(tilt);
+    const point = (u: number, v: number): [number, number] => [x + (u * c - v * s) * scale, y + (u * s + v * c) * scale];
+    const sides = 20, bottom = 19;
+    const path = () => this.root.beginPath().moveTo(...point(-sides, 8))
+      .bezierCurveTo(...point(-17, bottom - 1), ...point(-8, bottom), ...point(0, bottom))
+      .bezierCurveTo(...point(8, bottom), ...point(17, bottom - 1), ...point(sides, 8));
+    path().stroke({ color: AMBER, width: 7.5 * scale, alpha: .58, cap: 'round' });
+    path().stroke({ color, width: 5.2 * scale, cap: 'round' });
+    path().stroke({ color: LIGHT, width: 2.6 * scale, cap: 'round' });
+  }
+
+  private spark(origin: ScreenPoint, end: ScreenPoint, t: number): void {
+    const head = 1 - (1 - t) ** 1.6;
+    const tail = Math.max(0, head - .17);
+    const y = origin.y + 14 * origin.scale;
+    const targetY = end.y + 4 * end.scale;
+    const x = lerp(origin.x, end.x, head), headY = lerp(y, targetY, head);
+    const path = () => this.root.beginPath().moveTo(lerp(origin.x, end.x, tail), lerp(y, targetY, tail)).lineTo(x, headY);
+    path().stroke({ color: AMBER, width: 7, alpha: .62, cap: 'round' });
+    path().stroke({ color: GOLD, width: 4.6, cap: 'round' });
+    path().stroke({ color: LIGHT, width: 2.1, cap: 'round' });
+    this.root.beginPath().circle(x, headY, 5.7 * end.scale).fill({ color: GOLD, alpha: .55 });
+    this.root.beginPath().circle(x, headY, 3.55 * end.scale).fill(LIGHT);
   }
 
   private bomb({ x, y, scale }: ScreenPoint, t: number): void {
