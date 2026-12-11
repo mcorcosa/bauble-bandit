@@ -3,7 +3,7 @@ import {
   nextRandom, type Board, type CampaignAttempt, type CampaignLevelId, type Shift,
 } from '../domain/index';
 import {
-  campaignBoosterCeiling, campaignDefinition, campaignPolicy, campaignReplenishesStars, currentCampaignRevision, hasCampaignDefinition, isCampaignDefinitionRevision,
+  campaignBoosterCeiling, campaignDefinition, campaignPolicy, campaignReplenishesStars, hasCampaignDefinition, isCampaignDefinitionRevision,
   CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STARS_REVISION, LATE_CAMPAIGN_REVISION, LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION,
   type CampaignDefinition, type CampaignDefinitionRevision,
 } from '../domain/campaignDifficulty';
@@ -351,7 +351,7 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
     const originalFinale = value.clearedThrough === PRE_EXTENSION_LAST_LEVEL &&
       (definitionRevision === LATE_CAMPAIGN_REVISION || definitionRevision === CAMPAIGN_STARS_REVISION ||
         definitionRevision === CAMPAIGN_BOOSTERS_REVISION);
-    const currentEnd = value.clearedThrough === LAST_CAMPAIGN_LEVEL && definitionRevision === currentCampaignRevision(LAST_CAMPAIGN_LEVEL);
+    const currentEnd = value.clearedThrough === LAST_CAMPAIGN_LEVEL && hasCampaignDefinition(LAST_CAMPAIGN_LEVEL, definitionRevision);
     if ((!historicalEnd && !originalFinale && !currentEnd) || attemptCosmeticWrites !== 0) corrupt();
   } else {
     validateAttempt(value.attempt, value.revision, value.clearedThrough, attemptCosmeticWrites, definitionRevision, bonusCoins, purchases, used);

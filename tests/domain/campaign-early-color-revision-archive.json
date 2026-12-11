@@ -1,0 +1,67 @@
+[
+  {
+    "level": 66, "budget": 20, "targets": [["points",13500]],
+    "moves": [
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"column","index":4,"offset":3},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"column","index":5,"offset":1},
+      {"axis":"row","index":3,"offset":-2},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":4,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":1,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"column","index":2,"offset":3},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":1,"offset":1}
+    ],
+    "collected": [13663]
+  },
+  {
+    "level": 79, "budget": 21, "targets": [["points",11200]],
+    "moves": [
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":5,"offset":3},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":1,"offset":2},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"row","index":1,"offset":3},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"column","index":3,"offset":-1},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"column","index":3,"offset":3},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"row","index":4,"offset":2},
+      {"axis":"column","index":3,"offset":2},
+      {"axis":"column","index":4,"offset":2}
+    ],
+    "collected": [11625]
+  },
+  {
+    "level": 98, "budget": 22, "targets": [["points",15000]],
+    "moves": [
+      {"axis":"column","index":2,"offset":-1},
+      {"axis":"row","index":3,"offset":1},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":3,"offset":-1},
+      {"axis":"row","index":2,"offset":-1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":4,"offset":-1},
+      {"axis":"column","index":2,"offset":1},
+      {"axis":"row","index":1,"offset":1},
+      {"axis":"row","index":2,"offset":1},
+      {"axis":"column","index":5,"offset":-1},
+      {"axis":"row","index":4,"offset":-1},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"row","index":5,"offset":-1},
+      {"axis":"row","index":2,"offset":-1}
+    ],
+    "collected": [15163]
+  }
+]

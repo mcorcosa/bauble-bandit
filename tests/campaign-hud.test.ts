@@ -1,7 +1,7 @@
 import { CanvasTextMetrics, Graphics, Text, Texture } from 'pixi.js';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { attemptCampaignShift, createCampaignAttempt, retryCampaignAttempt, type CampaignLevelId, type Shift } from '../src/domain';
-import { REVISED_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
+import { CAMPAIGN_BOOSTERS_REVISION, REVISED_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import { BaubleCampaignHud } from '../src/presentation/BaubleCampaignHud';
 import { BANDIT_INK } from '../src/presentation/BaubleBanditLayout';
 import { BAUBLE_PERSPECTIVE } from '../src/presentation/BaubleBoardPerspective';
@@ -96,11 +96,31 @@ test('a current Level 49 board displays stars and points with the same per-goal 
   const hud = new BaubleCampaignHud(opening, art);
   expect(hud.root.getChildByLabel('campaign-goal:gray', true)).toBeNull();
   const goals = ['stars', 'points'].map(key => readGoal(hud, key));
-  expect(goals.map(({ count }) => count.text)).toEqual(['0/3', '0/12,500']);
+  expect(goals.map(({ count }) => count.text)).toEqual(['0/6', '0/12,500']);
   hud.update(won);
-  expect(goals.map(({ count }) => count.text)).toEqual(['3/3', '12,500/12,500']);
+  expect(goals.map(({ count }) => count.text)).toEqual(['6/6', '12,500/12,500']);
   expect(goals.every(({ count, check }) => count.style.fill !== BANDIT_INK && check?.visible)).toBe(true);
   hud.root.destroy({ children: true });
+});
+
+test('a current Level 129 board shows both color quotas, and revision 8 still shows its score goal', () => {
+  const { opening, won } = play(129);
+  const hud = new BaubleCampaignHud(opening, art);
+  const colors = ['cyan', 'gray'].map(key => readGoal(hud, key));
+  expect(colors.map(({ count }) => count.text)).toEqual(['0/19', '0/19']);
+  expect(hud.root.getChildByLabel('campaign-goal:points', true)).toBeNull();
+  hud.update(won);
+  expect(colors.map(({ count }) => count.text)).toEqual(['19/19', '19/19']);
+  expect(colors.every(({ check }) => check?.visible)).toBe(true);
+  hud.update(retryCampaignAttempt(won));
+  expect(colors.map(({ count }) => count.text)).toEqual(['0/19', '0/19']);
+  expect(colors.every(({ check }) => !check?.visible)).toBe(true);
+  hud.root.destroy({ children: true });
+
+  const old = new BaubleCampaignHud(createCampaignAttempt(129, CAMPAIGN_BOOSTERS_REVISION), art);
+  expect(readGoal(old, 'points').count.text).toBe('0/16,900');
+  expect(old.root.getChildByLabel('campaign-goal:cyan', true)).toBeNull();
+  old.root.destroy({ children: true });
 });
 
 test('a rebuilt legacy HUD shows the original three goals with individual green completion marks', () => {

@@ -1,4 +1,4 @@
-import type { CampaignColor, CampaignGoal, LateCampaignLevelId } from './campaignLevels';
+import type { CampaignColor, CampaignColorGoal, CampaignGoal, CampaignLevelId, LateCampaignLevelId } from './campaignLevels';
 import type { CampaignTuning } from './campaignTuning';
 
 interface LateCampaignTuning extends Pick<CampaignTuning, 'moveBudget' | 'goals' | 'ice' | 'starsAtStart'> {
@@ -8,6 +8,12 @@ interface LateCampaignTuning extends Pick<CampaignTuning, 'moveBudget' | 'goals'
 const color = (color: CampaignColor, target: number): CampaignGoal => ({ color, target });
 const points = (target: number): CampaignGoal => ({ kind: 'points', target });
 const stars = (target: number): CampaignGoal => ({ kind: 'stars', target });
+
+export const CAMPAIGN_EARLY_COLOR_QUOTAS: Readonly<Partial<Record<CampaignLevelId, CampaignColorGoal>>> = {
+  66: { color: 'blue', target: 19 },
+  79: { color: 'red', target: 17 },
+  98: { color: 'gray', target: 24 },
+};
 
 export const LATE_CAMPAIGN_TUNING: Readonly<Record<LateCampaignLevelId, LateCampaignTuning>> = {
   51: { excludedColor: 'orange', moveBudget: 17, goals: [color('cyan', 20), color('pink', 18)] },

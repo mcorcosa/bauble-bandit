@@ -56,6 +56,38 @@ Each run writes `summary.json` and `attempts.jsonl` under the ignored `scratch/c
 
 Every new board had at least one goal-aware simulated win. These rates are simulation results. Human difficulty, physical-phone behavior, and hosted execution for the 200-level campaign remain open.
 
+## 11 December 2026 later-star quota verification
+
+The owner asked to spare the introductory star levels. The PM selected Levels 35, 36, and 38 to keep unchanged. Revision 9 in the local rework based on `54258ca` raises the other 84 quotas. The 72 mixed-goal levels add 1–4 stars and the 12 star-only levels add 5–11. The change preserves openings, refill rules, move budgets, and other goals. [Quota source](../../src/domain/campaignStarQuotas.ts)
+
+Fresh attempts use the current quota. Saved attempts and Retry keep their saved revision, and all previously supported definitions and policies serialize unchanged. The PM confirmed revision 8 Level 39 resumed and retried at three stars, while a fresh attempt started at five. Level 200 completed and reopened Results in revisions 8 and 9. Sampled counters were correct in Firefox at 320×568. At that viewport, a native final swipe on Level 104 displayed 15/15 with the completion tick and seven moves left.
+
+All 200 current winning replays passed without purchased boosters, as did all 84 archived revision 8 wins. The revised proofs left 0–15 moves, averaging 4.81. The PM’s `node scripts/campaign-generate.mjs --verify-fixed` check passed. The local selection and proof evidence are `scratch/campaign-star-quota/selection.json` and `scratch/campaign-star-quota/selected-proofs.json`. [Archived revision 8 replays](../../tests/domain/campaign-star-quota-revision-archive.json)
+
+The local simulations paired 8,064 attempts per revision across the 84 changed levels. The goal-aware proxy went from 63.8% to 64.7% wins, while the uniform proxy went from 13.8% to 4.3%. Across all 12 changed star-only levels, goal-aware wins went from 574/576 to 526/576 and average moves left on wins went from 13.16 to 5.08. In the PM’s separate paired goal-aware sample, three star-only levels went from 14.6 to 5.4 moves left on wins (24/24 to 23/24 wins). Fifteen mixed levels went from 4.9 to 3.7 (79/120 to 76/120 wins). These are simulation results. Human feel remains open. The independent `npm run build` passed on the landed revision. Local evidence is in `scratch/star-goal-pm/all-84-comparison.json` and `scratch/star-goal-pm/paired-comparison.json`.
+
+## 11 December 2026 late-campaign objective variety
+
+Revision 10 replaces 12 score-only stages after Level 100 with color goals. Eleven now have a single-color goal, and Level 129 requires 19 cyan and 19 gray. Score-bearing levels fell from 40 to 28. Levels 140–141 form the only remaining consecutive pair, down from 11 streaks with a maximum length of four. Level 200 keeps its star and score goals. [Final goals](../../src/domain/campaignLateColorQuotas.ts)
+
+Levels 162 and 181 now allow 30 moves each, up from 24, for 38 red and 35 gray respectively. Level 177 requires 30 orange in its original 26 moves. The other ten move budgets stayed fixed.
+
+The PM verified all 200 current winning replays and all 12 archived revision 8 routes without purchased boosters. Every revised replay won with five moves left. Fresh attempts on the changed levels use revision 10. Saved attempts keep their revision on resume and Retry. The PM confirmed the earlier definitions, boards, and policies were preserved and saved and reloaded wins on all 12 changed levels in revisions 8 and 10. Older Level 100 saves advanced to Level 101, and parked revision 8 and 9 Level 200 saves reopened Results. Sampled HUD checks passed in Firefox at 320×568, and both the production build and fixed-replay generator verification passed. The local verification record is `scratch/late-goal-variety-pm/audit-results.json`. [Archived revision 8 replays](../../tests/domain/campaign-late-color-revision-archive.json)
+
+Paired local simulations used two seeds, four policies, and 24 attempts per level and policy per seed without purchased boosters. On the 12 revised levels, goal-aware wins went from 452/576 to 399/576, and cascade-aware wins went from 452/576 to 559/576. The results depend on the simulation policy. Human difficulty, physical-phone behavior, and hosted execution remain open. Local simulation evidence is in `scratch/campaign-color-quota/`. [Simulator](../../scripts/campaign-color-quota.mjs)
+
+## 11 December 2026 Levels 1–100 objective variety
+
+Revision 11 replaces three points-only goals with color goals at the owner’s request. All three move limits, other levels, star goals, and the opener and finale stay unchanged. Levels 1–100 now have 14 score-bearing stages, down from 17. The former Levels 79–80 pair was the last run of adjacent score-bearing stages. [Final goals](../../src/domain/campaignLateTuning.ts)
+
+The standard goal-aware policy ran 48 paired attempts per level without purchased boosters. Figures compare the old and revised goals.
+
+- Level 66 · 19 blue in 20 moves. Wins went from 44 to 41 and average moves left on wins went from 3.80 to 3.98.
+- Level 79 · 17 red in 21 moves. Wins went from 44 to 39 and average moves left on wins went from 5.82 to 3.56.
+- Level 98 · 24 gray in 22 moves. Wins went from 46 to 44 and average moves left on wins went from 6.22 to 4.39.
+
+All 200 current replays and three archived revision 8 replays passed. The new routes each left five moves. Historical points attempts still load and Retry with their original goals. Local evidence is in `scratch/campaign-early-color/paired-comparison.json` and `scratch/early-goal-variety-pm/audit-results.json`. These simulations are difficulty proxies. Human feel remains open. [Archived points replays](../../tests/domain/campaign-early-color-revision-archive.json)
+
 ## 7 December 2026 verification through Level 100
 
 All 100 fixed boards have winning replays within their move budgets. The PM independently checked that active and archived definitions and recorded replays for Levels 1–50 were unchanged. The PM validated captured in-progress, settled, and parked Level 50 saves and saved and reloaded all 50 new wins through `CampaignSession`. Rewards, Wardrobe access, and Level 100 results persisted. The production build and 242 campaign tests across seven files passed. The PM accepted local completion. The standalone campaign is live on GitHub Pages from commit `f90df01b62d8422fc515914318b1c7fa36d94984`. [Play Bauble Bandit on GitHub Pages](https://mcorcosa.github.io/bauble-bandit/) · [Published game commit](https://github.com/mcorcosa/bauble-bandit/commit/f90df01b62d8422fc515914318b1c7fa36d94984)

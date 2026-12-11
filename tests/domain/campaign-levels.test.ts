@@ -8,14 +8,18 @@ import {
 } from '../../src/domain/index';
 import {
   campaignAttemptRevision, campaignBoosterCeiling, campaignDefinition, campaignOpeningCue, campaignPolicy, currentCampaignRevision, LATE_CAMPAIGN_REVISION,
-  campaignReplenishesStars, preBoostersCampaignRevision, CAMPAIGN_BOOSTERS_REVISION,
+  campaignReplenishesStars, preBoostersCampaignRevision, CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STAR_QUOTA_REVISION,
+  CAMPAIGN_EARLY_COLOR_REVISION, CAMPAIGN_LATE_COLOR_REVISION, LEGACY_CAMPAIGN_REVISION,
   hasCampaignDefinition, CAMPAIGN_STARS_REVISION, CAMPAIGN_DEBUT_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, REVISED_CAMPAIGN_REVISION,
 } from '../../src/domain/campaignDifficulty';
 import { PRE_EXTENSION_LAST_LEVEL, type ExtensionCampaignLevelId, type LateCampaignLevelId } from '../../src/domain/campaignLevels';
 import { CAMPAIGN_EXTENSION_TUNING } from '../../src/domain/campaignExtensionTuning';
 import { CAMPAIGN_TUNING, type RevisedCampaignLevel } from '../../src/domain/campaignTuning';
 import replays from './campaign-winning-replays.json';
-import { preBoostersProof } from './campaign-proof-history';
+import { beforeEarlyColorProof, beforeLateColorProof, beforeStarQuotaProof, preBoostersProof } from './campaign-proof-history';
+import quotaArchive from './campaign-star-quota-revision-archive.json';
+import lateScoreArchive from './campaign-late-color-revision-archive.json';
+import earlyScoreArchive from './campaign-early-color-revision-archive.json';
 import archivedMixed from './campaign-mixed-revision-2.json';
 import archivedScores from './campaign-score-revision-archive.json';
 import archivedDebuts from './campaign-debut-revision-archive.json';
@@ -57,13 +61,135 @@ test('all 200 levels have a distinct six-by-six opening and one winning replay',
   expect(new Set(openings).size).toBe(levels.length);
 });
 
-const publishedReplays = replays.slice(0, PRE_EXTENSION_LAST_LEVEL);
+const publishedReplays = replays.slice(0, PRE_EXTENSION_LAST_LEVEL).map(({ level }) => beforeStarQuotaProof(level));
+
+test('only the 84 later star levels change, and revision 9 changes only their star quota', () => {
+  const introTargets = new Map([[35, 2], [36, 3], [38, 3]]);
+  const adjusted = [];
+  for (const { level: n } of replays) {
+    const level = n as CampaignLevelId;
+    const previous = n <= 2 ? LEGACY_CAMPAIGN_REVISION : CAMPAIGN_BOOSTERS_REVISION;
+    const prior = campaignDefinition(level, previous);
+    const stars = prior.goals.find(goal => goal.kind === 'stars');
+    const current = campaignDefinition(level);
+    if (currentCampaignRevision(level) >= CAMPAIGN_LATE_COLOR_REVISION) continue;
+    if (!stars || introTargets.has(n)) {
+      expect(currentCampaignRevision(level), 'L' + n).toBe(previous);
+      expect(current, 'L' + n).toEqual(prior);
+      expect(stars?.target, 'L' + n).toBe(introTargets.get(n));
+      continue;
+    }
+
+    adjusted.push(n);
+    const revision = CAMPAIGN_STAR_QUOTA_REVISION;
+    expect(currentCampaignRevision(level), 'L' + n).toBe(revision);
+    const target = current.goals.find(goal => goal.kind === 'stars')!.target;
+    expect(target, 'L' + n).toBeGreaterThan(stars.target);
+    expect(current, 'L' + n).toEqual({
+      ...prior,
+      goals: prior.goals.map(goal => goal.kind === 'stars' ? { ...goal, target } : goal),
+    });
+    expect(campaignPolicy(level, revision), 'L' + n).toEqual(campaignPolicy(level, previous));
+    expect(campaignBoosterCeiling(level, revision), 'L' + n).toBe(campaignBoosterCeiling(level, previous));
+    expect(campaignReplenishesStars(level, revision), 'L' + n).toBe(true);
+    expect(campaignOpeningCue(createCampaignAttempt(level)), 'L' + n).toEqual(campaignOpeningCue(createCampaignAttempt(level, previous)));
+  }
+  expect(adjusted).toHaveLength(84);
+  expect(quotaArchive.map(proof => proof.level)).toEqual(adjusted);
+});
+
+test('only the 12 late score replacements gain a color revision and shorten consecutive score runs', () => {
+  const scoreRuns: number[][] = [];
+  const changed: number[] = [];
+  let scoreBefore = 0;
+  for (const { level: n } of replays) {
+    const level = n as CampaignLevelId;
+    const revision = currentCampaignRevision(level);
+    const current = campaignDefinition(level);
+    if (level <= PRE_EXTENSION_LAST_LEVEL) {
+      expect(hasCampaignDefinition(level, CAMPAIGN_LATE_COLOR_REVISION)).toBe(false);
+      continue;
+    }
+
+    const before = campaignDefinition(level, CAMPAIGN_BOOSTERS_REVISION);
+    if (before.goals.some(goal => goal.kind === 'points')) scoreBefore++;
+    if (current.goals.some(goal => goal.kind === 'points')) {
+      const lastRun = scoreRuns.at(-1);
+      if (lastRun?.at(-1) === level - 1) lastRun.push(level);
+      else scoreRuns.push([level]);
+    }
+    if (revision !== CAMPAIGN_LATE_COLOR_REVISION) {
+      expect(hasCampaignDefinition(level, CAMPAIGN_LATE_COLOR_REVISION)).toBe(false);
+      continue;
+    }
+
+    changed.push(level);
+    expect(before.goals, 'L' + level).toMatchObject([{ kind: 'points' }]);
+    const moveBudget = level === 162 || level === 181 ? 30 : before.moveBudget;
+    if (level === 162 || level === 181) expect(before.moveBudget).toBe(24);
+    expect(current).toEqual({ ...before, goals: current.goals, moveBudget });
+    expect(current.goals).toHaveLength(level === 129 ? 2 : 1);
+    const palette = campaignPolicy(level, revision);
+    for (const { color, target } of current.goals) {
+      expect(palette.colors).toContain(color);
+      expect(current.opening.flat()).toContain(color);
+      expect(target).toBeGreaterThan(0);
+    }
+    expect(palette).toEqual(campaignPolicy(level, CAMPAIGN_BOOSTERS_REVISION));
+    expect(campaignBoosterCeiling(level, revision)).toBe(campaignBoosterCeiling(level, CAMPAIGN_BOOSTERS_REVISION));
+    expect(campaignReplenishesStars(level, revision)).toBe(false);
+    expect(campaignOpeningCue(createCampaignAttempt(level))).toEqual(campaignOpeningCue(createCampaignAttempt(level, CAMPAIGN_BOOSTERS_REVISION)));
+  }
+  expect(changed).toEqual([109, 115, 128, 129, 134, 142, 162, 177, 181, 189, 195, 199]);
+  expect(lateScoreArchive.map(proof => proof.level)).toEqual(changed);
+  expect(scoreBefore).toBe(40);
+  expect(scoreRuns.flat()).toHaveLength(28);
+  expect(scoreRuns.filter(run => run.length > 1)).toEqual([[140, 141]]);
+  expect(hash(replays.map(({ level }) => beforeLateColorProof(level)))).toBe('c7733823779601f8ca5bba787e9a84e5a6fe94cb71f90ddedcefd63a10b21b15');
+});
+
+test('three early score boards get a single color quota and break the 79–80 score pair', () => {
+  const expected = new Map<number, [CampaignColor, number, number]>([
+    [66, ['blue', 19, 20]], [79, ['red', 17, 21]], [98, ['gray', 24, 22]],
+  ]);
+  const revision = CAMPAIGN_EARLY_COLOR_REVISION;
+  const scores: CampaignLevelId[] = [];
+  let oldScoreCount = 0;
+  for (const { level: n } of replays) {
+    const level = n as CampaignLevelId;
+    const quota = expected.get(level);
+    expect(hasCampaignDefinition(level, revision), 'L' + n).toBe(Boolean(quota));
+    if (level > PRE_EXTENSION_LAST_LEVEL) continue;
+    const active = currentCampaignRevision(level);
+    const current = campaignDefinition(level);
+    const before = campaignDefinition(level, quota ? CAMPAIGN_BOOSTERS_REVISION : active);
+    if (before.goals.some(goal => goal.kind === 'points')) oldScoreCount++;
+    if (current.goals.some(goal => goal.kind === 'points')) scores.push(level);
+    if (!quota) continue;
+    const [color, target, moveBudget] = quota;
+    expect(active).toBe(revision);
+    expect(before.goals).toMatchObject([{ kind: 'points' }]);
+    expect(before.moveBudget).toBe(moveBudget);
+    expect(current).toEqual({ ...before, goals: [{ color, target }] });
+    expect(current.opening.flat()).toContain(color);
+    const policy = campaignPolicy(level, revision);
+    expect(policy.colors).toContain(color);
+    expect(policy).toEqual(campaignPolicy(level, CAMPAIGN_BOOSTERS_REVISION));
+    expect(campaignBoosterCeiling(level, revision)).toBe(campaignBoosterCeiling(level, CAMPAIGN_BOOSTERS_REVISION));
+    expect(campaignReplenishesStars(level, revision)).toBe(false);
+  }
+  expect(earlyScoreArchive.map(proof => proof.level)).toEqual([...expected.keys()]);
+  expect(oldScoreCount).toBe(17);
+  expect(scores).toHaveLength(14);
+  expect(scores.slice(1).every((level, index) => level - scores[index] > 1)).toBe(true);
+  expect(hash(replays.map(({ level }) => beforeEarlyColorProof(level)))).toBe('fe45f7c9c2a0bfe56b26900c7c2e0a26615b90b4c3cbd7d38b44d22a2d3cd759');
+});
 
 test('Levels 1–100 preserve the captured current and historical definitions, policies and winning replays', () => {
   const definitions = publishedReplays.map(({ level: n }) => {
     const level = n as CampaignLevelId;
     return {
-      level, current: currentCampaignRevision(level),
+      level, current: level >= 3 ? CAMPAIGN_BOOSTERS_REVISION : LEGACY_CAMPAIGN_REVISION,
       revisions: ([1, 2, 3, 4, 5, 6, 7, 8] as const).filter(revision => hasCampaignDefinition(level, revision))
         .map(revision => [revision, campaignDefinition(level, revision), campaignPolicy(level, revision),
           campaignBoosterCeiling(level, revision), campaignReplenishesStars(level, revision)]),
@@ -82,7 +208,10 @@ test('the extension uses the current rules and opens icy boards with a visible t
     const tuning = CAMPAIGN_EXTENSION_TUNING[level];
     const start = createCampaignAttempt(level);
     const { goals, locked = [], starred = [] } = campaignDefinition(level);
-    expect(currentCampaignRevision(level), n.toString()).toBe(CAMPAIGN_BOOSTERS_REVISION);
+    const revision = currentCampaignRevision(level);
+    const expectedRevision = lateScoreArchive.some(proof => proof.level === level) ? CAMPAIGN_LATE_COLOR_REVISION
+      : goals.some(goal => goal.kind === 'stars') ? CAMPAIGN_STAR_QUOTA_REVISION : CAMPAIGN_BOOSTERS_REVISION;
+    expect(revision, n.toString()).toBe(expectedRevision);
     expect(hasCampaignDefinition(level, LATE_CAMPAIGN_REVISION), n.toString()).toBe(false);
     expect(campaignBoosterCeiling(level, CAMPAIGN_BOOSTERS_REVISION), n.toString()).toBe('color-sweep');
     expect(campaignReplenishesStars(level, CAMPAIGN_BOOSTERS_REVISION)).toBe(goals.some(goal => goal.kind === 'stars'));
@@ -208,8 +337,8 @@ test('current attempts keep score thresholds separate from color quotas on every
     .map(([id]) => Number(id))).toEqual([24, 28]);
   expect(CAMPAIGN_LEVELS[24].goals).toEqual([{ kind: 'points', target: 10500 }]);
   expect(CAMPAIGN_LEVELS[28].goals).toEqual([{ kind: 'points', target: 13000 }]);
-  expect(CAMPAIGN_LEVELS[45].goals).toEqual([{ kind: 'stars', target: 3 }, { kind: 'points', target: 10500 }]);
-  expect(CAMPAIGN_LEVELS[49].goals).toEqual([{ kind: 'stars', target: 3 }, { kind: 'points', target: 12500 }]);
+  expect(campaignDefinition(45, CAMPAIGN_BOOSTERS_REVISION).goals).toEqual([{ kind: 'stars', target: 3 }, { kind: 'points', target: 10500 }]);
+  expect(campaignDefinition(49, CAMPAIGN_BOOSTERS_REVISION).goals).toEqual([{ kind: 'stars', target: 3 }, { kind: 'points', target: 12500 }]);
 });
 
 const debutGoals = [

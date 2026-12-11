@@ -8,18 +8,21 @@ import { IndexedDbCampaignStore, type CampaignStore } from '../src/platform/Camp
 import { attemptCampaignShift, attemptCampaignTurn, createCampaignAttempt, LAST_CAMPAIGN_LEVEL, legalMoves, type CampaignAttempt, type CampaignLevelId, type Shift } from '../src/domain/index';
 import { eligibleBoosterPieces } from '../src/domain/boosters';
 import {
-  CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, LEGACY_CAMPAIGN_REVISION,
+  CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_EARLY_COLOR_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_LATE_COLOR_REVISION, CAMPAIGN_SCORE_REVISION,
+  CAMPAIGN_STAR_QUOTA_REVISION, LEGACY_CAMPAIGN_REVISION,
   LATE_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION, currentCampaignRevision, preBoostersCampaignRevision, campaignOpeningCue,
   type CampaignDefinitionRevision,
 } from '../src/domain/campaignDifficulty';
 import replays from './domain/campaign-winning-replays.json';
-import { preBoostersProof } from './domain/campaign-proof-history';
+import { beforeStarQuotaProof, preBoostersProof } from './domain/campaign-proof-history';
 import old from './domain/campaign-legacy-snapshots.json';
 import preExpansion from './domain/campaign-pre-expansion-level-50.json';
 import archivedMixed from './domain/campaign-mixed-revision-2.json';
 import archivedScores from './domain/campaign-score-revision-archive.json';
 import archivedDebuts from './domain/campaign-debut-revision-archive.json';
 import starsArchive from './domain/campaign-star-revision-archive.json';
+import lateScoreArchive from './domain/campaign-late-color-revision-archive.json';
+import earlyScoreArchive from './domain/campaign-early-color-revision-archive.json';
 import { applyEvent } from '../src/application/PlaySession';
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
@@ -126,8 +129,8 @@ test.each([LEGACY_CAMPAIGN_REVISION, currentCampaignRevision(8)] as const)('purc
   expect((await CampaignSession.open(storage.connect())).snapshot).toEqual(session.snapshot);
 });
 
-test('historic paid direct activations and a swipe reload before free stored placement and new coin placement', async () => {
-  const storage = stockedFixture(49);
+test.each([CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STAR_QUOTA_REVISION] as const)('definition %i reloads paid activations and a swipe before stored and new coin placement', async revision => {
+  const storage = stockedFixture(49, revision);
   const opening = storage.save.attempt!.state;
   const shift = legalMoves(opening.board).find(s => {
     const blast = attemptCampaignTurn(attemptCampaignShift(opening, s).state, { booster: 'bomb', index: 14 });
@@ -406,7 +409,7 @@ test('saves the full campaign, equips the bow tie and persists the final reward 
   expect(await reloaded.retryAttempt()).toEqual({ status: 'not-applicable' });
   expect(reloaded.snapshot).toEqual(finisher.snapshot);
   expect(storage.save.attempt).toBeNull();
-  expect(storage.save.levelDefinitionVersion).toBe(CAMPAIGN_BOOSTERS_REVISION);
+  expect(storage.save.levelDefinitionVersion).toBe(CAMPAIGN_STAR_QUOTA_REVISION);
 }, 60_000);
 
 test('two clients racing a first clear converge and an older retry cannot replace a newer attempt', async () => {
@@ -555,7 +558,7 @@ describe('save validation', () => {
     for (const value of [null, undefined, {}, { ...openingSave, levelDefinitionVersion: null }]) {
       expect(() => decodeCampaignSave(value)).toThrow(expect.objectContaining({ code: 'corrupt' }));
     }
-    for (const value of [{ ...openingSave, version: 3 }, { ...openingSave, levelDefinitionVersion: CAMPAIGN_BOOSTERS_REVISION + 1 }]) {
+    for (const value of [{ ...openingSave, version: 3 }, { ...openingSave, levelDefinitionVersion: CAMPAIGN_EARLY_COLOR_REVISION + 1 }]) {
       expect(() => decodeCampaignSave(value)).toThrow(expect.objectContaining({ code: 'unsupported' }));
     }
     expect(() => decodeCampaignSave({ ...openingSave, levelDefinitionVersion: LATE_CAMPAIGN_REVISION }))
@@ -619,7 +622,7 @@ test.each([1, 2] as const)('old V%i won Level 49 continues into revised Level 50
   expect(active(session).state).toEqual(unpack(old.won49.attempt.state));
   expect(await session.advance()).toMatchObject({ status: 'saved' });
   expect(active(session).state).toEqual(createCampaignAttempt(50));
-  expect(storage.save.levelDefinitionVersion).toBe(CAMPAIGN_BOOSTERS_REVISION);
+  expect(storage.save.levelDefinitionVersion).toBe(CAMPAIGN_STAR_QUOTA_REVISION);
   expect(session.snapshot.progress).toEqual(progress);
 });
 
@@ -719,6 +722,82 @@ function historicalSave(
     attempt: { id, state, ...(definitionRevision !== LEGACY_CAMPAIGN_REVISION ? { shifts } : {}) },
   });
 }
+
+test.each([...earlyScoreArchive, ...lateScoreArchive])('L$level keeps its revision 8 score through reload, Retry, a real win and Continue', async ({ level: n, moves }) => {
+  const level = n as CampaignLevelId;
+  const source = CAMPAIGN_BOOSTERS_REVISION;
+  const route = moves as Shift[];
+  const storage = new TestCampaignStorage();
+  storage.save = historicalSave(level, route.slice(0, 1), source);
+  const saved = structuredClone(storage.save);
+  let session = await CampaignSession.open(storage.connect());
+  expect(active(session).state).toEqual(saved.attempt!.state);
+  expect(active(session).state.goals).toMatchObject([{ kind: 'points' }]);
+  const next = attemptCampaignShift(saved.attempt!.state, route[1]);
+  expect(next.accepted).toBe(true);
+  expect(await session.shift(route[1])).toMatchObject({ status: 'saved', move: next });
+  session = await CampaignSession.open(storage.connect());
+  expect(active(session).state).toEqual(next.state);
+  expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  expect(storage.save.levelDefinitionVersion).toBe(source);
+  expect(active(session).state).toEqual(createCampaignAttempt(level, source));
+  await play(session, route);
+  const progress = session.snapshot.progress;
+  const receipt = active(session).clearReceipt;
+  expect(receipt?.coins).toBeGreaterThanOrEqual(20);
+  session = await CampaignSession.open(storage.connect());
+  expect(active(session).state.outcome.status).toBe('won');
+  expect(active(session).clearReceipt).toEqual(receipt);
+  expect(await session.advance()).toMatchObject({ status: 'saved' });
+  const nextLevel = (level + 1) as CampaignLevelId;
+  expect(active(session).state).toEqual(createCampaignAttempt(nextLevel));
+  expect(storage.save.levelDefinitionVersion).toBe(currentCampaignRevision(nextLevel));
+  expect(session.snapshot.progress).toEqual(progress);
+});
+
+test('revision 8 score attempt retains paid placements and replays its next normal swipe on reload', async () => {
+  const storage = stockedFixture(109, CAMPAIGN_BOOSTERS_REVISION);
+  let session = await CampaignSession.open(storage.connect());
+  expect(await session.buyBooster('bomb')).toMatchObject({ status: 'saved' });
+  const purchased = structuredClone(session.snapshot);
+  session = await CampaignSession.open(storage.connect());
+  expect(session.snapshot).toEqual(purchased);
+  const state = active(session).state;
+  expect(state.goals).toMatchObject([{ kind: 'points', target: 15800 }]);
+  const move = legalMoves(state.board)[0];
+  const expected = attemptCampaignShift(state, move);
+  expect(await session.shift(move)).toMatchObject({ status: 'saved', move: expected });
+  const reloaded = await CampaignSession.open(storage.connect());
+  expect(active(reloaded).state).toEqual(expected.state);
+  expect(active(reloaded).placements).toEqual(active(session).placements);
+  expect(reloaded.snapshot.progress.coinBalance).toBe(purchased.progress.coinBalance);
+});
+
+test('revision 8 star progress reloads and retries exactly, then an old win advances into revision 9', async () => {
+  const storage = new TestCampaignStorage();
+  const revision = CAMPAIGN_BOOSTERS_REVISION;
+  const route = beforeStarQuotaProof(39).moves as Shift[];
+  storage.save = historicalSave(39, route.slice(0, 1), revision);
+  const saved = structuredClone(storage.save);
+  let session = await CampaignSession.open(storage.connect());
+  expect(active(session).state).toEqual(saved.attempt!.state);
+  const expected = attemptCampaignShift(saved.attempt!.state, route[1]);
+  expect(expected.accepted).toBe(true);
+  expect(await session.shift(route[1])).toMatchObject({ status: 'saved', move: expected });
+  session = await CampaignSession.open(storage.connect());
+  expect(active(session).state).toEqual(expected.state);
+  expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  expect(active(session).state).toEqual(createCampaignAttempt(39, revision));
+  expect(storage.save.levelDefinitionVersion).toBe(revision);
+  await play(session, route);
+  session = await CampaignSession.open(storage.connect());
+  expect(active(session).state.outcome.status).toBe('won');
+  const progress = session.snapshot.progress;
+  expect(await session.advance()).toMatchObject({ status: 'saved' });
+  expect(storage.save.levelDefinitionVersion).toBe(CAMPAIGN_STAR_QUOTA_REVISION);
+  expect(active(session).state).toEqual(createCampaignAttempt(40));
+  expect(session.snapshot.progress).toEqual(progress);
+});
 
 test.each(archivedMixed)('L$level revision 2 retains its archived mid-level, next refill, Retry and won states', async ({ level, moves, snapshots }) => {
   const id = level as CampaignLevelId;
@@ -983,11 +1062,32 @@ test.each([6,7,8])('parked Level 100 definition %i resumes at 101 without a migr
   });
 });
 
-test('only the current finale definition can park a completed Level 200 save', () => {
+test('both published finale definitions can park a completed Level 200 save', () => {
   const parked = { ...emptyCampaignSave(), clearedThrough: LAST_CAMPAIGN_LEVEL, revision: 1200, attempt: null };
-  for (const oldRevision of [6, 7]) {
-    expect(() => decodeCampaignSave({ ...parked, levelDefinitionVersion: oldRevision })).toThrow();
+  for (const unsupportedRevision of [6, 7, CAMPAIGN_LATE_COLOR_REVISION, CAMPAIGN_EARLY_COLOR_REVISION, CAMPAIGN_EARLY_COLOR_REVISION + 1]) {
+    expect(() => decodeCampaignSave({ ...parked, levelDefinitionVersion: unsupportedRevision })).toThrow();
   }
-  const current = { ...parked, levelDefinitionVersion: currentCampaignRevision(LAST_CAMPAIGN_LEVEL) };
-  expect(decodeCampaignSave(current)).toEqual(current);
+  for (const levelDefinitionVersion of [CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STAR_QUOTA_REVISION]) {
+    const completed = { ...parked, levelDefinitionVersion };
+    expect(decodeCampaignSave(completed)).toEqual(completed);
+  }
+});
+
+test('a real revision 8 finale win reloads and advances to durable Campaign Complete', async () => {
+  const storage = new TestCampaignStorage();
+  const revision = CAMPAIGN_BOOSTERS_REVISION;
+  const route = beforeStarQuotaProof(LAST_CAMPAIGN_LEVEL).moves as Shift[];
+  storage.save = historicalSave(LAST_CAMPAIGN_LEVEL, route.slice(0, -1), revision);
+  let session = await CampaignSession.open(storage.connect());
+  const before = session.snapshot.progress.coinBalance;
+  await play(session, route.slice(-1));
+  expect(session.snapshot.progress.coinBalance).toBeGreaterThan(before);
+  session = await CampaignSession.open(storage.connect());
+  expect(active(session).state.outcome.status).toBe('won');
+  const progress = session.snapshot.progress;
+  expect(await session.advance()).toMatchObject({ status: 'saved' });
+  expect(storage.save).toMatchObject({ levelDefinitionVersion: revision, attempt: null });
+  expect((await CampaignSession.open(storage.connect())).snapshot).toMatchObject({
+    resume: { kind: 'complete' }, progress,
+  });
 });

@@ -12,8 +12,8 @@ export const campaignSimulationPolicies = {
   },
 };
 
-function goalWeight(domain, state, move, random) {
-  const { clear, goalColor, star, ice, points, seedNoise } = campaignSimulationPolicies['visible-goal-greedy'].weights;
+export function visibleGoalWeight(domain, state, move, random, weights = campaignSimulationPolicies['visible-goal-greedy'].weights) {
+  const { clear, goalColor, star, ice, points, seedNoise } = weights;
   const shifted = domain.shiftBoard(state.board, move);
   const removed = domain.findMatches(shifted).map(id => shifted.pieces[id]);
   const pending = state.goals.filter(goal => goal.collected < goal.target);
@@ -24,7 +24,7 @@ function goalWeight(domain, state, move, random) {
   random() * seedNoise + (pending.some(goal => goal.kind === 'points') ? domain.scoreMatches(shifted).delta * points : 0));
 }
 
-export function simulateCampaignAttempt(domain, opening, policy, seed, onShift, onTurn) {
+export function simulateCampaignAttempt(domain, opening, policy, seed, onShift, onTurn, rankMove = visibleGoalWeight) {
   const random = randomSource(seed);
   let state = opening;
   while (state.outcome.status === 'playing') {
@@ -36,7 +36,7 @@ export function simulateCampaignAttempt(domain, opening, policy, seed, onShift, 
     } else {
       let best = -Infinity;
       for (const candidate of choices) {
-        const weight = goalWeight(domain, state, candidate, random);
+        const weight = rankMove(domain, state, candidate, random);
         if (weight > best) { best = weight; move = candidate; }
       }
     }

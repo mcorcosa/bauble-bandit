@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createPracticeCampaign, pickerLevels, selectedPracticeLevel } from '../scripts/dev-level-picker';
 import { createCampaignAttempt, LAST_CAMPAIGN_LEVEL } from '../src/domain';
-import { CAMPAIGN_BOOSTERS_REVISION } from '../src/domain/campaignDifficulty';
+import { CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STAR_QUOTA_REVISION } from '../src/domain/campaignDifficulty';
 import type { CampaignShell } from '../src/application/CampaignBoot';
 import type { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { GameSound } from '../src/presentation/GameSound';
@@ -100,12 +100,18 @@ describe('dev level picker', () => {
     expect(first.board().controls().unlocked).toBe(false);
     const finale = originalFinale.board().playback.state;
     expect(finale).toEqual(createCampaignAttempt(100));
+    expect(finale.definitionRevision).toBe(CAMPAIGN_STAR_QUOTA_REVISION);
     expect(finale.goals).toEqual(expect.arrayContaining([
-      { kind: 'stars', target: 6, collected: 0 },
+      { kind: 'stars', target: 9, collected: 0 },
       { kind: 'points', target: 15_000, collected: 0 },
     ]));
+    expect(createCampaignAttempt(100, CAMPAIGN_BOOSTERS_REVISION).goals).toContainEqual({ kind: 'stars', target: 6, collected: 0 });
     expect(extensionEntry.board().playback.state).toEqual(createCampaignAttempt(101));
-    expect(currentFinale.board().playback.state).toEqual(createCampaignAttempt(200));
+    const last = currentFinale.board().playback.state;
+    expect(last).toEqual(createCampaignAttempt(200));
+    expect(last.definitionRevision).toBe(CAMPAIGN_STAR_QUOTA_REVISION);
+    expect(last.goals).toContainEqual({ kind: 'stars', target: 11, collected: 0 });
+    expect(createCampaignAttempt(200, CAMPAIGN_BOOSTERS_REVISION).goals).toContainEqual({ kind: 'stars', target: 7, collected: 0 });
   });
 
   it('discards the previous boot before its asynchronous view can replace the selected attempt', async () => {

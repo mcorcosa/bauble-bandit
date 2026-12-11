@@ -464,18 +464,18 @@ test('returns from Level 49 to the menu, reloads the exact attempt, and advances
   await settle(board(), moves49[1]);
   expect(board().playback.state).toEqual(expected.state);
   for (const shift of moves49.slice(2)) await settle(board(), shift);
-  expect(board().controls().coinBalance).toBe(918);
+  expect(board().controls().coinBalance).toBe(909);
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(50)));
   for (const shift of replays[49].moves as readonly Shift[]) await settle(board(), shift);
-  expect(board().controls().coinBalance).toBe(979);
+  expect(board().controls().coinBalance).toBe(976);
   board().wardrobe();
   const [wardrobeSession, back] = reopened.campaignWardrobe.mock.lastCall!;
   expect(wardrobeSession.snapshot.progress.wardrobe).toEqual(wardrobe);
   back();
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(51)));
-  expect(board().controls().coinBalance).toBe(979);
+  expect(board().controls().coinBalance).toBe(976);
 }, 15_000);
 
 test.each(['settled50', 'parked50'] as const)('Continue opens Level 51 from captured %s with Wardrobe intact', async key => {
@@ -506,14 +506,14 @@ test('a current Level 100 win opens Level 101 after the first-clear reward and p
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(100)));
   for (const shift of replays[99].moves as readonly Shift[]) await settle(board(), shift);
-  expect(board().controls()).toMatchObject({ coinBalance: 2005, clearReward: { coins: 70, fresh: true } });
+  expect(board().controls()).toMatchObject({ coinBalance: 2011, clearReward: { coins: 76, fresh: true } });
   const beforeResults = f.makeShell();
   await new CampaignBoot(f.store, beforeResults).run();
   beforeResults.campaignMenu.mock.lastCall![1]();
-  expect(beforeResults.campaignBoard.mock.lastCall![0].controls().clearReward).toEqual({ coins: 70, fresh: false });
+  expect(beforeResults.campaignBoard.mock.lastCall![0].controls().clearReward).toEqual({ coins: 76, fresh: false });
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(101)));
-  expect(board().controls().coinBalance).toBe(2005);
+  expect(board().controls().coinBalance).toBe(2011);
   expect(await f.store.read()).toMatchObject({ clearedThrough: 100, wardrobe });
 }, 15_000);
 
