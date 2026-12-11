@@ -36,14 +36,32 @@ function placementFixture() {
   const id = opening.cells[35]!;
   const board = { ...opening, pieces: { ...opening.pieces, [id]: { ...opening.pieces[id], booster: 'bomb' as const, starred: true } } };
   const tiles = projectTiles({ board });
-  const fx = new BoosterArrivalFx(art, { id, kind: 'bomb' });
+  const onTrayFlight = vi.fn();
+  const onLand = vi.fn();
+  const fx = new BoosterArrivalFx(art, { id, kind: 'bomb' }, undefined, onTrayFlight, onLand);
   const parent = new Container();
   const draw = (age: number, reduced = false) => fx.update({ board },tiles,parent,BAUBLE_PERSPECTIVE,reduced,age);
-  return { id, board, tiles, fx, parent, draw };
+  return { id, board, tiles, fx, parent, draw, onTrayFlight, onLand };
 }
 
+test.each([false, true])('a successful placement sounds once when the hook arrives (reduced = %s)', reduced => {
+  const { fx, draw, onLand } = placementFixture();
+  draw(0, reduced);
+  expect(onLand).toHaveBeenCalledTimes(reduced ? 1 : 0);
+  // The light already arrived and the hero finished rising. The hook has yet to seat.
+  draw(reduced ? 190 : 730, reduced);
+  expect(onLand).toHaveBeenCalledTimes(reduced ? 1 : 0);
+  draw(1, reduced);
+  expect(onLand).toHaveBeenCalledOnce();
+  expect(onLand.mock.calls[0][0]()).toBe(true);
+  draw(900, reduced);
+  expect(onLand.mock.calls[0][0]()).toBe(false);
+  expect(onLand).toHaveBeenCalledOnce();
+  fx.root.destroy({children: true});
+});
+
 test('one enlarged foreground stamp holds for 255ms, follows its identity and hands back the board at 850ms', () => {
-  const { id, board, tiles, fx, parent, draw } = placementFixture();
+  const { id, board, tiles, fx, parent, draw, onTrayFlight } = placementFixture();
   const opening = draw(0);
   expect(opening.find(t => t.id === id)?.booster).toBeUndefined();
   const peak = draw(310.25);
@@ -65,6 +83,8 @@ test('one enlarged foreground stamp holds for 255ms, follows its identity and ha
   expect(ink.context.batchMode).toBe('no-batch');
   const paint = vi.spyOn(ink,'clear');
   for (let i=0;i<60;i++) expect(draw(16)).toBe(tiles);
+  expect(onTrayFlight).toHaveBeenCalledTimes(1);
+  expect(onTrayFlight).toHaveBeenCalledWith(5);
   expect(paint).not.toHaveBeenCalled();
   fx.root.destroy({children:true});
   parent.destroy();
@@ -115,7 +135,9 @@ test('a later award waits for the active hero and only takes over if its piece s
       const survivor=board.cells.find(id=>id && after.pieces[id])!;
       const unmarked=board.pieces[survivor];
       const marked={...unmarked,booster:'bomb' as const};
-      const fx=new BoosterArrivalFx(art,{id:survivor,kind:'bomb'});
+      const onTrayFlight = vi.fn();
+      const onLand = vi.fn();
+      const fx=new BoosterArrivalFx(art,{id:survivor,kind:'bomb'},undefined,onTrayFlight,onLand);
       const parent=new Container();
       const mixed={...board,pieces:{...board.pieces,[survivor]:marked}};
       const frame={board:mixed,transition:{event,after,progress:.25}};
@@ -126,6 +148,10 @@ test('a later award waits for the active hero and only takes over if its piece s
       const second=fx.update(settled,projectTiles(settled),parent,BAUBLE_PERSPECTIVE,false,600);
       expect(second.find(t=>t.id===survivor)?.alpha).toBe(1);
       expect(second.find(t=>t.id===earned.id)?.alpha).toBe(0);
+      expect(onTrayFlight).toHaveBeenCalledTimes(1);
+      expect(onLand).toHaveBeenCalledTimes(1);
+      fx.update(settled,projectTiles(settled),parent,BAUBLE_PERSPECTIVE,false,525);
+      expect(onLand).toHaveBeenCalledTimes(2);
       fx.root.destroy({children:true});
       parent.destroy();
       return;

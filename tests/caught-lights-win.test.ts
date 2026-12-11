@@ -8,6 +8,18 @@ import { CaughtLightsWin } from '../src/presentation/CaughtLightsWin';
 
 const art = { expression: Texture.WHITE, halo: Texture.WHITE, topper: Texture.WHITE };
 
+test('the live gesture owns the face while the lights travel, then hands off to the smile', () => {
+  const win = new CaughtLightsWin(art, false);
+  const face = win.root.getChildByLabel('campaign-win-expression')!;
+  win.update(530, false, true);
+  expect(face.visible).toBe(false);
+  expect(win.root.getChildByLabel('campaign-win-topper')!.alpha).toBe(1);
+  win.update(835, false, false);
+  expect(face.visible).toBe(true);
+  expect(face.alpha).toBe(1);
+  win.root.destroy({children:true});
+});
+
 test.each([false, true])('lights the topper after the cord and clears before results (milestone %s)', milestone => {
   const win = new CaughtLightsWin(art, milestone);
   const topper = win.root.getChildByLabel('campaign-win-topper')!;

@@ -10,8 +10,9 @@ import {
 import { BOOSTER_KINDS, CAMPAIGN_BOOSTERS, placeRandomBooster, type BoosterActivation, type BoosterKind } from '../domain/boosters';
 import { PRE_EXPANSION_LAST_LEVEL, PRE_EXTENSION_LAST_LEVEL } from '../domain/campaignLevels';
 import { campaignClearReward, FIRST_CLEAR_BASE_COINS } from './CampaignReward';
+import { achievementBook, isValidAchievementMetrics, totalAchievementMetrics, type AchievementMetrics } from './CampaignAchievements';
 
-export const CAMPAIGN_SAVE_VERSION = 2;
+export const CAMPAIGN_SAVE_VERSION = 3;
 
 const LEGACY_LAST_LEVEL = 5;
 export const WARDROBE_UNLOCK_LEVEL = 5;
@@ -45,6 +46,15 @@ export interface CampaignWardrobeState {
   readonly bowTieEquipped: boolean;
 }
 
+export interface CampaignAchievementLedger {
+  /** Best totals for each metric on each entered level, including the current attempt. */
+  readonly levelBests: Readonly<Record<string, AchievementMetrics>>;
+  readonly currentAttempt: AchievementMetrics;
+  readonly earned: readonly string[];
+  readonly pending: readonly string[];
+  readonly attemptAcknowledgements: number;
+}
+
 export interface CampaignSave {
   readonly version: typeof CAMPAIGN_SAVE_VERSION;
   readonly levelDefinitionVersion: CampaignDefinitionRevision;
@@ -58,6 +68,7 @@ export interface CampaignSave {
   readonly wardrobe: CampaignWardrobeState;
   /** Cosmetic writes since this attempt was created. Its identity and state stay intact. */
   readonly attemptCosmeticWrites: number;
+  readonly achievements: CampaignAchievementLedger;
 }
 
 export interface CampaignProgress {
@@ -98,7 +109,30 @@ export function emptyCampaignSave(): CampaignSave {
     attempt: null,
     wardrobe: { bowTieOwned: false, bowTieEquipped: false },
     attemptCosmeticWrites: 0,
+    achievements: { levelBests: {}, currentAttempt: {}, earned: [], pending: [], attemptAcknowledgements: 0 },
   };
+}
+
+function reachedLevel(save: CampaignSave): number {
+  return Math.max(save.clearedThrough, save.attempt?.state.level ?? 0);
+}
+
+export function campaignAchievementBook(save: CampaignSave) {
+  const { levelBests, earned } = save.achievements;
+  return achievementBook(totalAchievementMetrics(Object.values(levelBests)), reachedLevel(save), earned);
+}
+
+export function awardCampaignAchievements(save: CampaignSave): CampaignSave {
+  const newlyEarned = campaignAchievementBook(save).filter(entry => !entry.earned && entry.progress >= entry.target).map(entry => entry.id);
+  if (!newlyEarned.length) return save;
+  const ledger = save.achievements;
+  return { ...save, achievements: { ...ledger, earned: [...ledger.earned, ...newlyEarned], pending: [...ledger.pending, ...newlyEarned] } };
+}
+
+const achievementCoins = new Map(achievementBook({}, 0, []).map(entry => [entry.id, entry.coins]));
+
+function earnedAchievementCoins(ledger: CampaignAchievementLedger): number {
+  return ledger.earned.reduce((sum, id) => sum + achievementCoins.get(id)!, 0);
 }
 
 export function boosterCoinsSpent(pouch: CampaignSave['pouch']): BoosterStock {
@@ -114,7 +148,7 @@ export function campaignProgress(save: CampaignSave): CampaignProgress {
   const unlocked = clearedThrough >= WARDROBE_UNLOCK_LEVEL;
   return {
     clearedThrough,
-    coinBalance: clearedThrough * FIRST_CLEAR_BASE_COINS + (save.bonusCoins ?? 0)
+    coinBalance: clearedThrough * FIRST_CLEAR_BASE_COINS + (save.bonusCoins ?? 0) + earnedAchievementCoins(save.achievements)
       - (save.wardrobe.bowTieOwned ? BOW_TIE_COST : 0)
       - Object.values(boosterCoinsSpent(save.pouch)).reduce((sum, coins) => sum + coins, 0),
     stock: { ...(save.pouch?.stock ?? EMPTY_BOOSTER_STOCK) },
@@ -143,7 +177,7 @@ function corrupt(): never {
 }
 
 function validateAttempt(
-  value: unknown, revision: number, clearedThrough: number, cosmeticWrites: number, definitionRevision: CampaignDefinitionRevision,
+  value: unknown, revision: number, clearedThrough: number, nonTurnWrites: number, definitionRevision: CampaignDefinitionRevision,
   bonusCoins: number | undefined, historicalPurchases: number, used: BoosterStock, historicalUses: BoosterStock,
 ): void {
   if (!isRecord(value) || !isInteger(value.id, 1, revision) || !isRecord(value.state)) corrupt();
@@ -160,7 +194,7 @@ function validateAttempt(
   if (!Array.isArray(placements)) corrupt();
   if (!isInteger(purchaseWrites, 0, historicalPurchases) || !isInteger(boosterUses, 0)) corrupt();
   if (!isInteger(state.movesRemaining, 0, definition.moveBudget) ||
-      revision - value.id - cosmeticWrites - purchaseWrites - boosterUses - placements.length !== definition.moveBudget - state.movesRemaining ||
+      revision - value.id - nonTurnWrites - purchaseWrites - boosterUses - placements.length !== definition.moveBudget - state.movesRemaining ||
       !isInteger(state.rng, 1, 0xffffffff) || !isInteger(state.nextId, SIZE * SIZE) ||
       !isInteger(state.score, 0) || !Array.isArray(state.goals) || state.goals.length !== definition.goals.length ||
       !isRecord(state.outcome)) corrupt();
@@ -316,10 +350,36 @@ function validateBoard(
   return board;
 }
 
-/** Valid V1 saves normalize in memory. The store persists V2 on the next committed write. */
+function validateAchievementLedger(value: unknown, reached: number, activeLevel: number | undefined): CampaignAchievementLedger {
+  if (!isRecord(value) || !isRecord(value.levelBests) || !isValidAchievementMetrics(value.currentAttempt) ||
+      !Array.isArray(value.earned) || !Array.isArray(value.pending) || value.earned.length > achievementCoins.size ||
+      value.pending.length > value.earned.length) corrupt();
+  for (const [level, best] of Object.entries(value.levelBests)) {
+    if (!isInteger(Number(level), 1, reached) || String(Number(level)) !== level || !isValidAchievementMetrics(best) ||
+        (best['last-move-wins'] ?? 0) > 1) corrupt();
+  }
+  const ledger = value as unknown as CampaignAchievementLedger;
+  const activeBest = activeLevel === undefined ? undefined : ledger.levelBests[activeLevel];
+  if (Object.entries(ledger.currentAttempt).some(([key, count]) => !activeBest || count > (activeBest[key] ?? 0))) corrupt();
+  const earned = new Set(ledger.earned);
+  if (earned.size !== ledger.earned.length || !isInteger(ledger.attemptAcknowledgements, 0,
+      activeLevel === undefined ? 0 : earned.size - ledger.pending.length)) corrupt();
+  // The pending list preserves earning order, even after an individual acknowledgement.
+  let nextPending = 0;
+  for (const id of earned) {
+    if (!achievementCoins.has(id)) corrupt();
+    if (ledger.pending[nextPending] === id) nextPending++;
+  }
+  if (nextPending !== ledger.pending.length) corrupt();
+  const book = achievementBook(totalAchievementMetrics(Object.values(ledger.levelBests)), reached, ledger.earned);
+  if (book.some(entry => earned.has(entry.id) !== (entry.progress >= entry.target))) corrupt();
+  return ledger;
+}
+
+/** Validate the original wallet before awarding any historical level milestones. */
 export function decodeCampaignSave(value: unknown): CampaignSave {
   if (!isRecord(value) || !isInteger(value.version, 1)) corrupt();
-  if (value.version !== 1 && value.version !== CAMPAIGN_SAVE_VERSION) {
+  if (value.version !== 1 && value.version !== 2 && value.version !== CAMPAIGN_SAVE_VERSION) {
     throw new CampaignSaveError('unsupported', 'This campaign save uses an unsupported format version.');
   }
   if (!isInteger(value.levelDefinitionVersion, 1)) corrupt();
@@ -340,11 +400,19 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
   const { bonusCoins } = value;
   if (bonusCoins !== undefined && (legacy || !isInteger(bonusCoins, 0, value.clearedThrough * MAX_BONUS_COINS_PER_CLEAR))) corrupt();
   let historicalPurchases = 0;
+  const currentFormat = value.version === CAMPAIGN_SAVE_VERSION;
+  const state = isRecord(value.attempt) ? value.attempt.state : null;
+  const activeLevel = isRecord(state) && isInteger(state.level, 1, LAST_CAMPAIGN_LEVEL) ? state.level : undefined;
+  const achievements = currentFormat
+    ? validateAchievementLedger(value.achievements, Math.max(value.clearedThrough, activeLevel ?? 0), activeLevel)
+    : emptyCampaignSave().achievements;
+  if (!currentFormat && value.achievements !== undefined) corrupt();
   const used = { ...EMPTY_BOOSTER_STOCK };
   const historicalUses = { ...EMPTY_BOOSTER_STOCK };
   if (value.pouch !== undefined) {
     const pouch = value.pouch;
-    const earned = value.clearedThrough * FIRST_CLEAR_BASE_COINS + (bonusCoins ?? 0) - (wardrobe.bowTieOwned ? BOW_TIE_COST : 0);
+    const earned = value.clearedThrough * FIRST_CLEAR_BASE_COINS + (bonusCoins ?? 0) + earnedAchievementCoins(achievements)
+      - (wardrobe.bowTieOwned ? BOW_TIE_COST : 0);
     if (legacy || !isRecord(pouch) || !isRecord(pouch.bought) || !isRecord(pouch.stock)) corrupt();
     const spent = pouch.spent;
     if (spent !== undefined && (!isRecord(spent) || Object.keys(spent).length !== BOOSTER_KINDS.length)) corrupt();
@@ -377,11 +445,13 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
     const currentEnd = value.clearedThrough === LAST_CAMPAIGN_LEVEL && hasCampaignDefinition(LAST_CAMPAIGN_LEVEL, definitionRevision);
     if ((!historicalEnd && !originalFinale && !currentEnd) || attemptCosmeticWrites !== 0) corrupt();
   } else {
-    validateAttempt(value.attempt, value.revision, value.clearedThrough, attemptCosmeticWrites, definitionRevision, bonusCoins,
+    const nonTurnWrites = attemptCosmeticWrites + achievements.attemptAcknowledgements;
+    validateAttempt(value.attempt, value.revision, value.clearedThrough, nonTurnWrites, definitionRevision, bonusCoins,
       historicalPurchases, used, historicalUses);
   }
 
-  return legacy
-    ? { ...value, version: CAMPAIGN_SAVE_VERSION, wardrobe, attemptCosmeticWrites } as unknown as CampaignSave
-    : value as unknown as CampaignSave;
+  if (currentFormat) return value as unknown as CampaignSave;
+  return awardCampaignAchievements({
+    ...value, version: CAMPAIGN_SAVE_VERSION, wardrobe, attemptCosmeticWrites, achievements,
+  } as unknown as CampaignSave);
 }

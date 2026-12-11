@@ -205,6 +205,8 @@ export class BaubleWardrobe {
   private retryOffered = false;
   private message = '';
 
+  get savePending(): boolean { return this.saving || this.retryOffered; }
+
   constructor(
     private readonly session: CampaignSession,
     art: PolarArt,

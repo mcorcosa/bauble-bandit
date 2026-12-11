@@ -1,6 +1,8 @@
 import { DEFAULT_COLORS, type Board, type ResolutionEvent } from '../domain';
+import { campaignAudioIds, campaignGains, type CampaignCue } from './campaignAudio';
 const SOUND_KEY = 'rowshift.sound.v1';
 const AUDIO_IDS: readonly string[] = [...DEFAULT_COLORS, 'lock-freeze', 'level-up-penguin', 'ice-break-penguin', 'blocked-nuh-uh', 'star-collect'];
+const incidentalIds = new Set<string>([...DEFAULT_COLORS, 'glass']);
 export type PreferenceStorage = () => Pick<Storage, 'getItem' | 'setItem'> | undefined;
 /** Approved recording derivatives; audio failure never gates gameplay. */
 export class GameSound {
@@ -10,29 +12,53 @@ export class GameSound {
   private readonly buffers = new Map<string, AudioBuffer>();
   private loading?: Promise<void>;
   private resuming?: Promise<void>;
+  private ambience?: { source: AudioBufferSourceNode; gain: GainNode };
+  private interrupted = false;
   private readonly abort = new AbortController();
   private destroyed = false;
   private epoch = 0;
   private readonly voices = new Map<AudioBufferSourceNode, GainNode>();
   private readonly weights = new Map<AudioBufferSourceNode, number>();
   private readonly voiceIds = new Map<AudioBufferSourceNode, string>();
-  constructor(private readonly preferenceStorage: PreferenceStorage = () => globalThis.localStorage) {
+  constructor(private readonly preferenceStorage: PreferenceStorage = () => globalThis.localStorage,
+    private campaign = false) {
     try { this.enabled = this.preferenceStorage()?.getItem(SOUND_KEY) !== 'off'; } catch { /* Optional preference. */ }
   }
+  useCampaign(): void {
+    if (this.campaign) return;
+    this.campaign = true;
+    // A gesture on the loading screen may already have unlocked this context.
+    if (this.context) {
+      if (this.loading) void this.loading.then(() => this.unlock());
+      else this.unlock();
+    }
+  }
   unlock(): void {
-    if (this.destroyed || !this.enabled || typeof AudioContext === 'undefined') return;
+    if (this.destroyed || this.interrupted || !this.enabled || typeof AudioContext === 'undefined') return;
     try {
       if (!this.context) {
         this.context = new AudioContext(); this.gain = this.context.createGain();
         this.gain.gain.value = 0.65; this.gain.connect(this.context.destination);
+        this.context.onstatechange = () => {
+          if (!this.campaign) return;
+          if (this.context?.state === 'running') this.startAmbience();
+          else this.stop();
+        };
       }
-      if (this.context.state === 'suspended') this.resuming = this.context.resume().catch(() => {});
-      if (!this.loading && this.buffers.size < AUDIO_IDS.length) {
+      if (this.context.state !== 'running' && !this.resuming) {
+        this.resuming = this.context.resume().catch(() => {}).finally(() => {
+          this.resuming = undefined;
+          this.startAmbience();
+        });
+      }
+      const ids = this.campaign ? campaignAudioIds : AUDIO_IDS;
+      if (!this.loading && ids.some(id => !this.buffers.has(id))) {
         const ctx = this.context;
-        this.loading = Promise.all(AUDIO_IDS.map(async color => {
+        this.loading = Promise.all(ids.map(async color => {
           if (this.buffers.has(color)) return;
           try {
-            const asset = color === 'lock-freeze' ? 'lock-freeze-v1/lock-freeze.m4a'
+            const asset = Object.hasOwn(campaignGains, color) ? `christmas-cat/${color}.wav`
+              : color === 'lock-freeze' ? 'lock-freeze-v1/lock-freeze.m4a'
               : color === 'level-up-penguin' ? 'level-up-penguin-icy-v1/level-up-penguin-icy.m4a'
               : color === 'ice-break-penguin' ? 'ice-break-penguin-v1/ice-break-penguin.m4a'
               : color === 'blocked-nuh-uh' ? 'blocked-nuh-uh-v1/blocked-nuh-uh.m4a'
@@ -42,25 +68,52 @@ export class GameSound {
             const bytes = await response.arrayBuffer();
             if (this.destroyed) return;
             const buffer = await ctx.decodeAudioData(bytes);
-            if (!this.destroyed) this.buffers.set(color, buffer);
+            if (!this.destroyed) {
+              this.buffers.set(color, buffer);
+              if (color === 'ambience') this.startAmbience();
+            }
           } catch { /* Retry missing assets on the next ordinary gesture. */ }
         })).then(() => {}).finally(() => { this.loading = undefined; });
       }
+      this.startAmbience();
     } catch { /* Retry unavailable audio on the next gesture. */ }
+  }
+  private startAmbience(): void {
+    const ctx = this.context, buffer = this.buffers.get('ambience');
+    if (!buffer || this.ambience || !ctx || ctx.state !== 'running' || !this.gain ||
+        this.destroyed || !this.enabled || this.interrupted) return;
+    const source = ctx.createBufferSource(), gain = ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    gain.gain.value = campaignGains.ambience;
+    source.connect(gain); gain.connect(this.gain);
+    try { source.start(); this.ambience = { source, gain }; }
+    catch { source.disconnect(); gain.disconnect(); }
+  }
+  setInterrupted(interrupted: boolean): void {
+    if (this.interrupted === interrupted) return;
+    this.interrupted = interrupted;
+    if (interrupted) this.stop();
+    else if (this.campaign && this.context) this.unlock();
   }
   toggle(): void {
     this.enabled = !this.enabled;
     try { this.preferenceStorage()?.setItem(SOUND_KEY, this.enabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
     if (!this.enabled) this.stop(); else this.unlock();
   }
-  clear(event: ResolutionEvent, current: () => boolean = () => true): void {
+  clear(event: ResolutionEvent, current: () => boolean = () => true, includeIce = true): void {
     if (event.type !== 'clear') return;
     const pieces = new Map(event.removed.map(piece => [piece.id, piece]));
     const colors = event.score?.groups.map(group => pieces.get(group.ids[0])?.color)
       ?? [...new Set(event.removed.map(piece => piece.color))];
     const ids = colors.filter((color): color is string => !!color);
     if (!ids.length && event.boosterBlasts?.length && event.removed[0]) ids.push(event.removed[0].color);
-    if (event.removed.some(piece => piece.locked)) {
+    if (this.campaign) {
+      if (colors.length) ids.push('glass');
+      if (includeIce && event.removed.some(piece => piece.locked)) ids.unshift('ice');
+      const pitch = 2 ** (Math.max(0, Math.min(2, event.cascade - 1)) / 12);
+      void this.play(ids, current, pitch);
+    } else if (event.removed.some(piece => piece.locked)) {
       // One combined escape cue per wave, not one per locked piece/group.
       void this.play(['ice-break-penguin', ...ids], current);
     } else void this.play(ids, current);
@@ -70,12 +123,14 @@ export class GameSound {
     void this.play(['lock-freeze'], current);
   }
   levelUp(current: () => boolean): void { void this.play(['level-up-penguin'], current); }
-  blocked(current: () => boolean): void { void this.play(['blocked-nuh-uh'], current); }
+  blocked(current: () => boolean): void { void this.play([this.campaign ? 'blocked' : 'blocked-nuh-uh'], current); }
+  campaignCue(cue: CampaignCue, current?: () => boolean): void { void this.play([cue], current); }
+  campaignWin(current: () => boolean): void { void this.play(['star-collect', 'mrrp'], current); }
   starCollect(current: () => boolean): void { void this.play(['star-collect'], current); }
-  private async play(colors: readonly string[], current: () => boolean = () => true): Promise<void> {
+  private async play(colors: readonly string[], current: () => boolean = () => true, glassPitch = 1): Promise<void> {
     const epoch = this.epoch, ctx = this.context;
-    if (!this.enabled || this.destroyed || !ctx) return;
-    if (this.loading) await this.loading;
+    if (!this.enabled || this.destroyed || this.interrupted || !ctx) return;
+    if (this.loading && colors.some(id => !this.buffers.has(id))) await this.loading;
     if (this.resuming) await this.resuming;
     if (!this.enabled || this.destroyed || epoch !== this.epoch || !current() || ctx.state !== 'running' || !this.gain) return;
     const prepared: AudioBufferSourceNode[] = [];
@@ -93,6 +148,7 @@ export class GameSound {
       }
       try {
         const source = ctx.createBufferSource(), voice = ctx.createGain(); source.buffer = buffer;
+        if (color === 'glass') source.playbackRate.value = glassPitch;
         source.connect(voice); voice.connect(this.gain); this.voices.set(source, voice); this.voiceIds.set(source, color); this.weights.set(source, color === 'ice-break-penguin' ? 3 : star ? .65 : 1);
         source.onended = () => this.release(source); prepared.push(source);
       } catch { /* Device audio can become unavailable independently of gameplay. */ }
@@ -103,10 +159,25 @@ export class GameSound {
     const when = ctx.currentTime;
     for (const source of prepared) {
       if (!this.voices.has(source)) continue; // A larger batch may have evicted an earlier pop.
-      try { source.start(when); } catch { this.release(source); }
+      try { source.start(this.voiceIds.get(source) === 'mrrp' ? when + .28 : when); } catch { this.release(source); }
     }
   }
   private balance(): void {
+    if (this.campaign) {
+      let incidental = 0, specialWeight = 0;
+      for (const id of this.voiceIds.values()) {
+        if (incidentalIds.has(id)) incidental++;
+        else specialWeight += campaignGains[id as CampaignCue] ?? .45;
+      }
+      for (const [source, gain] of this.voices) {
+        const id = this.voiceIds.get(source)!;
+        const weight = campaignGains[id as CampaignCue] ?? (id === 'star-collect' ? .45 : .62);
+        gain.gain.value = incidentalIds.has(id)
+          ? weight * (specialWeight ? .37 : 1) / Math.max(1, incidental)
+          : weight / Math.max(1, specialWeight);
+      }
+      return;
+    }
     let total = 0, collections = 0;
     for (const [source, weight] of this.weights) {
       if (this.voiceIds.get(source) === 'star-collect') collections++; else total += weight;
@@ -121,9 +192,16 @@ export class GameSound {
     const voice = this.voices.get(source); if (!voice) return;
     source.disconnect(); voice.disconnect(); this.voices.delete(source); this.weights.delete(source); this.voiceIds.delete(source); this.balance();
   }
-  stop(): void {
+  stopEffects(): void {
     this.epoch++;
     for (const source of [...this.voices.keys()]) { source.stop(); this.release(source); }
+  }
+  stop(): void {
+    this.stopEffects();
+    if (this.ambience) {
+      this.ambience.source.stop(); this.ambience.source.disconnect(); this.ambience.gain.disconnect();
+      this.ambience = undefined;
+    }
   }
   destroy(): void {
     this.destroyed = true; this.abort.abort(); this.stop(); this.buffers.clear();

@@ -26,9 +26,12 @@ export class IndexedDbCampaignStore implements CampaignStore {
   constructor(private readonly databaseName = DEFAULT_DATABASE_NAME) {}
 
   read(): Promise<CampaignSave> {
-    return this.transact('readonly', (store, listen, finish) => {
+    return this.transact('readwrite', (store, listen, finish) => {
       listen(store.openCursor(SAVE_KEY), cursor => {
-        finish(cursor ? decodeCampaignSave(cursor.value) : emptyCampaignSave());
+        const save = cursor ? decodeCampaignSave(cursor.value) : emptyCampaignSave();
+        // Upgrade the envelope and its milestone awards together. Board and operation revisions stay intact.
+        if (cursor && cursor.value.version !== save.version) cursor.update(save);
+        finish(save);
       });
     });
   }

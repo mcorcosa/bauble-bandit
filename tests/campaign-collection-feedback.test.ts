@@ -17,7 +17,7 @@ function fixture(reduced: boolean, attempt = createCampaignAttempt(1)) {
   const feedback = new CollectionFeedback(slots, reduced);
   scene.addChild(feedback.hudFx);
   playback.observePresentation(feedback);
-  return { attempt, playback, feedback, board };
+  return { attempt, playback, feedback, board, slots };
 }
 
 function clearWave(id: string, colors: readonly string[], scored = 0, missing = false) {
@@ -79,12 +79,13 @@ describe('baked campaign collection presentation', () => {
       { color: 'red', target: 3, collected: 0 }, { kind: 'stars', target: 1, collected: 0 },
       { kind: 'points', target: 400, collected: 0 },
     ] };
-    const { feedback, board: view } = fixture(false, attempt);
+    const { feedback, board: view, slots } = fixture(false, attempt);
     const committed = settled(attempt, [3, 1, 400]);
     const { board, event } = clearWave('hit', ['red', 'red', 'red'], 400);
     const first = { piece: event.removed[0], cell: { row: 0, column: 0 }, atMs: 100, source: 'crossburst', dx: 1, dy: 0 } as const;
     const second = { piece: event.removed[1], cell: { row: 0, column: 1 }, atMs: 160, source: 'crossburst', dx: 1, dy: 0 } as const;
     const goals = () => feedback.view(attempt).goals.map(goal => goal.collected);
+    const counterScales = () => slots.map(({ count }) => count.scale.y);
     feedback.start(attempt, committed);
     feedback.strikeHits(board, event, [first]);
     feedback.draw(view);
@@ -99,7 +100,9 @@ describe('baked campaign collection presentation', () => {
     feedback.strikeHits(board, event, [second]);
     feedback.clear(board, event);
     feedback.clear(board, event);
+    feedback.draw(view);
     expect(goals()).toEqual([0, 0, 400]);
+    expect(counterScales()).toEqual([1, 1, 1]);
     feedback.advance(SHELL_SPARK_MS - 61);
     feedback.draw(view);
     expect(visible()).toBe(0);
@@ -107,13 +110,54 @@ describe('baked campaign collection presentation', () => {
     feedback.draw(view);
     expect(visible()).toBe(8);
     feedback.advance(454 - SHELL_SPARK_MS);
+    feedback.draw(view);
     expect(goals()).toEqual([0, 0, 400]);
+    expect(counterScales()).toEqual([1, 1, 1]);
     feedback.advance(1);
+    feedback.draw(view);
     expect(goals()).toEqual([1, 1, 400]);
-    feedback.advance(60);
+    expect(counterScales()).toEqual([.96, .96, 1]);
+    feedback.advance(34);
+    feedback.draw(view);
+    expect(counterScales()).toEqual([1.18, 1.18, 1]);
+    feedback.advance(26);
+    feedback.draw(view);
     expect(goals()).toEqual([2, 1, 400]);
+    expect(counterScales()[0]).toBe(.96);
+    expect(counterScales()[1]).toBeGreaterThan(1);
+    feedback.advance(34);
+    feedback.draw(view);
+    expect(counterScales()[0]).toBe(1.18);
     feedback.advance(184);
+    feedback.draw(view);
     expect(goals()).toEqual([3, 1, 400]);
+    feedback.advance(150);
+    feedback.draw(view);
+    expect(counterScales()).toEqual([1, 1, 1]);
+  });
+
+  it('resets the number immediately when reduced motion is enabled or the HUD effect is removed', () => {
+    const { attempt, feedback, board, slots } = fixture(false);
+    const count = slots[0].count;
+    feedback.start(attempt, settled(attempt, [2]));
+    const wave = clearWave('red', ['red', 'red']);
+    feedback.clear(wave.board, wave.event);
+    feedback.advance(SHELL_SPARK_MS + 455);
+    feedback.advance(34);
+    feedback.draw(board);
+    expect(count.scale.y).toBe(1.18);
+
+    feedback.draw(board, true);
+    expect([count.scale.x, count.scale.y]).toEqual([1, 1]);
+    feedback.draw(board, false);
+    expect(count.scale.y).toBe(1);
+
+    feedback.advance(34);
+    feedback.advance(34);
+    feedback.draw(board);
+    expect(count.scale.y).toBe(1.18);
+    feedback.hudFx.removeFromParent();
+    expect([count.scale.x, count.scale.y]).toEqual([1, 1]);
   });
 
   it.each(['crossburst', 'color-sweep'] as const)('keeps the reduced-motion %s win gated until the batch clear', kind => {
@@ -136,7 +180,7 @@ describe('baked campaign collection presentation', () => {
   });
 
   it.each([false, true])('credits the clear once and gates a fresh win (reduced motion %s)', reduced => {
-    const { attempt, playback, feedback, board } = fixture(reduced);
+    const { attempt, playback, feedback, board, slots } = fixture(reduced);
     const move = attemptCampaignShift(attempt, opening);
     if (!move.accepted) throw new Error('The authored opening shift must win');
     playback.replay(move, opening);
@@ -155,6 +199,7 @@ describe('baked campaign collection presentation', () => {
       const flight = feedback.hudFx.children.some(node => node.visible && node.label === 'collection-particle');
       const { collected } = displayed.goals[0];
       const pulse = feedback.hudFx.children.some(node => node.visible && node.label === 'collection-slot-pulse');
+      if (reduced) expect(slots[0].count.scale.y).toBe(1);
       if (collected !== priorCredit) {
         expect(pulse).toBe(true);
         credits.push(collected);

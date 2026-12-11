@@ -15,6 +15,7 @@ interface Arrival extends Booster { sources?: readonly number[] }
 
 const GOLD = 0xffaf26, LIGHT = 0xffdf77, CORE = 0xfff9d6;
 const ARRIVAL_TIME_SCALE = .85;
+const HOOK_SEAT_AGE = 860;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const ramp = (age: number, start: number, end: number) => {
   const u = clamp((age-start)/(end-start));
@@ -111,10 +112,13 @@ export class BoosterArrivalFx {
   private art?: ReturnType<PixiCampaignBoardLayer['arrivalArt']>;
   private lastClear?: ResolutionEvent;
   private elapsedMs = 0;
+  private landed?: Arrival;
   emphasis = 0;
 
   constructor(private readonly layer: Pick<PixiCampaignBoardLayer,'arrivalArt'>, placement?: Booster,
-    private readonly canPresent: () => boolean = () => true) {
+    private readonly canPresent: () => boolean = () => true,
+    private readonly onTrayFlight?: (column: number) => void,
+    private readonly onLand?: (current: () => boolean) => void) {
     this.current = placement;
     this.root.addChild(this.ink,this.fan,this.hero,this.star);
     this.root.visible = false;
@@ -142,6 +146,10 @@ export class BoosterArrivalFx {
     // A player's next drag takes visual ownership of the line immediately.
     if (frame.preview || !this.canPresent()) { this.cancel(); return tiles; }
     const duration = (reduced ? 780 : 1000)*ARRIVAL_TIME_SCALE;
+    // A long frame can cross the seat and the end of the animation together.
+    if (this.current && this.elapsedMs >= duration && this.root.visible &&
+        tiles.some(tile => tile.id === this.current!.id && tile.booster === this.current!.kind) &&
+        !clear?.removed.some(piece => piece.id === this.current!.id)) this.land(this.current);
     if (!this.current || this.elapsedMs >= duration || clear?.removed.some(piece => piece.id === this.current?.id)) {
       this.current = undefined;
       this.art = undefined;
@@ -160,7 +168,9 @@ export class BoosterArrivalFx {
 
     // Sample all cues on the original timeline so their poses and easing stay in sync.
     const age = this.elapsedMs / ARRIVAL_TIME_SCALE;
+    if (reduced || age >= HOOK_SEAT_AGE) this.land(arrival);
     const pose = arrivalPose(arrival.kind,age,reduced);
+    if (!this.art && !arrival.sources) this.onTrayFlight?.(tile.x);
     const art = this.art ??= this.layer.arrivalArt(arrival.kind,tile.color);
     this.root.visible = true;
     this.emphasis = pose.light;
@@ -228,5 +238,11 @@ export class BoosterArrivalFx {
     // The logical piece stays on the board. Draw its body in only one layer at a time.
     return tiles.map(t => t.id !== tile.id ? t :
       !reduced && !arrival.sources && age < 148 ? { ...t, booster: undefined } : { ...t, alpha: 0 });
+  }
+
+  private land(arrival: Arrival): void {
+    if (this.landed === arrival) return;
+    this.landed = arrival;
+    this.onLand?.(() => this.current === arrival && !this.root.destroyed);
   }
 }

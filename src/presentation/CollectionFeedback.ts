@@ -16,6 +16,8 @@ const FLIGHT_START_MS = 45;
 const FLIGHT_DURATION_MS = 410;
 const ARRIVAL_SPACING_MS = 68;
 const REDUCED_ARRIVAL_MS = 90;
+const COUNT_BOUNCE_MS = 150;
+const COUNT_POP_MS = 34;
 const KEY_BURST_COUNT = 14;
 const KEY_FADE_TAIL_MS = 128;
 const GOLD = 0xffc159;
@@ -58,7 +60,7 @@ type Mote = { born: number; life: number; x: number; y: number; node: Graphics }
 type Burst = Mote & { dx: number; dy: number; size: number; heading: number; spin: number; tumble: number; tailMs: number };
 type Impact = { core: Graphics; wave: Graphics; born: number; scale: number };
 type Flight = Mote & { slot: number; bend: number };
-type Arrival = { time: number; slot: number; amount: number };
+type Arrival = { time: number; slot: number; amount: number; flight?: true };
 type SlotViews = { icon?: Container; count: Container; check: Graphics };
 
 function createPool<T extends Mote>(root: Container, cap: number, extra: () => Omit<T, keyof Mote>, context: GraphicsContext): T[] {
@@ -96,6 +98,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   private readonly seen = new Set<string>();
   private readonly creditedWaves = new Set<ResolutionEvent>();
   private readonly pulseAt: number[] = [];
+  private readonly countBounceAt: number[] = [];
   private remainingCredit: number[] = [];
   private projected?: CampaignAttempt;
   private baseline?: CampaignAttempt;
@@ -117,6 +120,10 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       return { core, wave, born: -Infinity, scale: 1 };
     });
     this.hudFx.addChild(this.sweep);
+    this.hudFx.on('removed', () => {
+      this.countBounceAt.length = 0;
+      for (const { count } of slots) if (!count.destroyed) count.scale.set(1);
+    });
     for (let i = 0; i < slots.length; i++) {
       const flash = new Graphics({ context: ring, label: 'collection-slot-pulse', eventMode: 'none', visible: false });
       const check = new Graphics({ label: 'collection-check-pop', eventMode: 'none', visible: false })
@@ -218,10 +225,10 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   advance(ms: number): void {
     this.clock += ms;
     for (let i = this.pending.length - 1; i >= 0; i--) {
-      const { time, slot, amount } = this.pending[i];
+      const { time, slot, amount, flight } = this.pending[i];
       if (time > this.clock) continue;
       this.pending.splice(i, 1);
-      this.credit(slot, amount);
+      this.credit(slot, amount, flight);
     }
     this.beginCelebration();
   }
@@ -279,7 +286,17 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     }
     const celebrationAge = this.clock - (this.celebrationAt ?? Infinity);
     this.drawSweep(celebrationAge);
-    this.slots.forEach(({ check }, slot) => {
+    if (reduced) this.countBounceAt.length = 0;
+    this.slots.forEach(({ count, check }, slot) => {
+      const bounce = this.clock - (this.countBounceAt[slot] ?? -Infinity);
+      if (bounce < COUNT_BOUNCE_MS) {
+        const lift = 1 - (1 - clamp(bounce / COUNT_POP_MS)) ** 2;
+        const t = clamp((bounce - COUNT_POP_MS) / (COUNT_BOUNCE_MS - COUNT_POP_MS));
+        const settle = t * t * (3 - 2 * t);
+        count.scale.set(lerp(lerp(.99, 1.16, lift), 1, settle), lerp(lerp(.96, 1.18, lift), 1, settle));
+      } else if (count.scale.x !== 1 || count.scale.y !== 1) {
+        count.scale.set(1);
+      }
       const arrived = this.clock - (this.pulseAt[slot] ?? -Infinity);
       const colorArrival = !!this.projected?.goals[slot]?.color;
       const pulseDuration = reduced ? 130 : colorArrival ? 215 : 135;
@@ -434,11 +451,11 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       mote.born = start + 20 * i;
       mote.life = FLIGHT_DURATION_MS + (ARRIVAL_SPACING_MS - 20) * i;
       mote.node.tint = i % 4 === 0 ? material?.lit ?? GOLD : material?.body ?? (color ? TEAL : GOLD);
-      this.pending.push({ time: mote.born + mote.life, slot, amount: perMote + Number(i < remainder) });
+      this.pending.push({ time: mote.born + mote.life, slot, amount: perMote + Number(i < remainder), flight: true });
     }
   }
 
-  private credit(slot: number, amount: number): void {
+  private credit(slot: number, amount: number, flight = false): void {
     if (!this.projected) return;
     const goal = this.projected.goals[slot];
     const collected = Math.min(goal.target, goal.collected + amount);
@@ -447,6 +464,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     goals[slot] = { ...goal, collected };
     this.projected = { ...this.projected, goals };
     this.pulseAt[slot] = this.clock;
+    if (flight) this.countBounceAt[slot] = this.clock;
   }
 
   private beginCelebration(): void {

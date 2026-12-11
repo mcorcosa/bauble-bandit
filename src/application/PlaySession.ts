@@ -1,7 +1,7 @@
 import { BlockerBreakPlayback, eventAnticipationMs } from './BlockerBreakPlayback';
 import { recoverContinuedRun, RunStatistics, type EndGameServices, type RunResult } from './EndGame';
 import { BoardImpactPlayback } from './BoardImpactPlayback';
-import type { BoosterStrikeFrame, StrikeHit } from './BoosterStrikePlayback';
+import type { BoosterStrikeFrame, StrikeBeat, StrikeHit } from './BoosterStrikePlayback';
 export { eventAnticipationMs } from './BlockerBreakPlayback';
 import { hintWait, IdleHintPlayback, type IdleHintFrame } from './IdleHintPlayback';
 import type { RewardedHintResult } from '../platform/Platform';
@@ -55,6 +55,7 @@ export interface PlayFrame {
     readonly anticipation?: boolean; readonly boosterStrikeImpact?: true; readonly earlyRemoved?: ReadonlySet<string> };
 }
 export interface PlaybackObserver { advance(milliseconds: number): void; clear(board: Board, event: ResolutionEvent): void;
+  strikeBeat?(beat: StrikeBeat, current: () => boolean): void;
   strikeHits?(board: Board, event: ResolutionEvent, hits: readonly StrikeHit[]): void;
   lock?(board: Board, event: ResolutionEvent): void; levelUp?(frame: LevelUpFrame): void; blocked?(reaction: BlockedLineReaction, current: () => boolean): void; starCollect?(current: () => boolean): void }
 interface Step { anticipation?: boolean; before: Board; after: Board; event?: ResolutionEvent; shift?: Shift; from?: number; to?: number; duration: number }

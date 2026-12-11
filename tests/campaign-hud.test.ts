@@ -169,3 +169,23 @@ test('a late campaign level and its move count fit the narrowed header badges', 
   expect(Number(moves.style.fontSize)).toBeGreaterThanOrEqual(13);
   hud.root.destroy({ children: true });
 });
+
+test('lays out the HUD at rest sizes while another objective has a bouncing number', () => {
+  const { opening, won } = play(49, 'mixed');
+  const otherGoalJustCompleted = {
+    ...won, goals: won.goals.map(goal => ({ ...goal, collected: goal.kind === 'points' ? goal.target - 300 : goal.collected })),
+  };
+  const reference = new BaubleCampaignHud(opening, art);
+  const hud = new BaubleCampaignHud(opening, art);
+  hud.update(otherGoalJustCompleted, BAUBLE_PERSPECTIVE);
+  const { count } = readGoal(hud, 'gray');
+  count.scale.set(1.16, 1.18);
+
+  hud.update(won, BAUBLE_PERSPECTIVE);
+  reference.update(won, BAUBLE_PERSPECTIVE);
+  expect([count.scale.x, count.scale.y]).toEqual([1.16, 1.18]);
+  expect(hud.checklistSlots.map(({ count, icon, check }) => [count.x, count.style.fontSize, icon?.x, check.x]))
+    .toEqual(reference.checklistSlots.map(({ count, icon, check }) => [count.x, count.style.fontSize, icon?.x, check.x]));
+  reference.root.destroy({ children: true });
+  hud.root.destroy({ children: true });
+});

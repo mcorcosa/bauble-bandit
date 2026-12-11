@@ -4,6 +4,7 @@ import { CAMPAIGN_BOOSTERS, type BoosterKind } from '../domain/boosters';
 import type { CampaignStore } from '../platform/CampaignSave';
 import { WARDROBE_UNLOCK_LEVEL, type CampaignProgress } from './CampaignProgress';
 import { CampaignPlayback } from './CampaignPlayback';
+import type { CampaignAchievementEntry } from './CampaignAchievements';
 import { CampaignSession, type CampaignAction, type CampaignSaveObserver } from './CampaignSession';
 
 export interface CampaignBoardControls {
@@ -38,9 +39,15 @@ export interface CampaignShell {
   campaignBoard(view: CampaignBoardView): void;
   campaignPause(resume: () => void, retry: () => void, menu?: () => void): void;
   campaignMenu(progress: CampaignProgress, resume: () => void, wardrobe: () => void): void;
-  campaignWardrobe(session: CampaignSession, back: () => void): void;
+  campaignWardrobe(session: CampaignSession, back: () => void, onSaveState?: (pending: boolean) => void): void;
   campaignEnd(back: () => void): void;
+  campaignAchievements?(view: CampaignAchievementView): void;
 }
+
+export type CampaignAchievementView =
+  | { kind: 'button'; open: () => void }
+  | { kind: 'book'; entries: readonly CampaignAchievementEntry[]; close: () => void }
+  | { kind: 'reward'; entry: CampaignAchievementEntry; remaining: number; saving: boolean; fresh?: boolean; error?: string; ok: () => void };
 
 interface Command {
   readonly action: () => Promise<CampaignAction>;
@@ -68,7 +75,10 @@ export class CampaignBoot {
   private pending?: { readonly command: Command; readonly error: string };
   private notice?: string;
   private shop?: BoosterKind;
+  private achievementView?: CampaignAchievementView;
+  private wardrobeSavePending = false;
   private readonly seenBoosters = new Set<BoosterKind>();
+  private readonly freshAchievementIds = new Set<string>();
 
   constructor(
     private readonly store: CampaignStore,
@@ -97,8 +107,8 @@ export class CampaignBoot {
     this.active = !inactive;
     if (inactive) {
       this.playback?.cancel();
-      this.shop = undefined;
-    }
+      if (!this.achievementView || this.achievementView.kind === 'button') this.shop = undefined;
+    } else this.checkAchievements();
   }
 
   private async showResume(arrivingPlacement?: CampaignBoardView['arrivingPlacement']): Promise<void> {
@@ -115,12 +125,14 @@ export class CampaignBoot {
       this.playback = undefined;
       this.screen = 'end';
       this.shell.campaignEnd(() => { if (this.canAct('end')) this.showMenu(); });
+      this.mountAchievements();
     } else {
       const playback: CampaignPlayback = new CampaignPlayback(
         resume.attempt.state,
         () => this.playback === playback && !this.shop && this.canAct('board'),
         shift => { void this.execute({ action: () => session.shift(shift), shift }); },
         this.reducedMotion,
+        () => { if (this.playback === playback) this.checkAchievements(); },
       );
       this.playback = playback;
       this.showBoard(arrivingPlacement);
@@ -141,7 +153,7 @@ export class CampaignBoot {
         error: this.pending?.error,
         notice: this.notice,
         unlocked: !playback.replaying && this.progress!.unlocks.mainMenu,
-        coinBalance: playback.replaying ? 0 : this.progress!.coinBalance,
+        coinBalance: this.progress!.coinBalance,
         stock: this.progress!.stock, shop: this.shop,
         clearReward: playback.state.outcome.status === 'won' ? this.clearReward : undefined,
       }),
@@ -180,6 +192,7 @@ export class CampaignBoot {
           },
           this.progress!.unlocks.mainMenu ? () => { if (this.canAct('pause')) this.showMenu(); } : undefined,
         );
+        this.mountAchievements();
       },
       retryAttempt: () => {
         const { outcome, level } = playback.state;
@@ -197,6 +210,7 @@ export class CampaignBoot {
         if (canAct() && playback.state.outcome.status === 'won') this.showWardrobe('board');
       },
     });
+    this.mountAchievements();
   }
 
   private showMenu(): void {
@@ -214,12 +228,14 @@ export class CampaignBoot {
         void this.showResume();
       }
     }, () => { if (this.canAct('menu')) this.showWardrobe('menu'); });
+    this.mountAchievements();
   }
 
   private showWardrobe(returnTo: 'board' | 'menu'): void {
     const session = this.session!;
     if (!session.snapshot.progress.unlocks.catWardrobe) return;
     this.screen = 'wardrobe';
+    this.wardrobeSavePending = false;
     this.shell.campaignWardrobe(session, () => {
       if (!this.canAct('wardrobe')) return;
       const resume = session.snapshot.resume;
@@ -228,11 +244,84 @@ export class CampaignBoot {
       } else {
         this.showMenu();
       }
+    }, pending => {
+      this.wardrobeSavePending = pending;
+      if (!pending) this.checkAchievements();
     });
+    this.mountAchievements();
   }
 
   private canAct(screen: CampaignScreen): boolean {
-    return this.active && this.screen === screen && !this.busy && !this.pending && !this.playback?.replaying;
+    return this.active && this.screen === screen && !this.busy && !this.pending && !this.playback?.replaying
+      && !(screen === 'wardrobe' && this.wardrobeSavePending)
+      && (!this.achievementView || this.achievementView.kind === 'button');
+  }
+
+  private presentAchievements(view: CampaignAchievementView): void {
+    this.achievementView = view;
+    this.shell.campaignAchievements?.(view);
+  }
+
+  private mountAchievements(): void {
+    if (!this.shell.campaignAchievements) return;
+    const button: CampaignAchievementView = { kind: 'button', open: () => {
+      if (this.achievementView !== button || !this.canAct(this.screen)) return;
+      this.playback?.cancel();
+      const book: CampaignAchievementView = { kind: 'book', entries: this.session!.achievementBook, close: () => {
+        if (this.active && this.achievementView === book) this.mountAchievements();
+      } };
+      this.presentAchievements(book);
+    } };
+    this.presentAchievements(button);
+    this.checkAchievements();
+  }
+
+  private checkAchievements(): void {
+    const session = this.session;
+    if (!session || this.achievementView?.kind !== 'button' || !this.canAct(this.screen)) return;
+    const pending = session.pendingAchievementIds;
+    if (!pending.length) return;
+    const entry = session.achievementBook.find(item => item.id === pending[0]);
+    if (entry) {
+      this.playback?.cancel();
+      this.showAchievementReward(entry, pending.length);
+    }
+  }
+
+  private showAchievementReward(entry: CampaignAchievementEntry, remaining: number, error?: string): void {
+    const reward: Extract<CampaignAchievementView, { kind: 'reward' }> = { kind: 'reward', entry, remaining, error,
+      fresh: this.freshAchievementIds.delete(entry.id), saving: false, ok: () => {
+      if (this.active && this.achievementView === reward) void this.dismissAchievement(reward);
+    } };
+    this.presentAchievements(reward);
+  }
+
+  private async dismissAchievement(reward: Extract<CampaignAchievementView, { kind: 'reward' }>): Promise<void> {
+    const session = this.session!;
+    const before = session.snapshot;
+    this.presentAchievements({ ...reward, saving: true, fresh: false, error: undefined });
+    let result: CampaignAction;
+    try {
+      result = reward.error ? await session.retryPendingSave() : await session.acknowledgeAchievement(reward.entry.id);
+      if (reward.error && result.status === 'not-applicable') result = await session.acknowledgeAchievement(reward.entry.id);
+    } catch (error) {
+      this.showAchievementReward(reward.entry, reward.remaining, error instanceof Error ? error.message : 'Could not save dismissal.');
+      return;
+    }
+    if (result.status === 'stale' || result.status === 'superseded') {
+      // Dismissing from another tab changes only the ledger. Keep the mounted route in that case.
+      if (JSON.stringify(before.resume) === JSON.stringify(result.snapshot.resume)
+        && JSON.stringify(before.progress) === JSON.stringify(result.snapshot.progress)) {
+        this.mountAchievements();
+        return;
+      }
+      this.achievementView = undefined;
+      if (this.screen === 'menu') this.showMenu();
+      else await this.showResume();
+    } else if (session.pendingAchievementIds.includes(reward.entry.id)) {
+      this.showAchievementReward(reward.entry, reward.remaining,
+        result.status === 'save-failed' ? result.error.message : 'Dismissal could not be saved.');
+    } else this.mountAchievements();
   }
 
   private async retrySave(): Promise<void> {
@@ -247,6 +336,7 @@ export class CampaignBoot {
     this.notice = undefined;
     if (this.screen !== 'board') this.shell.loading('Saving campaign…');
     const session = this.session!;
+    const unreadBefore = new Set(session.pendingAchievementIds);
     let result: CampaignAction;
     try {
       if (retry) {
@@ -268,6 +358,9 @@ export class CampaignBoot {
       return;
     }
     this.pending = undefined;
+    if (result.status === 'saved') {
+      for (const id of session.pendingAchievementIds) if (!unreadBefore.has(id)) this.freshAchievementIds.add(id);
+    }
     if (result.status === 'rejected' && command.shift) {
       this.notice = result.move.reason === 'locked' ? 'Frozen line. No move spent.' : 'No match. No move spent.';
       this.playback?.reject(command.shift, result.move.reason);

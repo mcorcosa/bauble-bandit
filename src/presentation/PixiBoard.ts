@@ -109,7 +109,7 @@ export class PixiBoard {
     if (this.perfText) { this.perfFrames++; this.perfDrawMs += performance.now() - started; this.perfElapsed += ticker.deltaMS; this.updatePerf(); }
   };
   constructor(private readonly app: Application, private readonly parent: Container, private readonly session: BoardPlayback,
-    private readonly onFrame: (projection: BoardProjection | undefined, board: Container) => void = () => {},
+    private readonly onFrame: (projection: BoardProjection | undefined, board: Container, deltaMS: number) => void = () => {},
     private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect,
     private readonly boosterTextures?: Readonly<Record<BoosterKind, Texture>>, private readonly campaignLayer?: CampaignBoardLayer,
     private readonly arrivals?: BoosterArrivalFx) {
@@ -421,7 +421,7 @@ export class PixiBoard {
     for (let i = 0; i < this.pool.length; i++) {
       if (i < tiles.length) this.tile(this.pool[i], tiles[i], potential?.includes(tiles[i].id) === true, usingCampaignLayer); else this.pool[i].view.visible = false;
     }
-    this.onFrame(this.projection, this.root);
+    this.onFrame(this.projection, this.root, delta);
     this.campaignLayer?.flush?.();
   }
   private updatePerf(): void {

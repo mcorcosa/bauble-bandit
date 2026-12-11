@@ -56,10 +56,11 @@ export class CaughtLightsWin {
     this.root.addChild(this.topper);
   }
 
-  update(age: number, reduced: boolean): void {
+  update(age: number, reduced: boolean, gestureOwnsFace = false): void {
     this.root.alpha = winExitOpacity(age);
     this.root.visible = age >= 0 && this.root.alpha > 0;
     if (!this.root.visible) return;
+    this.face.visible = !gestureOwnsFace;
     this.face.alpha = reduced ? 1 : ramp(age, 265, 60);
     this.cord.visible = !reduced;
     const ignitionAge = age * 1.55;

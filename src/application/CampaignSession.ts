@@ -6,10 +6,11 @@ import { campaignAttemptRevision, campaignDefinition, LEGACY_CAMPAIGN_REVISION }
 import type { CampaignStore } from '../platform/CampaignSave';
 import { BOOSTER_KINDS, CAMPAIGN_BOOSTERS, placeRandomBooster, type BoosterKind } from '../domain/boosters';
 import {
-  asCampaignSaveError, boosterCoinsSpent, EMPTY_BOOSTER_STOCK, BOW_TIE_COST, campaignProgress, campaignResume,
+  asCampaignSaveError, awardCampaignAchievements, boosterCoinsSpent, EMPTY_BOOSTER_STOCK, BOW_TIE_COST, campaignAchievementBook, campaignProgress, campaignResume,
   type CampaignProgress, type CampaignResume, type CampaignSave, type CampaignSaveError, type CampaignWardrobeState,
 } from './CampaignProgress';
 import { campaignClearReward } from './CampaignReward';
+import { achievementMoveMetrics, mergeAchievementMetrics, type CampaignAchievementEntry } from './CampaignAchievements';
 
 export interface CampaignSnapshot {
   readonly revision: number;
@@ -55,6 +56,26 @@ export class CampaignSession {
 
   get snapshot(): CampaignSnapshot {
     return this.snapshotOf(this.save);
+  }
+
+  get achievementBook(): readonly CampaignAchievementEntry[] {
+    return campaignAchievementBook(this.save);
+  }
+
+  get pendingAchievementIds(): readonly string[] {
+    return [...this.save.achievements.pending];
+  }
+
+  async acknowledgeAchievement(id: string): Promise<CampaignAction> {
+    const blocked = this.blockedAction();
+    if (blocked) return blocked;
+    const ledger = this.save.achievements;
+    if (!ledger.pending.includes(id)) return { status: 'not-applicable' };
+    return this.write({
+      ...this.save, revision: this.save.revision + 1,
+      achievements: { ...ledger, pending: ledger.pending.filter(pending => pending !== id),
+        attemptAcknowledgements: this.save.attempt ? ledger.attemptAcknowledgements + 1 : 0 },
+    });
   }
 
   private snapshotOf(save: CampaignSave): CampaignSnapshot {
@@ -119,9 +140,14 @@ export class CampaignSession {
 
     const firstClear = move.state.outcome.status === 'won' && move.state.level > this.save.clearedThrough;
     const reward = firstClear ? campaignClearReward(move.state.score, move.state.movesRemaining) : undefined;
-    return this.write({
+    const ledger = this.save.achievements;
+    const currentAttempt = mergeAchievementMetrics(ledger.currentAttempt, achievementMoveMetrics(move), 'accumulate');
+    const level = move.state.level;
+    const best = mergeAchievementMetrics(ledger.levelBests[level] ?? {}, currentAttempt, 'best');
+    return this.write(awardCampaignAchievements({
       ...this.save,
       revision: revision + 1,
+      achievements: { ...ledger, currentAttempt, levelBests: { ...ledger.levelBests, [level]: best } },
       attempt: {
         ...attempt, state: move.state,
         ...(attempt.shifts ? { shifts: [...attempt.shifts, turn] } : {}),
@@ -131,7 +157,7 @@ export class CampaignSession {
         clearedThrough: move.state.level,
         bonusCoins: (this.save.bonusCoins ?? 0) + reward.scoreCoins + reward.moveCoins,
       } : {}),
-    }, move);
+    }), move);
   }
 
   async retryAttempt(): Promise<CampaignAction> {
@@ -213,7 +239,10 @@ export class CampaignSession {
     const attempt = state ? {
       id: revision, state, ...(levelDefinitionVersion !== LEGACY_CAMPAIGN_REVISION ? { shifts: [] } : {}),
     } : null;
-    return this.write({ ...this.save, revision, levelDefinitionVersion, attempt, attemptCosmeticWrites: 0 });
+    return this.write(awardCampaignAchievements({
+      ...this.save, revision, levelDefinitionVersion, attempt, attemptCosmeticWrites: 0,
+      achievements: { ...this.save.achievements, currentAttempt: {}, attemptAcknowledgements: 0 },
+    }));
   }
 
   private writeWardrobe(wardrobe: CampaignWardrobeState): Promise<CampaignAction> {

@@ -4,7 +4,9 @@ import { PUBLIC_TITLE } from '../branding';
 import { baubleGoalTexture } from './BaubleBanditArt';
 import { BANDIT_FONT, banditVignette } from './BaubleBanditHud';
 import { BANDIT_CREAM, BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
-import { caughtLightsBackground, caughtLightsStage, caughtLightsWinArt, LIGHTS_SCALE } from './BaubleCampaignEvergreen';
+import { caughtLightsBackground, caughtLightsGestureArt, caughtLightsStage, caughtLightsWinArt, LIGHTS_SCALE } from './BaubleCampaignEvergreen';
+import { CampaignCatGestures, type CatActivity } from './CampaignCatGestures';
+import { CAT_GESTURE_ART } from './catGestureFrames';
 import { CaughtLightsWin } from './CaughtLightsWin';
 import { caughtLightsBowTie } from './BaubleWardrobe';
 import { CollectibleStarArt } from './CollectibleStarArt';
@@ -28,9 +30,12 @@ function caption(value: string, x: number, y: number, fontSize: number, fill = B
   return text;
 }
 
-function fitCaption(text: Text, font: number, available: number): void {
+function fitCaption(text: Text, font: number, available: number): number {
   text.style.fontSize = font;
-  if (text.width > available) text.style.fontSize = Math.max(13, font * available / text.width);
+  const width = text.bounds.width;
+  if (width <= available) return width;
+  text.style.fontSize = Math.max(13, font * available / width);
+  return text.bounds.width;
 }
 
 export class BaubleCampaignHud {
@@ -45,6 +50,7 @@ export class BaubleCampaignHud {
   private projection?: BoardProjection;
   private readonly catFallback?: Sprite;
   private readonly cat3D?: Sprite;
+  readonly gestures?: CampaignCatGestures;
   private win?: CaughtLightsWin;
   private readonly goalViews: {
     count: Text; check: Graphics; countX: number; pointsLabel?: Text; icon?: Container;
@@ -55,6 +61,7 @@ export class BaubleCampaignHud {
     this.root.label = 'campaign-hud';
     this.root.eventMode = 'none';
     if (this.stage) {
+      const bow = bowTieEquipped ? caughtLightsBowTie() : undefined;
       // The reference plate includes the resting pose. The animated crop registers
       // to that pose exactly, including its lit tail and the neighboring tree.
       if (!mascot) this.root.addChild(caughtLightsBackground(this.stage));
@@ -63,8 +70,17 @@ export class BaubleCampaignHud {
         this.cat3D.position.set(438 * LIGHTS_SCALE.x, 62 * LIGHTS_SCALE.y);
         this.cat3D.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
         this.root.addChild(this.cat3D);
+        const art = caughtLightsGestureArt();
+        if (art) {
+          this.gestures = new CampaignCatGestures(art, bow, LIGHTS_SCALE);
+          const sprite = this.gestures.sprite;
+          sprite.position.set(CAT_GESTURE_ART.x * LIGHTS_SCALE.x, CAT_GESTURE_ART.y * LIGHTS_SCALE.y);
+          sprite.scale.set(LIGHTS_SCALE.x * CAT_GESTURE_ART.width / CAT_GESTURE_ART.frameWidth,
+            LIGHTS_SCALE.y * CAT_GESTURE_ART.height / CAT_GESTURE_ART.frameHeight);
+          this.root.addChild(sprite);
+        }
       }
-      if (bowTieEquipped) this.root.addChild(caughtLightsBowTie());
+      if (bow) this.root.addChild(bow);
     } else {
       const vignette = banditVignette(art);
       const cat = vignette.root;
@@ -124,9 +140,11 @@ export class BaubleCampaignHud {
     this.update(attempt);
   }
 
-  updateMascot(deltaMS: number, reduced: boolean, boardHealthy: boolean): void {
-    const visible = boardHealthy && (this.mascot?.update(deltaMS, reduced) ?? false);
-    if (this.cat3D) this.cat3D.visible = visible;
+  updateMascot(deltaMS: number, reduced: boolean, boardHealthy: boolean, activity: CatActivity = 'quiet', winAge?: number): void {
+    this.gestures?.update(deltaMS, reduced, boardHealthy ? activity : 'interrupted', boardHealthy ? winAge : undefined);
+    const acting = this.gestures?.sprite.visible ?? false;
+    const visible = boardHealthy && (this.mascot?.update(deltaMS, reduced || acting) ?? false);
+    if (this.cat3D) this.cat3D.visible = visible && !acting;
     if (this.catFallback) this.catFallback.visible = !visible;
   }
 
@@ -144,7 +162,7 @@ export class BaubleCampaignHud {
       this.root.addChildAt(this.win.root, this.root.getChildIndex(foreground));
     }
     if (this.cat3D) this.cat3D.visible = false;
-    this.win.update(age, reduced);
+    this.win.update(age, reduced, this.gestures?.sprite.visible);
   }
 
   get checklistSlots() { return this.goalViews; }
@@ -209,9 +227,9 @@ export class BaubleCampaignHud {
         const checkSpace = complete ? check.width + CHECK_GAP : 0;
         const available = slot - 8 - iconSpace - checkSpace;
         const font = kind === 'points' ? 16 : 19;
-        fitCaption(count, font, available);
-        const startItem = this.collect && attempt.goals.length === 1 ? left : center - (iconSpace + count.width + checkSpace) / 2;
-        count.x = startItem + iconSpace + count.width / 2;
+        const countWidth = fitCaption(count, font, available);
+        const startItem = this.collect && attempt.goals.length === 1 ? left : center - (iconSpace + countWidth + checkSpace) / 2;
+        count.x = startItem + iconSpace + countWidth / 2;
         if (icon) {
           icon.scale.set(iconScaleX * iconScale, iconScaleY * iconScale);
           icon.x = startItem + iconSize / 2;
@@ -223,7 +241,7 @@ export class BaubleCampaignHud {
         if (icon) { icon.x = iconX; icon.scale.set(iconScaleX, iconScaleY); }
         if (pointsLabel) pointsLabel.x = countX;
       }
-      if (complete) check.position.set(count.x + count.width / 2 + CHECK_GAP, count.y);
+      if (complete) check.position.set(count.x + count.bounds.width / 2 + CHECK_GAP, count.y);
     });
   }
 }

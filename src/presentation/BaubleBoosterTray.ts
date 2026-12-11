@@ -65,6 +65,27 @@ function icon(parent: Container, kind: BoosterKind, art: Art | undefined, y: num
   parent.addChild(piece);
 }
 
+const coinFormat = new Intl.NumberFormat('en');
+
+export function campaignCoinMeter(parent: Container, balance: number, resolution: number): Container {
+  const amount = coinFormat.format(balance);
+  const description = `Wallet balance, ${amount} ${balance === 1 ? 'coin' : 'coins'}`;
+  const meter = parent.addChild(new Container({ label: 'campaign-coin-meter', eventMode: 'none',
+    accessible: true, accessibleType: 'section', accessibleHint: description, accessiblePointerEvents: 'none' }));
+  const label = caption(meter, amount, 24, 0, 16, BANDIT_INK, resolution);
+  label.anchor.x = 0;
+  // Keep the full grouped total in the gap between the cat's paw and the right edge.
+  if (label.width > 43) label.scale.set(43 / label.width);
+  const width = Math.ceil(label.width) + 31;
+  meter.position.set(384 - width, 149);
+  meter.addChildAt(new Graphics().roundRect(0, -11.5, width, 23, 11.5).fill(PAPER).stroke({ color: EDGE, width: 1 })
+    .circle(12, 0.6, 8).fill(0xc38331)
+    .circle(12, -0.5, 7.6).fill(0xffdb7d).stroke({ color: 0xbb7a2c, width: 1 })
+    .circle(12, -0.5, 5.5).stroke({ color: 0xd89538, width: 0.9 })
+    .poly([12,-4.5, 13.4,-1.7, 16,-.5, 13.4,.8, 12,3.5, 10.6,.8, 8,-.5, 10.6,-1.7]).fill(0xb77b2d), 0);
+  return meter;
+}
+
 export function campaignTopControls(parent: Container, pause: () => void, soundOn: () => boolean, toggle: () => void, enabled: boolean) {
   const menu = control(parent, 'Pause', 'Pause game', 240, 27, 54, 54, enabled ? pause : undefined);
   const sound = control(parent, 'Sound', 'Sound', 298, 27, 54, 54, enabled ? toggleSound : undefined);

@@ -266,6 +266,7 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
   private startStep(step: ReplayStep | undefined): void {
     if (step?.strike && !step.strikeOffset) {
       this.boardImpact.reset();
+      this.notifyStrikeBeats(step, -1, 0);
       const initial = step.strike.hits.filter(hit => hit.atMs === 0);
       if (initial.length) this.notifyStrikeHits(step, initial);
     }
@@ -280,6 +281,7 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
 
   private advanceStep(step: ReplayStep, milliseconds: number): void {
     const from = this.elapsed + (step.strikeOffset ?? 0), to = from + milliseconds;
+    if (step.strike && !step.strikeOffset) this.notifyStrikeBeats(step, from, to);
     const hits = step.strike?.hits.filter(hit => hit.atMs > from && hit.atMs <= to) ?? [];
     let cursor = from;
     for (let first = 0; first < hits.length;) {
@@ -292,6 +294,14 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
       first = end;
     }
     this.advanceEffects(to - cursor);
+  }
+
+  private notifyStrikeBeats(step: ReplayStep, from: number, to: number): void {
+    for (const beat of step.strike!.beats) {
+      if (beat.startMs <= from || beat.startMs > to) continue;
+      const current = () => this.steps[0] === step && this.elapsed < beat.endMs;
+      for (const observer of this.observers) observer.strikeBeat?.(beat, current);
+    }
   }
 
   private notifyStrikeHits(step: ReplayStep, hits: readonly StrikeHit[]): void {
@@ -314,12 +324,19 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
 export class CampaignPlayback extends SlidePlayback<CampaignAttempt> {
   private presentation?: CampaignPlaybackPresentation;
 
-  constructor(attempt: CampaignAttempt, canInput: () => boolean, submit: (shift: Shift) => void, reducedMotion = false) {
+  constructor(attempt: CampaignAttempt, canInput: () => boolean, submit: (shift: Shift) => void, reducedMotion = false,
+    private readonly onSettled?: () => void) {
     super(attempt, canInput, shift => submit(shift), reducedMotion, campaignOpeningCue);
   }
 
   /** A fresh win may be visually busy after its committed attempt settles. */
   override get replaying(): boolean { return super.replaying || (this.presentation?.waitingForWin ?? false); }
+
+  override update(milliseconds: number): void {
+    const wasReplaying = this.replaying;
+    super.update(milliseconds);
+    if (wasReplaying && !this.replaying) this.onSettled?.();
+  }
 
   protected override slideProgress(progress: number): number {
     return this.presentation ? progress * progress * (3 - 2 * progress) : progress;
