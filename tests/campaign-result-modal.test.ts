@@ -5,6 +5,7 @@ import type { CampaignBoardControls, CampaignBoardView } from '../src/applicatio
 import { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { createCampaignAttempt, type CampaignAttempt } from '../src/domain';
 import { BaubleCampaignResult, RewardCoinSparks } from '../src/presentation/BaubleCampaignResult';
+import { BaubleCampaignResultCat, resultCatTake, RESULT_CAT_DURATION } from '../src/presentation/BaubleCampaignResultCat';
 
 const controls: CampaignBoardControls = {
   busy: false, unlocked: false, coinBalance: 0, stock: { bomb: 0, crossburst: 0, 'color-sweep': 0 },
@@ -63,18 +64,55 @@ test('both portraits settle into their static expression and reduced motion skip
   const portrait = (result: BaubleCampaignResult) => result.root.getChildByLabel('campaign-result-cat-portrait', true) as Sprite;
   expect(portrait(won).visible).toBe(true);
   expect(portrait(lost).visible).toBe(true);
-  won.update(180, false);
-  lost.update(180, false);
-  expect(portrait(won).y).toBeLessThan(0);
-  expect(portrait(lost).y).toBeGreaterThan(0);
-  won.update(1, true);
-  lost.update(1, true);
-  expect(portrait(won).y).toBe(0);
-  expect(portrait(lost).y).toBe(0);
-  expect(portrait(won).rotation).toBe(0);
-  expect(portrait(lost).rotation).toBe(0);
+  for (const result of [won, lost]) {
+    const face = portrait(result);
+    const rest = face.texture;
+    result.update(180, false);
+    expect(face.texture).not.toBe(rest);
+    expect([face.x, face.y, face.rotation]).toEqual([0, 0, 0]);
+    result.update(1, true);
+    const held = face.texture;
+    expect(held.frame.x).toBeCloseTo(held.frame.width * 4);
+    expect(held.frame.y).toBeCloseTo(held.frame.height * 4);
+    result.update(160, true);
+    expect(face.texture).toBe(held);
+  }
   won.root.destroy({ children: true });
   lost.root.destroy({ children: true });
+});
+
+test('the three win portraits rotate by level and losses always use the loss portrait', () => {
+  const win = { status: 'won' } as const;
+  expect(([1,2,3,4] as const).map(level => resultCatTake({ level, outcome: win })))
+    .toEqual(['win', 'tee-hee-nod', 'tee-hee-tilt', 'win']);
+  expect(resultCatTake({ level: 2, outcome: { status: 'retry', reason: 'out-of-moves' } })).toBe('loss');
+});
+
+test.each(['tee-hee-nod', 'tee-hee-tilt'] as const)('%s moves its dressed head together and settles once', async take => {
+  const cat = new BaubleCampaignResultCat(take, 20, 25, 140, false, Promise.resolve(Texture.WHITE),
+    { head: 'stocking-cap', glasses: 'frost-frames' });
+  await Promise.resolve();
+  const face = cat.root.getChildByLabel('campaign-result-cat-portrait', true) as Sprite;
+  const head = face.parent!;
+  const worn = cat.root.getChildByLabel('wardrobe-attachments', true)!;
+  expect(worn.parent).toBe(head);
+  const restY = head.y;
+  cat.update(275, false);
+  expect(Math.abs(head.rotation)).toBeGreaterThan(.02);
+  expect(face.renderable).toBe(true);
+  cat.update(RESULT_CAT_DURATION[take], false);
+  expect([head.x, head.y, head.rotation]).toEqual([0,restY,0]);
+  const held = face.texture;
+  cat.update(1000, false);
+  expect(face.texture).toBe(held);
+  const reduced = new BaubleCampaignResultCat(take, 20, 25, 140, true, Promise.resolve(Texture.WHITE));
+  await Promise.resolve();
+  const still = reduced.root.getChildByLabel('campaign-result-cat-portrait', true) as Sprite;
+  reduced.update(275, true);
+  expect(still.texture.frame).toEqual(held.frame);
+  expect([still.parent!.x, still.parent!.y, still.parent!.rotation]).toEqual([0,restY,0]);
+  cat.root.destroy({children: true});
+  reduced.root.destroy({children: true});
 });
 
 test.each([true, false])('lists the 74-coin payout in order for a win with fresh receipt %s', fresh => {

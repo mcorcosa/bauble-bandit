@@ -15,7 +15,6 @@ import { campaignUiPanel, campaignUiX } from './BaubleCampaignPerspective';
 import type { BoardProjection } from './BaubleBoardPerspective';
 import type { BrandArt } from './BrandArt';
 import { PENGUIN_TEXTURES, type PolarArt } from './PolarArt';
-import type { CampaignCatLayer } from './CampaignBoardLayer';
 
 const pointsFormat = new Intl.NumberFormat('en');
 const COMPLETE_GREEN = 0x286b38;
@@ -64,36 +63,30 @@ export class BaubleCampaignHud {
   private remaining?: number;
   private pulseAge?: number;
   private projection?: BoardProjection;
-  private readonly catFallback?: Sprite;
-  private readonly cat3D?: Sprite;
+  private readonly milestone: boolean;
   readonly gestures?: CampaignCatGestures;
   private win?: CaughtLightsWin;
   private readonly goalViews: {
     count: Text; check: Graphics; icon: Container; completePlate: Graphics; name: string;
   }[];
 
-  constructor(attempt: CampaignAttempt, art: PolarArt, brand?: BrandArt, private readonly mascot?: CampaignCatLayer, equipped: WardrobeLoadout = {}) {
+  constructor(attempt: CampaignAttempt, art: PolarArt, brand?: BrandArt, stageMounted = false, equipped: WardrobeLoadout = {}) {
+    this.milestone = attempt.level % 10 === 0;
     this.root.label = 'campaign-hud';
     this.root.eventMode = 'none';
     if (this.stage) {
       const worn = createWardrobeAttachments('campaign', equipped);
       // The reference plate includes the resting pose. The animated crop registers
       // to that pose exactly, including its lit tail and the neighboring tree.
-      if (!mascot) this.root.addChild(caughtLightsBackground(this.stage));
-      if (mascot) {
-        this.cat3D = new Sprite({ texture: mascot.texture, label: 'campaign-cat-idle', visible: false });
-        this.cat3D.position.set(438 * LIGHTS_SCALE.x, 62 * LIGHTS_SCALE.y);
-        this.cat3D.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
-        this.root.addChild(this.cat3D);
-        const art = caughtLightsGestureArt();
-        if (art) {
-          this.gestures = new CampaignCatGestures(art, undefined, LIGHTS_SCALE);
-          this.gestures.wardrobe = worn;
-          const sprite = this.gestures.root;
-          sprite.position.set(CAT_GESTURE_ART.x * LIGHTS_SCALE.x, CAT_GESTURE_ART.y * LIGHTS_SCALE.y);
-          sprite.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
-          this.root.addChild(sprite);
-        }
+      if (!stageMounted) this.root.addChild(caughtLightsBackground(this.stage));
+      const art = caughtLightsGestureArt();
+      if (art) {
+        this.gestures = new CampaignCatGestures(art);
+        this.gestures.wardrobe = worn;
+        const expression = this.gestures.root;
+        expression.position.set(CAT_GESTURE_ART.x * LIGHTS_SCALE.x, CAT_GESTURE_ART.y * LIGHTS_SCALE.y);
+        expression.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
+        this.root.addChild(expression);
       }
       this.root.addChild(worn.root);
       this.title = brand?.logo('horizontal', 112, 72, 157, 67) ?? caption(PUBLIC_TITLE.replace(' ', '\n'), 112, 72, 26);
@@ -101,18 +94,11 @@ export class BaubleCampaignHud {
     } else {
       const vignette = banditVignette(art);
       const cat = vignette.root;
-      this.catFallback = vignette.cat;
-      this.catFallback.label = 'campaign-cat-fallback';
+      vignette.cat.label = 'campaign-cat-fallback';
       if (Object.keys(equipped).length) {
         const worn = createWardrobeAttachments('menu', equipped);
         cat.addChild(worn.root);
-        worn.fitToSprite(this.catFallback);
-      } else if (mascot) {
-        this.cat3D = new Sprite({ texture: mascot.texture, label: 'campaign-cat-3d', eventMode: 'none', visible: false });
-        this.cat3D.anchor.set(.5);
-        this.cat3D.position.copyFrom(this.catFallback.position);
-        this.cat3D.width = 203; this.cat3D.height = 165.4;
-        cat.addChild(this.cat3D);
+        worn.fitToSprite(vignette.cat);
       }
       cat.scale.set(.74);
       cat.position.set(79, 3);
@@ -199,11 +185,7 @@ export class BaubleCampaignHud {
   }
 
   updateMascot(deltaMS: number, reduced: boolean, boardHealthy: boolean, activity: CatActivity = 'quiet', winAge?: number): void {
-    this.gestures?.update(deltaMS, reduced, boardHealthy ? activity : 'interrupted', boardHealthy ? winAge : undefined);
-    const acting = !!this.gestures;
-    const visible = boardHealthy && !!this.cat3D && (this.mascot?.update(deltaMS, reduced || acting) ?? false);
-    if (this.cat3D) this.cat3D.visible = visible && !acting;
-    if (this.catFallback) this.catFallback.visible = !visible;
+    this.gestures?.update(deltaMS, reduced, boardHealthy ? activity : 'interrupted', boardHealthy ? winAge : undefined, this.milestone);
   }
 
   showTreeWin(age: number | undefined, level: number, reduced: boolean): void {
@@ -219,7 +201,6 @@ export class BaubleCampaignHud {
       const foreground = this.root.getChildByLabel('wardrobe-attachments') ?? this.meters;
       this.root.addChildAt(this.win.root, this.root.getChildIndex(foreground));
     }
-    if (this.cat3D) this.cat3D.visible = false;
     this.win.update(age, reduced);
   }
 

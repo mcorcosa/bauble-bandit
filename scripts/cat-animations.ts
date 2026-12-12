@@ -1,7 +1,7 @@
-import { Application, Container, type Texture } from 'pixi.js';
+import { Application, Container } from 'pixi.js';
 import { caughtLightsGestureArt, caughtLightsWinArt, LIGHTS_SCALE, loadCampaignEvergreen } from '../src/presentation/BaubleCampaignEvergreen';
 import { CampaignCatGestures } from '../src/presentation/CampaignCatGestures';
-import { BaubleCampaignResultCat, loadCampaignResultPortraits, RESULT_CAT_DURATION } from '../src/presentation/BaubleCampaignResultCat';
+import { BaubleCampaignResultCat, loadCampaignResultPortraits, RESULT_CAT_DURATION, type ResultCatTake } from '../src/presentation/BaubleCampaignResultCat';
 import { CaughtLightsWin, type TreeLightArt } from '../src/presentation/CaughtLightsWin';
 import { CAMPAIGN_WIN_HOLD_MS } from '../src/presentation/campaignWinTiming';
 import { CAT_GESTURE_ART, CAT_GESTURE_CLIPS } from '../src/presentation/catGestureFrames';
@@ -9,18 +9,22 @@ import type { CatTake, PortraitArt } from '../src/presentation/CatPortrait';
 import { createWardrobeAttachments, loadWardrobeAccessoryArt } from '../src/presentation/BaubleWardrobeAccessories';
 import { WARDROBE_CATALOG, WARDROBE_SLOTS, wardrobeItem, type WardrobeLoadout } from '../src/application/CampaignWardrobeCatalog';
 
-type Selection = CatTake | 'blink' | 'win' | 'loss' | 'milestone';
+type Selection = CatTake | 'blink' | 'milestone' | ResultCatTake;
 const groups = {
-  'Quiet moments': { blink: 'Blink', pocket: 'Pocket the bauble', bulb: 'Watch the tail bulb', doze: 'Doze off' },
-  'Board reactions': { 'pounce-left': 'Pounce left', pounce: 'Pounce center', 'pounce-right': 'Pounce right',
-    clamp: 'Clamp the bauble', innocent: 'Proud board win', milestone: 'Milestone board win' },
-  'Result portraits': { win: 'Win portrait', loss: 'Loss portrait' },
+  'Quiet moments': { blink: 'Blink', pocket: 'Sly side-eye', bulb: 'Watch the tail bulb', doze: 'Sleepy eyelids' },
+  'Board reactions': { 'pounce-left': 'Glance left', pounce: 'Glance center', 'pounce-right': 'Glance right',
+    clamp: 'Cascade squint', innocent: 'Board win smile', milestone: 'Milestone win grin' },
+  'Result portraits': { win: 'Win smile', loss: 'Loss frown', 'tee-hee-nod': 'Tee-hee nod', 'tee-hee-tilt': 'Tee-hee tilt' },
 } as const;
 const labels = { ...groups['Quiet moments'], ...groups['Board reactions'], ...groups['Result portraits'] } satisfies Record<Selection, string>;
 const width = 528, height = 390;
 
+function isResult(take: Selection): take is ResultCatTake {
+  return Object.hasOwn(RESULT_CAT_DURATION, take);
+}
+
 function durationOf(take: Selection, reduced: boolean) {
-  if (take === 'win' || take === 'loss') return reduced ? 0 : RESULT_CAT_DURATION[take];
+  if (isResult(take)) return reduced ? 0 : RESULT_CAT_DURATION[take];
   if (take === 'innocent' || take === 'milestone') return CAMPAIGN_WIN_HOLD_MS;
   // The natural blink and reduced reaction hold are timed inside CampaignCatGestures.
   if (reduced) return take in groups['Quiet moments'] ? 0 : 420;
@@ -45,11 +49,11 @@ export class CatAnimationPreview {
   get duration() { return durationOf(this.take, this.reduced); }
 
   constructor(background: Container, art: PortraitArt, private readonly lights: TreeLightArt,
-    private readonly results: Record<'win' | 'loss', Texture>) {
+    private readonly results: ReturnType<typeof loadCampaignResultPortraits>) {
     this.board.scale.set(1 / LIGHTS_SCALE.x, 1 / LIGHTS_SCALE.y);
     this.board.x = width - 912;
     this.board.addChild(background);
-    this.gestures = new CampaignCatGestures(art, undefined, LIGHTS_SCALE);
+    this.gestures = new CampaignCatGestures(art);
     this.gestures.root.position.set(CAT_GESTURE_ART.x * LIGHTS_SCALE.x, CAT_GESTURE_ART.y * LIGHTS_SCALE.y);
     this.gestures.root.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
     this.gestures.wardrobe = this.worn;
@@ -66,13 +70,13 @@ export class CatAnimationPreview {
     this.tree?.root.destroy({ children: true });
     this.portrait?.root.destroy({ children: true });
     this.tree = this.portrait = undefined;
-    this.board.visible = take !== 'win' && take !== 'loss';
-    if (take === 'win' || take === 'loss') {
+    this.board.visible = !isResult(take);
+    if (isResult(take)) {
       const hatOnLoss = take === 'loss' && !!equipped.head;
-      const size = take === 'win' ? 140 : hatOnLoss ? 120 : 132;
+      const size = hatOnLoss ? 120 : take === 'loss' ? 132 : 140;
       const cat = this.portrait = new BaubleCampaignResultCat(take, width / 2, height / 2 + (hatOnLoss ? 12 : 0),
-        size, reduced, Promise.resolve(this.results[take]), equipped);
-      // Magnify the whole result-card pose, including its entrance travel.
+        size, reduced, this.results[take], equipped);
+      // Magnify the result-card portrait and its fitted accessories together.
       cat.root.scale.set(2);
       this.root.addChild(cat.root);
     } else {
@@ -108,12 +112,12 @@ export class CatAnimationPreview {
 
   private update(delta: number) {
     const { take, reduced, age } = this;
-    if (take === 'win' || take === 'loss') {
+    if (isResult(take)) {
       this.portrait!.update(delta, reduced);
       return;
     }
     const winAge = this.tree ? age : undefined;
-    this.gestures.update(delta, reduced, 'quiet', winAge);
+    this.gestures.update(delta, reduced, 'quiet', winAge, take === 'milestone');
     if (winAge !== undefined) {
       this.tree!.update(winAge, reduced);
     }
@@ -133,10 +137,10 @@ async function openPreview(status: HTMLElement) {
   await app.init({ canvas, width, height, autoStart: false, background: 0xfff4e3, antialias: true,
     resolution: Math.min(2, window.devicePixelRatio || 1) });
   const portraits = loadCampaignResultPortraits();
-  const [background, win, loss] = await Promise.all([loadCampaignEvergreen(), portraits.win, portraits.loss, loadWardrobeAccessoryArt()]);
+  const [background, sheets] = await Promise.all([loadCampaignEvergreen(), Promise.all(Object.values(portraits)), loadWardrobeAccessoryArt()]);
   const art = caughtLightsGestureArt(), lights = caughtLightsWinArt();
-  if (!art || !lights || !win || !loss) throw new Error('Campaign cat artwork is unavailable.');
-  const scene = new CatAnimationPreview(background(), art, lights, { win, loss });
+  if (!art || !lights || sheets.some(sheet => !sheet)) throw new Error('Campaign cat artwork is unavailable.');
+  const scene = new CatAnimationPreview(background(), art, lights, portraits);
   app.stage.addChild(scene.root);
   let selected: Selection = 'blink';
   let frame = 0;

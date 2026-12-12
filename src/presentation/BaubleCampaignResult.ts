@@ -7,7 +7,7 @@ import type { CampaignAttempt } from '../domain';
 import { LAST_CAMPAIGN_LEVEL } from '../domain/campaignLevels';
 import { BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_INK } from './BaubleBanditLayout';
-import { BaubleCampaignResultCat } from './BaubleCampaignResultCat';
+import { BaubleCampaignResultCat, resultCatTake } from './BaubleCampaignResultCat';
 import type { WardrobeLoadout } from '../application/CampaignWardrobeCatalog';
 import { CampaignWinRibbon } from './CampaignWinRibbon';
 import { LOGICAL_SCREEN, type LayoutRect } from './layout';
@@ -155,7 +155,7 @@ export class BaubleCampaignResult {
     // Reserve room below the loss headline for the highest hat and the portrait's settle.
     this.cat = this.loss ? new BaubleCampaignResultCat('loss', CENTER, equipped?.head ? 327 : 321,
       equipped?.head ? 120 : 132, reduced, portrait, equipped)
-      : new BaubleCampaignResultCat('win', 128, 321, 140, reduced, portrait, equipped);
+      : new BaubleCampaignResultCat(resultCatTake(attempt), 128, 321, 140, reduced, portrait, equipped);
     this.paper.addChild(this.cat.root);
 
     if (outcome.status === 'retry') {

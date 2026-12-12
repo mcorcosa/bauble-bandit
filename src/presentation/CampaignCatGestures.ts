@@ -16,12 +16,13 @@ export type CatActivity = 'quiet' | 'resolving' | 'interrupted';
 export type CatIdle = (typeof IDLES)[number]['take'];
 
 export async function loadCatGestureArt(): Promise<PortraitArt | undefined> {
-  const load = (name: string) => Assets.load<Texture>(`${BAUBLE_ASSETS}caught-lights/gesture-${name}.webp`);
   try {
-    const [body, eyes, irises, backing, lids, parts] = await Promise.all(['body', 'eyes', 'irises', 'backing', 'lids', 'parts'].map(load));
-    return { body, eyes, irises, backing, lids, parts };
+    const names = [...Object.keys(CAT_GESTURE_CLIPS), 'blink', 'milestone'];
+    const sheets = await Promise.all(names.map(async name => [name, await Assets.load<Texture>(
+      `${BAUBLE_ASSETS}caught-lights/expressions/${name}.webp`)] as const));
+    return Object.fromEntries(sheets) as PortraitArt;
   } catch {
-    // Let the HUD keep the original baked idle if a layer is unavailable.
+    // Let the HUD keep the canonical resting header if a layer is unavailable.
     return undefined;
   }
 }
@@ -51,9 +52,8 @@ export class CampaignCatGestures {
   private settleAge = 0;
   private settling = false;
 
-  constructor(art: PortraitArt, bow?: Sprite, stageScale = { x: 1, y: 1 }) {
-    this.portrait = new CatPortrait(art, bow, stageScale);
-    this.portrait.draw(REST);
+  constructor(art: PortraitArt, _bow?: Sprite, _stageScale = { x: 1, y: 1 }) {
+    this.portrait = new CatPortrait(art);
     this.sprite.visible = false;
   }
 
@@ -68,7 +68,6 @@ export class CampaignCatGestures {
 
   set wardrobe(view: WardrobeAttachments | undefined) {
     this.accessories = view;
-    this.portrait.wardrobe = view;
   }
 
   react(reaction: CatReaction, column = 3): void {
@@ -91,20 +90,20 @@ export class CampaignCatGestures {
     if (!this.active?.reaction) this.update(0, reduced, 'interrupted');
   }
 
-  update(deltaMS: number, reduced: boolean, activity: CatActivity, winAge?: number): void {
+  update(deltaMS: number, reduced: boolean, activity: CatActivity, winAge?: number, milestone = false): void {
     const delta = Math.min(100, Math.max(0, deltaMS));
     if (this.settling) this.settleAge += delta;
-    this.updatePose(delta, reduced, activity, winAge);
+    this.updatePose(delta, reduced, activity, winAge, milestone);
     this.accessories?.update(winAge ?? (this.settling ? this.settleAge : 0), reduced, winAge === undefined ? 'settle' : 'win');
   }
 
-  private updatePose(delta: number, reduced: boolean, activity: CatActivity, winAge?: number): void {
+  private updatePose(delta: number, reduced: boolean, activity: CatActivity, winAge?: number, milestone = false): void {
     if (winAge !== undefined) {
       if (!this.winning) this.start('innocent', true);
       this.winning = true;
       const clip = CAT_GESTURE_CLIPS.innocent;
       const frame = reduced ? clip.reducedFrame : frameAt(clip.durations, winAge) ?? clip.durations.length-1;
-      const target = clipPose('innocent', winAge, reduced);
+      const target = clipPose('innocent', winAge, reduced, milestone);
       const blend = reduced ? 1 : Math.min(1, winAge/HANDOFF_MS);
       this.draw(blend === 1 ? target : mixPose(this.startPose, target, blend*blend*(3-2*blend)),
         `campaign-cat-innocent-${frame}`);
@@ -126,7 +125,7 @@ export class CampaignCatGestures {
       } else {
         this.blinkClock = (this.blinkClock + delta) % 7600;
         const blink = (this.blinkClock - BLINK_START_MS) / 310;
-        if (blink > 0 && blink < 1) this.draw({ ...REST, lids: 1.18 * Math.sin(Math.PI * blink) ** 2 }, 'campaign-cat-blink');
+        if (blink > 0 && blink < 1) this.draw({ expression: 'blink', amount: Math.min(1, 1.18 * Math.sin(Math.PI * blink) ** 2) }, 'campaign-cat-blink');
         else this.rest();
         return;
       }
@@ -175,16 +174,11 @@ export class CampaignCatGestures {
 
   private draw(pose: typeof REST, label: string) {
     this.pose = pose;
-    this.portrait.restingHead.visible = false;
-    this.sprite.visible = true;
-    this.sprite.texture.label = label;
-    this.portrait.draw(pose);
+    this.portrait.draw(pose, label);
   }
 
   private rest() {
     this.endIdle();
-    if (this.sprite.visible) this.portrait.draw(REST);
-    this.portrait.restingHead.visible = true;
     this.sprite.visible = false;
     this.pose = REST;
     this.active = undefined;

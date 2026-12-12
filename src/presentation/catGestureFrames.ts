@@ -1,6 +1,6 @@
 /** Native stage registration of the isolated portrait. */
 export const CAT_GESTURE_ART = {
-  x: 416, y: 66, width: 392, height: 320,
+  x: 496, y: 162, width: 152, height: 122,
 } as const;
 
 export const CAT_GESTURE_CLIPS = {

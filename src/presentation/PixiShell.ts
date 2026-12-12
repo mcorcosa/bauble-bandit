@@ -43,7 +43,7 @@ import { BoosterArrivalFx } from './BoosterArrivalFx';
 import { CampaignEvergreen, loadCampaignEvergreen } from './BaubleCampaignEvergreen';
 import { CampaignObjectiveIntro } from './CampaignObjectiveIntro';
 import { BaubleCampaignResult } from './BaubleCampaignResult';
-import { loadCampaignResultPortraits } from './BaubleCampaignResultCat';
+import { loadCampaignResultPortraits, resultCatTake } from './BaubleCampaignResultCat';
 import { BaubleAchievements } from './BaubleAchievements';
 import { BaubleWardrobe, createWardrobeMenuCat } from './BaubleWardrobe';
 import { wardrobeNewBadge } from './WardrobeEntry';
@@ -457,7 +457,7 @@ export class PixiShell implements Shell, CampaignShell {
     if (baked && this.createCampaignEvergreen) this.content.addChild(this.createCampaignEvergreen());
     const { playback } = view;
     const equipped = view.equipped ?? (view.bowTieEquipped ? { neck: 'red-bow-tie' as const } : {});
-    const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, this.campaignLayer?.mascot, equipped);
+    const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, !!(baked && this.createCampaignEvergreen), equipped);
     if (hud.gestures) {
       hud.gestures.onIdle = take => this.sound.campaignIdle(take);
       this.interruptCampaignIdle = () => hud.gestures?.interruptIdle(this.reducedMotion);
@@ -534,7 +534,7 @@ export class PixiShell implements Shell, CampaignShell {
           for (const child of footer.removeChildren()) child.destroy({ children: true });
           const won = lastAttempt.outcome.status === 'won';
           result = new BaubleCampaignResult(lastAttempt, controls.clearReward, reduced, this.textResolution,
-            won ? portraits.win : portraits.loss, equipped);
+            portraits[resultCatTake(lastAttempt)], equipped);
           result.mount(footer, reduced, won ? feedback?.takeWinRibbon() : undefined);
           const accessibility = this.app.renderer.accessibility;
           if (accessibility && !accessibility.isActive) {

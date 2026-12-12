@@ -9,15 +9,15 @@ const ramp = (age: number, start: number, duration: number) => Math.min(1, Math.
 // Coordinates in the 912px stage artwork. Each run ends where the cord goes behind
 // the cat or its tail. No light travels across those occluded gaps.
 const WIRES = [
-  { start: 340, duration: 85, points: [[763,291], [759,277], [748,265], [737,256], [723,249]] },
+  { start: 340, duration: 85, points: [[763,285], [760,273], [752,263], [744,256], [733,250]] },
   {
     start: 403, duration: 119,
-    points: [[787,212], [778,203], [765,195], [742,186], [725,178], [714,169], [706,155], [706,141]],
+    points: [[777,218], [768,211], [755,204], [732,196], [715,189], [704,182], [696,170], [696,158]],
   },
 ] as const;
 const LAMPS = [
   // Bulb center, halo diameter and ignition time.
-  [740,211,91,414],[709,123,110,469],
+  [730,217,91,414],[699,143,110,469],
   [850,246,95,502],[805,224,80,532],[890,211,82,550],
   [820,157,86,578],[846,109,82,601],[837,56,192,626],
 ] as const;

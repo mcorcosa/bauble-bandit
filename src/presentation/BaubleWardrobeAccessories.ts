@@ -2,7 +2,6 @@ import { Assets, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { WardrobeItemId, WardrobeSlot } from '../application/CampaignWardrobeCatalog';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import { LIGHTS_SCALE } from './BaubleCampaignEvergreen';
-import { portraitTailInfluence, headAttachmentOffset } from './CatPortrait';
 
 export type WardrobeAccessorySlot = WardrobeSlot;
 export type WardrobePortraitView = 'campaign' | 'menu' | 'win' | 'loss';
@@ -92,9 +91,9 @@ type PortraitFit = {
 // The result cards depict the head alone, with the jaw defining the lower edge.
 const FIT: Record<WardrobePortraitView, PortraitFit> = {
   campaign: {
-    width: 912, height: 1622, head: [533,150,.71,-.40], glasses: [590,214,.94,-.44],
-    monocle: [557,230,.95,-.40], neck: [590.5,287.4,.52,-.31], tail: [744,145,.55,.49],
-    cuff: [757,231,.82,1.72],
+    width: 912, height: 1622, head: [553,156,.54,-.24], glasses: [574,233,.89,-.29],
+    monocle: [538,243.5,.79,-.26], neck: [582,303.5,.50,0], tail: [727.5,174.5,.60,.53],
+    cuff: [751,204,.74,1.30],
   },
   menu: {
     width: 680, height: 554, head: [230,128,1.08,-.24], glasses: [272,282,1.78,-.29],
@@ -102,28 +101,21 @@ const FIT: Record<WardrobePortraitView, PortraitFit> = {
     cuff: [626,224,1.48,1.30],
   },
   win: {
-    width: 320, height: 320, head: [142,88,.97,-.24], glasses: [177,185,1.45,-.20],
-    monocle: [122,196,1.23,-.27],
+    width: 256, height: 256, head: [106,81,.62,-.24], glasses: [130,169,1.02,-.29],
+    monocle: [89,181,.90,-.26],
   },
   loss: {
-    width: 320, height: 320, head: [172,68,1.02,.08], glasses: [173,166,1.29,-.06],
-    monocle: [124,170,1.19,-.17],
+    width: 256, height: 256, head: [106,81,.62,-.24], glasses: [130,169,1.02,-.29],
+    monocle: [89,181,.90,-.26],
   },
 };
 
-type AttachmentPose = {
-  pride?: number;
-  turn?: number;
-  headX: number; headY: number; neckX: number; neckY: number; tailX: number; tailY: number;
-};
-const REST: AttachmentPose = { headX: 0, headY: 0, neckX: 0, neckY: 0, tailX: 0, tailY: 0 };
 const SLOTS: readonly WardrobeAccessorySlot[] = ['tail','neck','head','glasses'];
-type WornPiece = ReturnType<typeof makePiece> & { fit: Fit; tailInfluence: number };
+type WornPiece = ReturnType<typeof makePiece> & { fit: Fit };
 
 export class WardrobeAttachments {
   readonly root = new Container({ label: 'wardrobe-attachments', eventMode: 'none' });
   private readonly pieces = new Map<WardrobeAccessorySlot, WornPiece>();
-  private pose = REST;
   private beat = 0;
   private winning = false;
 
@@ -144,8 +136,7 @@ export class WardrobeAttachments {
       if (!id || PIECES[id]?.slot !== slot) continue;
       const fit = id === 'crooked-monocle' ? model.monocle : id === 'peppermint-tail-cuff' ? model.cuff : model[slot];
       if (!fit) continue;
-      const tailInfluence = this.view === 'campaign' && slot === 'tail' ? portraitTailInfluence(fit[0],fit[1]) : 0;
-      const item = { ...makePiece(id), fit, tailInfluence };
+      const item = { ...makePiece(id), fit };
       item.root.zIndex = order;
       this.root.addChild(item.root);
       this.pieces.set(slot,item);
@@ -166,12 +157,6 @@ export class WardrobeAttachments {
     this.root.alpha = cat.alpha;
   }
 
-  /** Native stage-pixel offsets from the same head, neck and tail deformation as the fur. */
-  setPortraitPose(pose: AttachmentPose): void {
-    this.pose = pose;
-    this.place();
-  }
-
   /** Absolute age of this one-shot beat. Zero and reduced motion both give the fitted rest pose. */
   update(beatAgeMs: number, reduced: boolean, beat: WardrobeBeat): void {
     const t = Math.min(1, Math.max(0, beatAgeMs / 540));
@@ -183,20 +168,11 @@ export class WardrobeAttachments {
   }
 
   private place(): void {
-    const p = this.pose;
-    for (const [slot,item] of this.pieces) {
+    for (const item of this.pieces.values()) {
       const [x,y,scale,angle] = item.fit;
-      const dx = slot === 'tail' ? p.tailX*item.tailInfluence : slot === 'neck' ? p.neckX : p.headX;
-      const dy = slot === 'tail' ? p.tailY*item.tailInfluence : slot === 'neck' ? p.neckY : p.headY;
-      item.root.position.set(x+dx, y+dy);
+      item.root.position.set(x, y);
       item.root.scale.set(scale);
       item.root.rotation = angle;
-      if ((p.pride || p.turn) && slot !== 'tail') {
-        const turn = headAttachmentOffset(x, y, p.pride ?? 0, p.turn ?? 0);
-        const follow = slot === 'neck' ? .50 : 1;
-        item.root.position.set(x+dx+follow*turn.x, y+dy+follow*turn.y);
-        item.root.rotation += follow*turn.angle;
-      }
       if (item.id === 'peppermint-tail-cuff') item.root.scale.x *= .62;
       if (item.id === 'stolen-star') {
         item.root.position.x -= 9*scale;

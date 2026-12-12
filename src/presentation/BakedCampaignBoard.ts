@@ -26,7 +26,6 @@ type AtlasFrame = { x: number; y: number; w: number; h: number };
 interface BakedManifest {
   density: number;
   frames: Record<string, AtlasFrame>;
-  catFrames: AtlasFrame[];
   boosterFrames: Record<string, AtlasFrame>;
   glyphColors: number[];
   glyphAdvances: Record<string, number>;
@@ -65,8 +64,8 @@ function baubleIcePose(lockProgress: number, reduced: boolean, breakAge?: number
     stress, flash: Math.max(pose.flash, blockedFlash) };
 }
 
-function frameTexture(image: Texture, rect: AtlasFrame, dynamic = false): Texture {
-  return new Texture({ source: image.source, frame: new Rectangle(rect.x, rect.y, rect.w, rect.h), dynamic });
+function frameTexture(image: Texture, rect: AtlasFrame): Texture {
+  return new Texture({ source: image.source, frame: new Rectangle(rect.x, rect.y, rect.w, rect.h) });
 }
 
 function validFrame(image: Texture, frame: AtlasFrame | undefined): boolean {
@@ -81,28 +80,6 @@ const boosterFrame = (kind: BoosterKind, color: string) => `booster-${kind}-${co
 function wrapOcclusion(tuck: number): number {
   const progress = Math.max(0, Math.min(1, (tuck - .30) / .59));
   return 1 - progress * progress * (3 - 2 * progress);
-}
-
-class BakedCat {
-  readonly texture: Texture;
-  private age = 0;
-  private index = 0;
-  constructor(image: Texture, private readonly frames: readonly AtlasFrame[]) {
-    this.texture = frameTexture(image, frames[0], true);
-  }
-  update(deltaMS:number,reduced:boolean):boolean {
-    this.age = reduced ? 0 : (this.age+Math.min(100,Math.max(0,deltaMS)))%7600;
-    const index=this.age>=2200&&this.age<=3380?Math.min(14,Math.max(0,Math.round((this.age-2200)*.012))):0;
-    if(index!==this.index){
-      this.index=index;
-      const {x,y,w,h}=this.frames[index];
-      this.texture.frame.set(x,y,w,h);
-      this.texture.update();
-    }
-    return true;
-  }
-  detach():void { this.age=0; this.update(0,true); }
-  destroy():void { this.texture.destroy(); }
 }
 
 class BakedSpriteBatch {
@@ -166,17 +143,15 @@ class BakedSpriteBatch {
 
 export async function loadBakedCampaignBoard(): Promise<() => PixiCampaignBoardLayer> {
   const base = `${BAUBLE_ASSETS}baked/`;
-  const [manifest, board, cat, boosters] = await Promise.all([
+  const [manifest, board, boosters] = await Promise.all([
     fetch(base + 'manifest.json').then(async response => {
       if (!response.ok) throw new Error('Baked campaign manifest could not load.');
       return await response.json() as BakedManifest;
     }),
     Assets.load<Texture>(base + 'board.png'),
-    Assets.load<Texture>(BAUBLE_ASSETS + 'caught-lights/cat-idle.webp'),
     Assets.load<Texture>(base + 'boosters.png'),
   ]);
   if (!Number.isFinite(manifest?.density) || manifest.density <= 0 ||
-      manifest.catFrames?.length !== 15 || !manifest.catFrames.every(frame => validFrame(cat, frame)) ||
       !manifest.glyphColors?.length || GLYPHS.some(glyph => !(manifest.glyphAdvances?.[glyph] > 0))) {
     throw new Error('Invalid baked campaign manifest.');
   }
@@ -191,14 +166,13 @@ export async function loadBakedCampaignBoard(): Promise<() => PixiCampaignBoardL
   return () => {
     const frames = new Map(boardFrames.map(key => [key, frameTexture(board, manifest.frames[key])]));
     for (const key of boosterFrames) frames.set(key, frameTexture(boosters, manifest.boosterFrames[key]));
-    return new BakedBoard(frames, cat, manifest);
+    return new BakedBoard(frames, manifest);
   };
 }
 
 class BakedBoard implements PixiCampaignBoardLayer {
   readonly root = new Container({ label: 'campaign-board-2d', eventMode: 'none' });
   readonly projection=BAUBLE_PERSPECTIVE;
-  readonly mascot:BakedCat;
   private readonly pose=new StampPose();
   private readonly shadows=new Container();
   private readonly glow=new Container();
@@ -227,8 +201,7 @@ class BakedBoard implements PixiCampaignBoardLayer {
   private lastIceStress=false;
   private readonly density: number;
 
-  constructor(private readonly textures: ReadonlyMap<string, Texture>, cat: Texture, manifest: BakedManifest) {
-    this.mascot = new BakedCat(cat, manifest.catFrames);
+  constructor(private readonly textures: ReadonlyMap<string, Texture>, manifest: BakedManifest) {
     this.density = manifest.density;
     this.shells = new BakedShellBreak(textures, manifest.density);
     const crop=new Graphics().rect(0,0,EDGE,EDGE).fill(0xffffff);
@@ -293,11 +266,10 @@ class BakedBoard implements PixiCampaignBoardLayer {
     for(const batch of this.batches)batch.upload();
     return true;
   }
-  detach():void { this.lastTiles=undefined;this.lastScores=[];this.clear=undefined;this.clearedIds.clear();this.shells.reset();this.mascot.detach(); }
+  detach():void { this.lastTiles=undefined;this.lastScores=[];this.clear=undefined;this.clearedIds.clear();this.shells.reset(); }
   destroy(): void {
     this.shells.destroy();
     this.root.destroy({ children: true });
-    this.mascot.destroy();
     for (const texture of this.textures.values()) texture.destroy();
   }
 

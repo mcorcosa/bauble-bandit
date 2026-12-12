@@ -160,17 +160,13 @@ test('cat render failure latches fallback and the HUD retains its tree, logo, go
   const assets = ['bandit_tree', 'tile_shadow_soft', 'companion_bandit', 'piece_red'].map(id =>
     ({ id, file: '', width: 1, height: 1, anchor: [.5, .5] }) satisfies AssetSpec);
   const art = new PolarArt({ version: 1, nominalDensity: 1, assets }, Object.fromEntries(assets.map(({ id }) => [id, Texture.WHITE])));
-  const update = vi.fn(() => true);
-  const hud = new BaubleCampaignHud(createCampaignAttempt(1), art, undefined, { texture: Texture.WHITE, update });
-  const cat = hud.root.getChildByLabel('campaign-cat-3d', true)!;
+  const hud = new BaubleCampaignHud(createCampaignAttempt(1), art);
   const fallback = hud.root.getChildByLabel('campaign-cat-fallback', true)!;
-  expect(cat.width).toBe(203); expect(cat.height).toBeCloseTo(165.4);
-  expect(cat.parent).toBe(fallback.parent);
-  expect(cat.parent!.getChildIndex(cat)).toBeGreaterThan(cat.parent!.getChildIndex(fallback));
+  expect(fallback.width).toBe(203);
+  expect(hud.root.getChildByLabel('campaign-cat-3d', true)).toBeNull();
   hud.updateMascot(16, true, true);
-  expect(cat.visible).toBe(true); expect(fallback.visible).toBe(false);
   hud.updateMascot(16, true, false);
-  expect(cat.visible).toBe(false); expect(fallback.visible).toBe(true);
+  expect(fallback.visible).toBe(true);
   expect(hud.root.getChildByLabel('campaign-level') as Text).toHaveProperty('text', '1');
   hud.root.destroy({ children: true }); layer.destroy(); source.destroy();
 });

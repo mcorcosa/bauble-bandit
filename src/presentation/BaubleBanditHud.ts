@@ -17,12 +17,9 @@ export function banditVignette(art: PolarArt): { root: Container; cat: Sprite } 
   const tree = art.sprite('bandit_tree', 87, 123);
   tree.position.set(346, 74);
   tree.alpha = .84;
-  const shadow = art.sprite('tile_shadow_soft', 235, 84);
-  shadow.position.set(283, 179);
-  shadow.alpha = .8;
   const cat = art.sprite('companion_bandit', 203, 165.4);
   cat.position.set(283, 132);
-  root.addChild(tree, shadow, cat);
+  root.addChild(tree, cat);
   return { root, cat };
 }
 

@@ -253,7 +253,7 @@ function paintLock(ctx: CanvasRenderingContext2D): void {
 
 /** Canvas art is painted once into the existing tile texture contract. */
 export async function loadBaubleBanditArt(materials: BaublePalette = BAUBLE_MATERIALS): Promise<PolarArt> {
-  const files = { companion_bandit: 'cat.webp', bandit_tree: 'tree.webp' };
+  const files = { companion_bandit: 'caught-lights/expressions/companion.webp', bandit_tree: 'tree.webp' };
   const [entries, goalAtlas] = await Promise.all([
     Promise.all(Object.entries(files).map(async ([id, file]) =>
       [id, file, await Assets.load<Texture>(BAUBLE_ASSETS + file)] as const)),
