@@ -13,6 +13,18 @@ Codex accepted the creation settings for the three new chats with GPT-6.2 Sol (`
 
 Both area managers acknowledged the shared Librarian route. Direct message delivery from the area managers to the Librarian remains untested. Managers plan, delegate, and independently verify with read-only project access. The earlier **3D Pop Party — Art Director** chat and the original-machine routes are historical references. [Restart instructions and original-machine routes](restart-codex.md)
 
+## Supplemental role · 11 December 2026
+
+The owner-facing Achievement Design Manager is a read-only design chat for brainstorming achievements that pay coins. Implementation awaits the owner’s selection. The Gameplay Manager owns rules and saves, and the PM owns product and economy coordination. [Bauble Bandit — Achievement Design Manager](codex://threads/01a26615-c9d2-7271-b82d-c8f5c4e3ed79)
+
+The PM verified initial prompt receipt in the local Bauble Bandit project (`b0d8ce8e-92f2-48c2-b153-845dfcc1902f`, host `local`). The chat shares `C:/FB Instant Games/3d-pop-party` on `main` at `3f52fca` with in-flight local changes. Creation requested high reasoning and left model selection to the user’s configured default. The runtime model and reasoning are unverified.
+
+## Supplemental role · Sound Manager · 11 December 2026
+
+The owner-requested Sound Manager handles audio design proposals, starting with one ambience and a prioritized effects inventory. Audio decisions require the owner’s approval. [Bauble Bandit — Sound Manager](codex://threads/01a26631-a95a-7163-9267-4d0bd928fecc)
+
+The chat is bound to the local Bauble Bandit project (`b0d8ce8e-92f2-48c2-b153-845dfcc1902f`, host `local`) and shares `C:/FB Instant Games/3d-pop-party` on `main` at `4ba0e57` with unrelated work in flight. The PM confirmed the Codex configuration shows GPT-6.2 Astra with high reasoning. Creation inherited the owner’s default model and requested high reasoning.
+
 ## Accepted baseline
 
 The accepted local baseline covers standalone Levels 1–5, browser-local saves and rewards, and Cat Wardrobe. Playable Level 6, physical-device verification, and hosted release decisions remain open. This record covers team setup only. [Project history and decisions](status.md)

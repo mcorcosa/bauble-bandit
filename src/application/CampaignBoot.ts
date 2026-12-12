@@ -2,10 +2,10 @@ import { PUBLIC_TITLE } from '../branding';
 import type { CampaignAttempt, ResolutionEvent, Shift } from '../domain';
 import { CAMPAIGN_BOOSTERS, type BoosterKind } from '../domain/boosters';
 import type { CampaignStore } from '../platform/CampaignSave';
-import { WARDROBE_UNLOCK_LEVEL, type CampaignProgress } from './CampaignProgress';
+import { WARDROBE_UNLOCK_LEVEL, type CampaignAchievementBookEntry, type CampaignProgress } from './CampaignProgress';
 import { CampaignPlayback } from './CampaignPlayback';
-import type { CampaignAchievementEntry } from './CampaignAchievements';
 import { CampaignSession, type CampaignAction, type CampaignSaveObserver } from './CampaignSession';
+import type { WardrobeLoadout } from './CampaignWardrobeCatalog';
 
 export interface CampaignBoardControls {
   readonly busy: boolean;
@@ -20,8 +20,10 @@ export interface CampaignBoardControls {
 
 export interface CampaignBoardView {
   readonly playback: CampaignPlayback;
+  readonly revealObjectives?: boolean;
   readonly arrivingPlacement?: { readonly id: string; readonly kind: BoosterKind };
   readonly bowTieEquipped: boolean;
+  readonly equipped?: WardrobeLoadout;
   selectBooster(kind: BoosterKind): void;
   cancelBooster(): void;
   confirmPurchase(kind: BoosterKind): void;
@@ -45,14 +47,16 @@ export interface CampaignShell {
 }
 
 export type CampaignAchievementView =
-  | { kind: 'button'; open: () => void }
-  | { kind: 'book'; entries: readonly CampaignAchievementEntry[]; close: () => void }
-  | { kind: 'reward'; entry: CampaignAchievementEntry; remaining: number; saving: boolean; fresh?: boolean; error?: string; ok: () => void };
+  | { kind: 'button'; count: number; open: () => void;
+      toast?: { entry: CampaignAchievementBookEntry; clock: { elapsed: number }; sound: boolean; finished: () => void } }
+  | { kind: 'book'; entries: readonly CampaignAchievementBookEntry[]; balance: number;
+      saving?: string; failed?: string; collectedId?: string; claim: (id: string) => void; close: () => void };
 
 interface Command {
   readonly action: () => Promise<CampaignAction>;
   readonly shift?: Shift;
   readonly placement?: BoosterKind;
+  readonly startsAttempt?: boolean;
 }
 
 type CampaignScreen = 'startup' | 'board' | 'pause' | 'menu' | 'wardrobe' | 'end';
@@ -77,6 +81,9 @@ export class CampaignBoot {
   private shop?: BoosterKind;
   private achievementView?: CampaignAchievementView;
   private wardrobeSavePending = false;
+  private wardrobeReturnTo: 'menu' | 'board' = 'menu';
+  private badgeCount = 0;
+  private toastClock?: { id: string; elapsed: number };
   private readonly seenBoosters = new Set<BoosterKind>();
   private readonly freshAchievementIds = new Set<string>();
 
@@ -93,6 +100,7 @@ export class CampaignBoot {
     this.shell.loading('Preparing ' + PUBLIC_TITLE + '…');
     try {
       this.session = await CampaignSession.open(this.store, this.observeSavedAttempt);
+      this.badgeCount = this.session.pendingAchievementIds.length;
     } catch (error) {
       this.shell.error(error instanceof Error ? error.message : 'Campaign storage is unavailable.', () => { void this.run(); });
       return;
@@ -111,7 +119,7 @@ export class CampaignBoot {
     } else this.checkAchievements();
   }
 
-  private async showResume(arrivingPlacement?: CampaignBoardView['arrivingPlacement']): Promise<void> {
+  private async showResume(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement'> = {}): Promise<void> {
     this.shop = undefined;
     const session = this.session!;
     const { resume, progress } = session.snapshot;
@@ -120,7 +128,7 @@ export class CampaignBoot {
     this.clearReward = receipt && { coins: receipt.coins, fresh: false };
     if (resume.kind === 'level') {
       this.screen = 'startup';
-      await this.execute({ action: () => session.start() });
+      await this.execute({ action: () => session.start(), startsAttempt: true });
     } else if (resume.kind === 'complete') {
       this.playback = undefined;
       this.screen = 'end';
@@ -135,19 +143,20 @@ export class CampaignBoot {
         () => { if (this.playback === playback) this.checkAchievements(); },
       );
       this.playback = playback;
-      this.showBoard(arrivingPlacement);
+      this.showBoard(cues);
     }
   }
 
-  private showBoard(arrivingPlacement?: CampaignBoardView['arrivingPlacement']): void {
+  private showBoard(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement'> = {}): void {
     const playback = this.playback!;
     const session = this.session!;
     this.screen = 'board';
     const canAct = () => this.playback === playback && this.canAct('board');
     this.shell.campaignBoard({
       playback,
-      arrivingPlacement,
+      ...cues,
       bowTieEquipped: this.progress!.wardrobe.bowTieEquipped,
+      equipped: this.progress!.wardrobe.equipped,
       controls: () => ({
         busy: this.busy || playback.replaying,
         error: this.pending?.error,
@@ -182,28 +191,18 @@ export class CampaignBoot {
       pause: () => {
         if (!canAct() || this.shop || playback.state.outcome.status !== 'playing') return;
         playback.cancel();
-        this.screen = 'pause';
-        this.shell.campaignPause(
-          () => { if (this.canAct('pause')) this.showBoard(); },
-          () => {
-            if (!this.canAct('pause')) return;
-            this.showBoard();
-            void this.execute({ action: () => session.retryAttempt() });
-          },
-          this.progress!.unlocks.mainMenu ? () => { if (this.canAct('pause')) this.showMenu(); } : undefined,
-        );
-        this.mountAchievements();
+        this.showPause();
       },
       retryAttempt: () => {
         const { outcome, level } = playback.state;
         if (canAct() && (outcome.status === 'retry' || (outcome.status === 'won' && level < WARDROBE_UNLOCK_LEVEL))) {
-          void this.execute({ action: () => session.retryAttempt() });
+          void this.execute({ action: () => session.retryAttempt(), startsAttempt: true });
         }
       },
       retrySave: () => { if (this.playback === playback) void this.retrySave(); },
       advance: () => {
         if (canAct() && playback.state.outcome.status === 'won') {
-          void this.execute({ action: () => session.advance() });
+          void this.execute({ action: () => session.advance(), startsAttempt: true });
         }
       },
       wardrobe: () => {
@@ -223,7 +222,7 @@ export class CampaignBoot {
       if (!this.canAct('menu')) return;
       const { resume } = session.snapshot;
       if (resume.kind === 'attempt' && resume.attempt.state.outcome.status === 'won' && !resume.attempt.clearReceipt) {
-        void this.execute({ action: () => session.advance() });
+        void this.execute({ action: () => session.advance(), startsAttempt: true });
       } else {
         void this.showResume();
       }
@@ -231,10 +230,25 @@ export class CampaignBoot {
     this.mountAchievements();
   }
 
+  private showPause(): void {
+    this.screen = 'pause';
+    this.shell.campaignPause(
+      () => { if (this.canAct('pause')) this.showBoard(); },
+      () => {
+        if (!this.canAct('pause')) return;
+        this.showBoard();
+        void this.execute({ action: () => this.session!.retryAttempt(), startsAttempt: true });
+      },
+      this.progress!.unlocks.mainMenu ? () => { if (this.canAct('pause')) this.showMenu(); } : undefined,
+    );
+    this.mountAchievements();
+  }
+
   private showWardrobe(returnTo: 'board' | 'menu'): void {
     const session = this.session!;
     if (!session.snapshot.progress.unlocks.catWardrobe) return;
     this.screen = 'wardrobe';
+    this.wardrobeReturnTo = returnTo;
     this.wardrobeSavePending = false;
     this.shell.campaignWardrobe(session, () => {
       if (!this.canAct('wardrobe')) return;
@@ -264,64 +278,102 @@ export class CampaignBoot {
 
   private mountAchievements(): void {
     if (!this.shell.campaignAchievements) return;
-    const button: CampaignAchievementView = { kind: 'button', open: () => {
+    const session = this.session!;
+    const pending = session.pendingAchievementIds;
+    for (const id of this.freshAchievementIds) if (!pending.includes(id)) this.freshAchievementIds.delete(id);
+    if (!this.freshAchievementIds.size) this.badgeCount = pending.length;
+    const id = this.freshAchievementIds.values().next().value;
+    const entry = this.active && !this.playback?.replaying && id ? session.achievementBook.find(item => item.id === id) : undefined;
+    const newToast = entry !== undefined && this.toastClock?.id !== entry.id;
+    if (newToast) this.toastClock = { id: entry.id, elapsed: 0 };
+    const button: CampaignAchievementView = { kind: 'button', count: this.badgeCount, open: () => {
       if (this.achievementView !== button || !this.canAct(this.screen)) return;
       this.playback?.cancel();
-      const book: CampaignAchievementView = { kind: 'book', entries: this.session!.achievementBook, close: () => {
-        if (this.active && this.achievementView === book) this.mountAchievements();
-      } };
-      this.presentAchievements(book);
-    } };
+      this.openBook();
+    }, toast: entry && { entry, clock: this.toastClock!, sound: newToast, finished: () => {
+      if (this.achievementView !== button) return;
+      this.freshAchievementIds.delete(entry.id);
+      this.badgeCount = session.pendingAchievementIds.length;
+      this.mountAchievements();
+    } } };
     this.presentAchievements(button);
-    this.checkAchievements();
   }
 
   private checkAchievements(): void {
-    const session = this.session;
-    if (!session || this.achievementView?.kind !== 'button' || !this.canAct(this.screen)) return;
-    const pending = session.pendingAchievementIds;
-    if (!pending.length) return;
-    const entry = session.achievementBook.find(item => item.id === pending[0]);
-    if (entry) {
-      this.playback?.cancel();
-      this.showAchievementReward(entry, pending.length);
-    }
+    if (this.active && this.achievementView?.kind === 'button' && !this.achievementView.toast
+      && this.freshAchievementIds.size && !this.playback?.replaying) this.mountAchievements();
   }
 
-  private showAchievementReward(entry: CampaignAchievementEntry, remaining: number, error?: string): void {
-    const reward: Extract<CampaignAchievementView, { kind: 'reward' }> = { kind: 'reward', entry, remaining, error,
-      fresh: this.freshAchievementIds.delete(entry.id), saving: false, ok: () => {
-      if (this.active && this.achievementView === reward) void this.dismissAchievement(reward);
-    } };
-    this.presentAchievements(reward);
+  private openBook(saving?: string, failed?: string, collectedId?: string): void {
+    const session = this.session!;
+    const book: CampaignAchievementView = { kind: 'book', entries: session.achievementBook,
+      balance: session.snapshot.progress.coinBalance, saving, failed, collectedId, claim: id => {
+        if (this.achievementView !== book || !this.active || saving || (failed && failed !== id)
+          || !session.pendingAchievementIds.includes(id)) return;
+        void this.claimAchievement(id, !!failed);
+      }, close: () => {
+        if (this.achievementView !== book || !this.active || saving) return;
+        if (failed) void this.leaveFailedClaim(failed);
+        else this.mountAchievements();
+      } };
+    this.presentAchievements(book);
   }
 
-  private async dismissAchievement(reward: Extract<CampaignAchievementView, { kind: 'reward' }>): Promise<void> {
+  private async claimAchievement(id: string, retry: boolean): Promise<void> {
     const session = this.session!;
     const before = session.snapshot;
-    this.presentAchievements({ ...reward, saving: true, fresh: false, error: undefined });
+    this.openBook(id);
     let result: CampaignAction;
     try {
-      result = reward.error ? await session.retryPendingSave() : await session.acknowledgeAchievement(reward.entry.id);
-      if (reward.error && result.status === 'not-applicable') result = await session.acknowledgeAchievement(reward.entry.id);
-    } catch (error) {
-      this.showAchievementReward(reward.entry, reward.remaining, error instanceof Error ? error.message : 'Could not save dismissal.');
+      result = retry ? await session.retryPendingSave() : await session.claimAchievement(id);
+      if (retry && result.status === 'not-applicable') result = await session.claimAchievement(id);
+    } catch {
+      this.openBook(undefined, id);
       return;
     }
-    if (result.status === 'stale' || result.status === 'superseded') {
-      // Dismissing from another tab changes only the ledger. Keep the mounted route in that case.
-      if (JSON.stringify(before.resume) === JSON.stringify(result.snapshot.resume)
-        && JSON.stringify(before.progress) === JSON.stringify(result.snapshot.progress)) {
-        this.mountAchievements();
-        return;
+    const snapshot = session.snapshot;
+    this.progress = snapshot.progress;
+    this.badgeCount = session.pendingAchievementIds.length;
+    if ((result.status === 'stale' || result.status === 'superseded')
+      && (JSON.stringify(before.resume) !== JSON.stringify(snapshot.resume) ||
+        JSON.stringify(before.progress.wardrobe) !== JSON.stringify(snapshot.progress.wardrobe))) {
+      await this.restoreAchievementRoute();
+      this.openBook();
+      return;
+    }
+    const pending = session.pendingAchievementIds.includes(id);
+    if (!pending) this.freshAchievementIds.delete(id);
+    // Both results confirm our operation receipt. A stale result can be another tab's claim.
+    const collected = !pending && (result.status === 'saved' || result.status === 'superseded');
+    this.openBook(undefined, pending ? id : undefined, collected ? id : undefined);
+  }
+
+  // An uncertain write belongs to this claim. Leaving its retry screen must never
+  // let the next swipe or purchase accidentally retry that write as its own.
+  private async leaveFailedClaim(id: string): Promise<void> {
+    this.openBook(id);
+    try {
+      this.session = await CampaignSession.open(this.store, this.observeSavedAttempt);
+    } catch {
+      this.openBook(undefined, id);
+      return;
+    }
+    this.badgeCount = this.session.pendingAchievementIds.length;
+    await this.restoreAchievementRoute();
+  }
+
+  private async restoreAchievementRoute(): Promise<void> {
+    const screen = this.screen, shop = this.shop;
+    this.achievementView = undefined;
+    if (screen === 'menu') this.showMenu();
+    else if (screen === 'wardrobe' && this.session!.snapshot.progress.unlocks.catWardrobe) this.showWardrobe(this.wardrobeReturnTo);
+    else {
+      await this.showResume();
+      if (this.playback?.state.outcome.status === 'playing') {
+        if (screen === 'pause') this.showPause();
+        else this.shop = shop;
       }
-      this.achievementView = undefined;
-      if (this.screen === 'menu') this.showMenu();
-      else await this.showResume();
-    } else if (session.pendingAchievementIds.includes(reward.entry.id)) {
-      this.showAchievementReward(reward.entry, reward.remaining,
-        result.status === 'save-failed' ? result.error.message : 'Dismissal could not be saved.');
-    } else this.mountAchievements();
+    }
   }
 
   private async retrySave(): Promise<void> {
@@ -377,12 +429,12 @@ export class CampaignBoot {
       this.notice = CAMPAIGN_BOOSTERS[command.placement].name + ' placed. Match it to activate.';
       const { resume } = result.snapshot;
       const placed = resume.kind === 'attempt' ? resume.attempt.placements?.at(-1) : undefined;
-      await this.showResume(placed);
+      await this.showResume({ arrivingPlacement: placed });
     } else {
       this.playback?.discardReleasedSwipe();
       if (result.status === 'saved' || result.status === 'stale' || result.status === 'superseded') {
         if (result.status !== 'saved') this.notice = 'Campaign updated from another tab.';
-        await this.showResume();
+        await this.showResume({ revealObjectives: result.status === 'saved' && command.startsAttempt });
       }
     }
   }

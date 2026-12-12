@@ -5,6 +5,7 @@ import { attemptCampaignShift, createCampaignAttempt } from '../src/domain';
 import { arrivalPose, BoosterArrivalFx, earnedArrivals } from '../src/presentation/BoosterArrivalFx';
 import { BAUBLE_PERSPECTIVE } from '../src/presentation/BaubleBoardPerspective';
 import { projectTiles } from '../src/presentation/playProjection';
+import type { BoosterKind } from '../src/domain/boosters';
 
 test('earned glints come from the scoring group containing the actual reward cell', () => {
   const state = createCampaignAttempt(3);
@@ -31,33 +32,36 @@ test('earned glints come from the scoring group containing the actual reward cel
 
 const art = { arrivalArt: () => ({ body: Texture.WHITE, star: Texture.WHITE, density: 2.5 }) };
 
-function placementFixture() {
+function placementFixture(kind: BoosterKind = 'bomb') {
   const opening = createCampaignAttempt(8).board;
   const id = opening.cells[35]!;
-  const board = { ...opening, pieces: { ...opening.pieces, [id]: { ...opening.pieces[id], booster: 'bomb' as const, starred: true } } };
+  const board = { ...opening, pieces: { ...opening.pieces, [id]: { ...opening.pieces[id], booster: kind, starred: true } } };
   const tiles = projectTiles({ board });
   const onTrayFlight = vi.fn();
   const onLand = vi.fn();
-  const fx = new BoosterArrivalFx(art, { id, kind: 'bomb' }, undefined, onTrayFlight, onLand);
+  const fx = new BoosterArrivalFx(art, { id, kind }, undefined, onTrayFlight, onLand);
   const parent = new Container();
   const draw = (age: number, reduced = false) => fx.update({ board },tiles,parent,BAUBLE_PERSPECTIVE,reduced,age);
   return { id, board, tiles, fx, parent, draw, onTrayFlight, onLand };
 }
 
-test.each([false, true])('a successful placement sounds once when the hook arrives (reduced = %s)', reduced => {
-  const { fx, draw, onLand } = placementFixture();
-  draw(0, reduced);
-  expect(onLand).toHaveBeenCalledTimes(reduced ? 1 : 0);
-  // The light already arrived and the hero finished rising. The hook has yet to seat.
-  draw(reduced ? 190 : 730, reduced);
-  expect(onLand).toHaveBeenCalledTimes(reduced ? 1 : 0);
-  draw(1, reduced);
-  expect(onLand).toHaveBeenCalledOnce();
-  expect(onLand.mock.calls[0][0]()).toBe(true);
-  draw(900, reduced);
-  expect(onLand.mock.calls[0][0]()).toBe(false);
-  expect(onLand).toHaveBeenCalledOnce();
-  fx.root.destroy({children: true});
+test.each(['bomb', 'crossburst', 'color-sweep'] as const)('a successful %s placement sounds once when its hook arrives in either motion mode', kind => {
+  for (const reduced of [false, true]) {
+    const { id, fx, draw, onLand } = placementFixture(kind);
+    draw(0, reduced);
+    expect(onLand).toHaveBeenCalledTimes(reduced ? 1 : 0);
+    // The light already arrived and the hero finished rising. The hook has yet to seat.
+    draw(reduced ? 190 : 730, reduced);
+    expect(onLand).toHaveBeenCalledTimes(reduced ? 1 : 0);
+    draw(1, reduced);
+    expect(onLand).toHaveBeenCalledOnce();
+    expect(onLand.mock.calls[0].slice(0, 2)).toEqual([id, kind]);
+    expect(onLand.mock.calls[0][2]()).toBe(true);
+    draw(900, reduced);
+    expect(onLand.mock.calls[0][2]()).toBe(false);
+    expect(onLand).toHaveBeenCalledOnce();
+    fx.root.destroy({children: true});
+  }
 });
 
 test('one enlarged foreground stamp holds for 255ms, follows its identity and hands back the board at 850ms', () => {
@@ -144,6 +148,8 @@ test('a later award waits for the active hero and only takes over if its piece s
       const first=fx.update(frame,projectTiles(frame),parent,BAUBLE_PERSPECTIVE,false,400);
       expect(first.find(t=>t.id===survivor)?.alpha).toBe(0);
       expect(first.find(t=>t.id===earned.id)?.alpha).toBe(1);
+      expect(fx.presenting(survivor)).toBe(true);
+      expect(fx.presenting(earned.id)).toBe(false);
       const settled={board:{...after,pieces:{...after.pieces,[survivor]:marked}}};
       const second=fx.update(settled,projectTiles(settled),parent,BAUBLE_PERSPECTIVE,false,600);
       expect(second.find(t=>t.id===survivor)?.alpha).toBe(1);

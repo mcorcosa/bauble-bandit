@@ -118,7 +118,7 @@ export class BoosterArrivalFx {
   constructor(private readonly layer: Pick<PixiCampaignBoardLayer,'arrivalArt'>, placement?: Booster,
     private readonly canPresent: () => boolean = () => true,
     private readonly onTrayFlight?: (column: number) => void,
-    private readonly onLand?: (current: () => boolean) => void) {
+    private readonly onLand?: (id: string, kind: BoosterKind, current: () => boolean) => void) {
     this.current = placement;
     this.root.addChild(this.ink,this.fan,this.hero,this.star);
     this.root.visible = false;
@@ -131,6 +131,11 @@ export class BoosterArrivalFx {
     this.art = undefined;
     this.root.visible = false;
     this.emphasis = 0;
+  }
+
+  presenting(id: string): boolean {
+    // Queued pieces already have a visible board stamp and may be consumed before their turn.
+    return this.current?.id === id;
   }
 
   update(frame: PlayFrame, tiles: readonly TileProjection[], board: Container, projection: BoardProjection,
@@ -243,6 +248,6 @@ export class BoosterArrivalFx {
   private land(arrival: Arrival): void {
     if (this.landed === arrival) return;
     this.landed = arrival;
-    this.onLand?.(() => this.current === arrival && !this.root.destroyed);
+    this.onLand?.(arrival.id, arrival.kind, () => this.current === arrival && !this.root.destroyed);
   }
 }

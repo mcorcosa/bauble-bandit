@@ -96,6 +96,16 @@ The PM’s local audit verified all 200 current winning replays and all 22 earli
 
 Paired local simulations covered Levels 1–200 under current rules, without purchased boosters. Two seeds (621061 and 531802) and 24 trials per level, policy, and seed gave 19,200 attempts per snapshot. On the 22 selected levels, goal-aware wins went from 978/1,056 (92.6%) to 932/1,056 (88.3%) and average moves left on wins went from 5.07 to 4.13. Across all 200 levels, goal-aware wins went from 62.8% to 62.3% and uniform-policy wins went from 11.4% to 10.8%. These rates are simulation proxies. Human feel remains open. The paired results are in `scratch/difficulty-curve-pm/paired-curve-summary.json`.
 
+## 12 December 2026 local campaign result presentation
+
+The owner chose a loss modal with a clear reason and a large **Retry** button, plus the Bandit cat inside both results. The loss shows **Out of moves** or **No matches available** as appropriate. The win keeps its reward and actions. The cat has a mischievous smile on a win and a sad expression on a loss. Each plays a brief pose animation, while reduced motion shows expressive stills. [Art acceptance and provenance](art.md#acceptance-evidence)
+
+On the shared local server at port 5173, the PM independently played a real Level 1 loss, reloaded its modal, and retried the same level. The next attempt won, awarded **26 coins** once, and advanced to Level 2. [Result modal tests](../../tests/campaign-result-modal.test.ts)
+
+## 12 December 2026 local new-attempt objective reveal
+
+After a fresh attempt is saved, its objectives appear in the center and animate into the live HUD slots for color, star, and points goals. The PM independently verified the reveal on a fresh Start, Next Level, and Retry. Resume, reload, and reduced motion skip the reveal. The first swipe works. Phone-width captures and `objectives-preview.gif` are in `scratch/objective-start-pm/`. [Objective reveal source](../../src/presentation/CampaignObjectiveIntro.ts)
+
 ## 7 December 2026 verification through Level 100
 
 All 100 fixed boards have winning replays within their move budgets. The PM independently checked that active and archived definitions and recorded replays for Levels 1–50 were unchanged. The PM validated captured in-progress, settled, and parked Level 50 saves and saved and reloaded all 50 new wins through `CampaignSession`. Rewards, Wardrobe access, and Level 100 results persisted. The production build and 242 campaign tests across seven files passed. The PM accepted local completion. The standalone campaign is live on GitHub Pages from commit `f90df01b62d8422fc515914318b1c7fa36d94984`. [Play Bauble Bandit on GitHub Pages](https://mcorcosa.github.io/bauble-bandit/) · [Published game commit](https://github.com/mcorcosa/bauble-bandit/commit/f90df01b62d8422fc515914318b1c7fa36d94984)

@@ -1,19 +1,22 @@
-import { DEFAULT_COLORS, type CampaignAttempt, type ResolutionEvent } from '../domain';
+import type { CampaignAttempt, ResolutionEvent } from '../domain';
 import type { CampaignPlayback } from '../application/CampaignPlayback';
 import type { GameSound } from './GameSound';
 import type { PlaybackObserver } from '../application/PlaySession';
 import type { BoosterKind } from '../domain/boosters';
+import type { TileProjection } from './playProjection';
 
-// Relative voice gains before the shared master. The ambience has a dedicated loop voice.
+export const campaignMusicGain = .56;
 export const campaignGains = {
-  ambience: .16, glass: .34, blocked: .82, ice: .95, landing: .8,
-  bell: 1, key: 1, lantern: 1, objective: .86, mrrp: .64, retry: .85,
+  glass: .65, blocked: .9, ice: .95,
+  'landing-bell': .68, 'landing-key': .81, 'landing-lantern': .82,
+  bell: .79, key: 1, lantern: .91, objective: .86, win: .40, retry: .90,
+  'idle-chirp': .65, 'idle-meow': .8, 'idle-purr': .8,
 } as const;
-export type CampaignCue = Exclude<keyof typeof campaignGains, 'ambience'>;
-export const campaignAudioIds = [...DEFAULT_COLORS, 'star-collect', ...Object.keys(campaignGains)];
-const activationCue: Record<BoosterKind, CampaignCue> = {
+export type CampaignCue = keyof typeof campaignGains;
+export const campaignAudioIds = Object.keys(campaignGains);
+const activationCue = {
   bomb: 'bell', crossburst: 'key', 'color-sweep': 'lantern',
-};
+} as const satisfies Record<BoosterKind, CampaignCue>;
 
 /** Compare the counts the player actually sees, including delayed collection flights. */
 function completedObjective(previous: CampaignAttempt['goals'], next: CampaignAttempt['goals']): boolean {
@@ -25,10 +28,12 @@ function completedObjective(previous: CampaignAttempt['goals'], next: CampaignAt
 export class CampaignBoardAudio {
   private goals: CampaignAttempt['goals'];
   private awaitingOutcome: boolean;
+  private readonly landed: Set<string>;
   readonly observer: PlaybackObserver;
 
   constructor(private readonly playback: CampaignPlayback, private readonly sound: GameSound,
-    private readonly mounted: () => boolean, onClear: (event: ResolutionEvent) => void) {
+    private readonly mounted: () => boolean, onClear: (event: ResolutionEvent) => void, placementId?: string) {
+    this.landed = new Set(Object.values(playback.state.board.pieces).filter(p => p.booster && p.id !== placementId).map(p => p.id));
     this.goals = playback.state.goals;
     this.awaitingOutcome = playback.state.outcome.status === 'playing';
     let cracked: ResolutionEvent | undefined;
@@ -47,6 +52,23 @@ export class CampaignBoardAudio {
       blocked: (_reaction, current) => sound.blocked(current),
       strikeBeat: (beat, current) => sound.campaignCue(activationCue[beat.blast.kind], current),
     };
+  }
+
+  land(id: string, kind: BoosterKind, current: () => boolean): void {
+    if (this.landed.has(id)) return;
+    this.landed.add(id);
+    this.sound.campaignCue(`landing-${activationCue[kind]}`, () => this.mounted() && current());
+  }
+
+  /** Plain board stamps and refills can touch down without a foreground arrival animation. */
+  visibleLandings(tiles: readonly TileProjection[], spotlight?: { presenting(id: string): boolean }): void {
+    for (const tile of tiles) {
+      if (!tile.booster || this.landed.has(tile.id) || tile.alpha <= 0 || tile.airborne || spotlight?.presenting(tile.id)) continue;
+      this.land(tile.id, tile.booster, () => {
+        const { board, transition } = this.playback.frame;
+        return (transition?.after ?? board).pieces[tile.id]?.booster === tile.booster;
+      });
+    }
   }
 
   display(attempt: CampaignAttempt): void {

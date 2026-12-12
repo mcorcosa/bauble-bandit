@@ -114,6 +114,24 @@ describe('dev level picker', () => {
     expect(createCampaignAttempt(200, CAMPAIGN_BOOSTERS_REVISION).goals).toContainEqual({ kind: 'stars', target: 7, collected: 0 });
   });
 
+  it('opens and closes the regular achievement book on the selected practice attempt', async () => {
+    const { shell } = practice(49);
+    const campaignAchievements = vi.fn<NonNullable<CampaignShell['campaignAchievements']>>();
+    const boot = createPracticeCampaign(49, { ...shell, campaignAchievements }, false, () => true, vi.fn());
+    await boot.run();
+    const board = shell.campaignBoard.mock.lastCall![0];
+    expect(board.controls().coinBalance).toBe(975);
+    const button = campaignAchievements.mock.lastCall![0];
+    if (button.kind !== 'button') throw new Error('Missing practice Achievements button');
+    button.open();
+    const book = campaignAchievements.mock.lastCall![0];
+    if (book.kind !== 'book') throw new Error('Missing practice achievement book');
+    expect(book.entries.find(entry => entry.id === 'level-25')?.earned).toBe(true);
+    book.close();
+    expect(campaignAchievements.mock.lastCall![0].kind).toBe('button');
+    expect(shell.campaignBoard).toHaveBeenCalledTimes(1);
+  });
+
   it('discards the previous boot before its asynchronous view can replace the selected attempt', async () => {
     const old = practice(35);
     const pending = old.boot.run();

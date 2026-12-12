@@ -5,13 +5,14 @@ import type { PlayFrame, PlaySession } from '../application/PlaySession';
 import { SIZE, levelMultiplier, starsRequired } from '../domain';
 import type { BoosterKind } from '../domain/boosters';
 import { tilePopPose } from './TilePopMotion';
-import { tileFallPose } from './TileFallMotion';
+import { fallContact, tileFallPose } from './TileFallMotion';
 
 export const TILE_POOL_SIZE = SIZE * (SIZE + 1); // Board identities plus one line of wrap copies or awards.
 
 export interface TileProjection {
   readonly id: string; readonly color: string; readonly locked: boolean; readonly starred: boolean;
   readonly booster?: BoosterKind;
+  readonly airborne?: boolean;
   readonly x: number; readonly y: number; readonly alpha: number; readonly scale: number;
   readonly stretchX: number; readonly stretchY: number;
   readonly lockAlpha: number;
@@ -84,6 +85,7 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
       const exit = terminalTile(index, id, terminal.elapsed, reduced);
       x += exit.x; y += exit.y; alpha *= exit.alpha; rotation = exit.rotation;
     }
+    let airborne = false;
     let blockedAge: number | undefined;
     if (blocked && blocked.elapsed < BLOCKED_LINE_MS && (blocked.axis === 'row' ? Math.floor(index / SIZE) : index % SIZE) === blocked.index) {
       if (piece.locked) blockedAge = blocked.elapsed;
@@ -113,6 +115,7 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
     }
     const tile = () => ({ id, color: piece.color, locked: !relay && piece.locked === true, starred: !relay && piece.starred === true, x, y, alpha, scale, stretchX, stretchY, rotation, blockedAge,
       ...(piece.booster ? { booster: piece.booster } : {}),
+      ...(airborne ? { airborne } : {}),
       lockAlpha: transition?.event.type === 'lock' && !board.pieces[id].locked && piece.locked ? transition.progress : 1 });
     if (preview && (preview.shift.axis === 'row' ? y : x) === preview.shift.index) {
       if (!reduced) {
@@ -143,6 +146,7 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
         }
         else if (transition.event.type === 'gravity' && Math.floor(target / SIZE) > y) {
           const destination = Math.floor(target / SIZE), pose = tileFallPose(t, destination - y, reduced);
+          airborne = !!piece.booster && !reduced && t < fallContact(destination - y);
           y = destination + pose.y;
           if (!piece.locked) { stretchX = pose.stretchX; stretchY = pose.stretchY; }
           else y -= (1 - pose.stretchY) * .38;
@@ -167,7 +171,8 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
     for (const piece of transition.event.added) counts[positions!.get(piece.id)! % SIZE]++;
     for (const piece of transition.event.added) {
       const i = positions!.get(piece.id)!, pose = tileFallPose(transition.progress, counts[i % SIZE], reduced);
-      tiles.push({ id: piece.id, color: piece.color, locked: piece.locked === true, starred: piece.starred === true, booster: piece.booster, x: i % SIZE,
+      tiles.push({ id: piece.id, color: piece.color, locked: piece.locked === true, starred: piece.starred === true, booster: piece.booster,
+        ...(piece.booster && !reduced && transition.progress < fallContact(counts[i % SIZE]) ? { airborne: true } : {}), x: i % SIZE,
         y: Math.floor(i / SIZE) + pose.y, alpha: pose.alpha, scale: 1, stretchX: pose.stretchX, stretchY: pose.stretchY, rotation: 0, lockAlpha: 1 });
     }
   }

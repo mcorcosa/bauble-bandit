@@ -1,39 +1,28 @@
-import { Assets, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Assets, type Sprite, type Texture } from 'pixi.js';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
-import { CAT_GESTURE_ART, CAT_GESTURE_CLIPS } from './catGestureFrames';
+import { CAT_GESTURE_CLIPS } from './catGestureFrames';
+import { CatPortrait, clipPose, mixPose, REST, type CatTake, type PortraitArt } from './CatPortrait';
+import type { WardrobeAttachments } from './BaubleWardrobeAccessories';
 
-type Take = keyof typeof CAT_GESTURE_CLIPS;
-type GestureFrames = ReadonlyMap<Take, readonly Texture[]>;
-type BowPose = { x: number; y: number; scale: number; rotation: number };
-type Clip = { durations: readonly number[]; reducedFrame: number; bow?: readonly BowPose[] };
-type PlayingClip = {
-  take: Take; reaction: boolean; elapsed: number;
-  recovery?: { from: number; to: number; elapsed: number };
-};
-const CLIPS: Readonly<Record<Take, Clip>> = CAT_GESTURE_CLIPS;
 const IDLES = [
-  { take: 'pocket', wait: 8500 },
-  { take: 'bulb', wait: 10500 },
-  { take: 'doze', wait: 14000 },
+  { take: 'pocket', wait: 8500 }, { take: 'bulb', wait: 10500 }, { take: 'doze', wait: 14000 },
 ] as const;
-const NEUTRAL_BOW: BowPose = { x: 0, y: 0, scale: 1, rotation: 0 };
 const REDUCED_HOLD_MS = 420;
+const HANDOFF_MS = 115;
+const RELEASE_MS = 150;
 export type CatReaction = 'pounce' | 'clamp';
 export type CatActivity = 'quiet' | 'resolving' | 'interrupted';
+export type CatIdle = (typeof IDLES)[number]['take'];
 
-export async function loadCatGestureArt(): Promise<GestureFrames> {
-  const { columns, frameWidth, frameHeight } = CAT_GESTURE_ART;
-  const takes = Object.keys(CLIPS) as Take[];
-  const entries = await Promise.allSettled(takes.map(async name => {
-    const sheet = await Assets.load<Texture>(BAUBLE_ASSETS + 'caught-lights/gestures/' + name + '.webp');
-    const textures = CLIPS[name].durations.map((_, index) => new Texture({
-      label: `campaign-cat-${name}-${index}`,
-      source: sheet.source,
-      frame: new Rectangle(index % columns * frameWidth, Math.floor(index / columns) * frameHeight, frameWidth, frameHeight),
-    }));
-    return [name, textures] as const;
-  }));
-  return new Map(entries.flatMap(result => result.status === 'fulfilled' ? [result.value] : []));
+export async function loadCatGestureArt(): Promise<PortraitArt | undefined> {
+  const load = (name: string) => Assets.load<Texture>(`${BAUBLE_ASSETS}caught-lights/gesture-${name}.webp`);
+  try {
+    const [body, eyes, irises, backing, lids] = await Promise.all(['body', 'eyes', 'irises', 'backing', 'lids'].map(load));
+    return { body, eyes, irises, backing, lids };
+  } catch {
+    // Let the HUD keep the original baked idle if a layer is unavailable.
+    return undefined;
+  }
 }
 
 function frameAt(durations: readonly number[], age: number): number | undefined {
@@ -44,97 +33,154 @@ function frameAt(durations: readonly number[], age: number): number | undefined 
 }
 
 export class CampaignCatGestures {
-  readonly sprite = new Sprite({ label: 'campaign-cat-gesture', visible: false, eventMode: 'none' });
-  private active?: PlayingClip;
+  private readonly portrait: CatPortrait;
+  get sprite() { return this.portrait.body; }
+  get root() { return this.portrait.root; }
+  onIdle?: (take: CatIdle) => () => void;
+  private stopIdle?: () => void;
+  private active?: { take: CatTake; reaction: boolean; elapsed: number; cued: boolean };
   private quiet = 0;
+  private blinkClock = 0;
   private nextIdle = 0;
-  private readonly rest?: { x: number; y: number; scaleX: number; scaleY: number; angle: number };
-  private lastBow = NEUTRAL_BOW;
+  private pose = REST;
+  private startPose = REST;
+  private recovering?: number;
+  private winning = false;
+  private accessories?: WardrobeAttachments;
+  private settleAge = 0;
+  private settling = false;
+  winSmile = 0;
 
-  constructor(private readonly art: GestureFrames, private readonly bow?: Sprite, private readonly stageScale = { x: 1, y: 1 }) {
-    if (bow) this.rest = { x: bow.x, y: bow.y, scaleX: bow.scale.x, scaleY: bow.scale.y, angle: bow.rotation };
+  constructor(art: PortraitArt, bow?: Sprite, stageScale = { x: 1, y: 1 }) {
+    this.portrait = new CatPortrait(art, bow, stageScale);
+    this.sprite.visible = false;
+  }
+
+  private start(take: CatTake, reaction: boolean, elapsed = 0) {
+    this.endIdle();
+    this.startPose = this.pose;
+    this.active = { take, reaction, elapsed, cued: false };
+    this.recovering = undefined;
+    this.quiet = 0;
+    this.settling = false;
+  }
+
+  set wardrobe(view: WardrobeAttachments | undefined) {
+    this.accessories = view;
+    this.portrait.wardrobe = view;
   }
 
   react(reaction: CatReaction, column = 3): void {
-    let take: Take = reaction;
-    if (reaction === 'pounce') {
-      // The neutral head is above columns four and five in the portrait.
-      if (column < 3 && this.art.has('pounce-left')) take = 'pounce-left';
-      if (column >= 5 && this.art.has('pounce-right')) take = 'pounce-right';
-    }
-    this.active = { take, reaction: true, elapsed: 0 };
-    this.quiet = 0;
+    const take = reaction === 'clamp' ? reaction : column < 3 ? 'pounce-left' : column >= 5 ? 'pounce-right' : 'pounce';
+    this.start(take, true);
+  }
+
+  interruptIdle(reduced: boolean): void {
+    if (!this.active?.reaction) this.update(0, reduced, 'interrupted');
   }
 
   update(deltaMS: number, reduced: boolean, activity: CatActivity, winAge?: number): void {
-    const delta = Math.max(0, Math.min(100, deltaMS));
+    const delta = Math.min(100, Math.max(0, deltaMS));
+    if (this.settling) this.settleAge += delta;
+    this.updatePose(delta, reduced, activity, winAge);
+    this.accessories?.update(winAge ?? (this.settling ? this.settleAge : 0), reduced, winAge === undefined ? 'settle' : 'win');
+  }
+
+  private updatePose(delta: number, reduced: boolean, activity: CatActivity, winAge?: number): void {
     if (winAge !== undefined) {
-      this.reset();
-      if (!reduced && this.show('innocent', frameAt(CLIPS.innocent.durations, winAge))) return;
-    } else if (this.active?.recovery || activity === 'interrupted' || (!this.active?.reaction && (activity !== 'quiet' || reduced))) {
-      if (!reduced && this.active && this.recover(this.active, delta)) return;
-      this.reset();
-    } else {
-      if (this.active) this.active.elapsed += delta;
-      else {
-        this.quiet += delta;
-        const idle = IDLES[this.nextIdle];
-        if (this.quiet >= idle.wait) {
-          this.active = { take: idle.take, reaction: false, elapsed: this.quiet - idle.wait };
-          this.nextIdle = (this.nextIdle + 1) % IDLES.length;
-          this.quiet = 0;
-        }
+      if (!this.winning) this.start('innocent', true);
+      this.winning = true;
+      this.winSmile = Math.min(1, Math.max(0, (winAge - 790) / 190));
+      if (!reduced && this.play('innocent', winAge, false)) return;
+      this.rest();
+      return;
+    }
+    this.winning = false;
+    this.winSmile = 0;
+    const cancelIdle = !this.active?.reaction && (activity !== 'quiet' || reduced);
+    if (this.recovering !== undefined || activity === 'interrupted' || cancelIdle) {
+      this.release(delta, reduced);
+      return;
+    }
+    if (!this.active) {
+      this.quiet += delta;
+      const idle = IDLES[this.nextIdle];
+      if (this.quiet >= idle.wait) {
+        this.start(idle.take, false, this.quiet - idle.wait);
+        this.nextIdle = (this.nextIdle + 1) % IDLES.length;
+      } else {
+        this.blinkClock = (this.blinkClock + delta) % 7600;
+        const blink = (this.blinkClock - 2200) / 310;
+        if (blink > 0 && blink < 1) this.draw({ ...REST, lids: 1.18 * Math.sin(Math.PI * blink) ** 2 }, 'campaign-cat-blink');
+        else this.rest();
+        return;
       }
-      if (this.active) {
-        const { take, elapsed } = this.active;
-        const clip = CLIPS[take];
-        const frame = reduced ? (elapsed < REDUCED_HOLD_MS ? clip.reducedFrame : undefined) : frameAt(clip.durations, elapsed);
-        if (this.show(take, frame)) return;
-        this.reset();
+    } else this.active.elapsed += delta;
+    const active = this.active!;
+    if (this.play(active.take, active.elapsed, reduced)) return;
+    this.rest();
+    this.quiet = this.blinkClock = 0;
+  }
+
+  private release(delta: number, reduced: boolean) {
+    this.endIdle();
+    this.quiet = this.blinkClock = 0;
+    if (!reduced && this.sprite.visible) {
+      if (this.recovering === undefined) {
+        this.recovering = 0;
+        this.startPose = this.pose;
+        this.beginSettle();
+      }
+      this.recovering += delta;
+      const t = Math.min(1, this.recovering / RELEASE_MS);
+      if (t < 1) {
+        this.draw(mixPose(this.startPose, REST, t*t*(3-2*t)), this.sprite.texture.label ?? 'campaign-cat-release');
+        return;
       }
     }
-    this.sprite.visible = false;
-    this.dress(NEUTRAL_BOW);
+    this.rest();
   }
 
-  // Input takes effect immediately. Finish the visible movement over a few
-  // frames so a paw holding the ornament doesn't teleport back to the floor.
-  private recover(active: PlayingClip, delta: number): boolean {
-    if (!this.sprite.visible) return false;
-    const clip = CLIPS[active.take];
-    if (!active.recovery) {
-      const from = frameAt(clip.durations, active.elapsed) ?? 0;
-      const to = from < clip.reducedFrame ? 0 : clip.durations.length - 1;
-      active.recovery = { from, to, elapsed: 0 };
-    }
-    const recovery = active.recovery;
-    recovery.elapsed += delta;
-    const duration = Math.min(150, Math.abs(recovery.to - recovery.from) * 32);
-    if (recovery.elapsed >= duration) return false;
-    const index = Math.round(recovery.from + (recovery.to - recovery.from) * recovery.elapsed / duration);
-    return this.show(active.take, index);
-  }
-
-  private reset(): void {
-    this.active = undefined;
-    this.quiet = 0;
-  }
-
-  private show(take: Take, index: number | undefined): boolean {
+  private play(take: CatTake, age: number, reduced: boolean) {
+    const clip = CAT_GESTURE_CLIPS[take];
+    const index = reduced ? (age < REDUCED_HOLD_MS ? clip.reducedFrame : undefined) : frameAt(clip.durations, age);
     if (index === undefined) return false;
-    const frame = this.art.get(take)?.[index];
-    if (!frame) return false;
-    this.sprite.texture = frame;
-    this.sprite.visible = true;
-    this.dress(CLIPS[take].bow?.[index] ?? NEUTRAL_BOW);
+    if (index > clip.reducedFrame && !this.settling) this.beginSettle();
+    const target = clipPose(take, age, reduced);
+    const t = reduced ? 1 : Math.min(1, age / HANDOFF_MS);
+    this.draw(t === 1 ? target : mixPose(this.startPose, target, t*t*(3-2*t)), `campaign-cat-${take}-${index}`);
+    if (this.active && (take === 'pocket' || take === 'bulb' || take === 'doze')) {
+      if (index === clip.reducedFrame && !this.active.cued) {
+        this.active.cued = true;
+        this.stopIdle = this.onIdle?.(take);
+      } else if (take === 'doze' && index > clip.reducedFrame) this.endIdle();
+    }
     return true;
   }
 
-  private dress(pose: BowPose): void {
-    if (!this.bow || !this.rest || pose === this.lastBow) return;
-    this.lastBow = pose;
-    this.bow.position.set(this.rest.x + pose.x * this.stageScale.x, this.rest.y + pose.y * this.stageScale.y);
-    this.bow.scale.set(this.rest.scaleX * pose.scale, this.rest.scaleY * pose.scale);
-    this.bow.rotation = this.rest.angle + pose.rotation;
+  private draw(pose: typeof REST, label: string) {
+    this.pose = pose;
+    this.root.visible = this.sprite.visible = true;
+    this.sprite.texture.label = label;
+    this.portrait.draw(pose);
+  }
+
+  private rest() {
+    this.endIdle();
+    if (this.sprite.visible) this.portrait.draw(REST);
+    this.root.visible = this.sprite.visible = false;
+    this.pose = REST;
+    this.active = undefined;
+    this.recovering = undefined;
+  }
+
+  private endIdle() {
+    this.stopIdle?.();
+    this.stopIdle = undefined;
+  }
+
+  private beginSettle() {
+    this.settleAge = 0;
+    this.settling = true;
   }
 }

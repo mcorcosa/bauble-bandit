@@ -1,11 +1,13 @@
 const smooth = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t * t * t * (t * (t * 6 - 15) + 10); };
 
+export const fallContact = (distance: number) => .64 + Math.min(6, distance) / 60;
+
 /** Accelerating fall followed by compression, a tiny rebound and a planted settle. */
 export function tileFallPose(progress: number, distance: number, reduced = false) {
   const t = Math.max(0, Math.min(1, progress)), drop = Math.max(0, distance);
   if (reduced) return { y: 0, stretchX: 1, stretchY: 1, alpha: t };
   if (!drop || t >= 1) return { y: 0, stretchX: 1, stretchY: 1, alpha: 1 };
-  const contact = .64 + Math.min(6, drop) / 60;
+  const contact = fallContact(drop);
   let y = 0, stretchX = 1, stretchY = 1;
   if (t < contact) {
     const fall = t / contact;

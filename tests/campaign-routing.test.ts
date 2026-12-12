@@ -15,6 +15,8 @@ const column = (index: number, offset: number): Shift => ({ axis: 'column', inde
 
 const legacySaveDefaults = { version: 2, levelDefinitionVersion: 1, attemptCosmeticWrites: 0,
   wardrobe: { bowTieOwned: false, bowTieEquipped: false } };
+const wornBowSave = { purchases: [{ id: 'red-bow-tie', paid: 100 }], equipped: { neck: 'red-bow-tie' } };
+const wornBowSnapshot = { owned: ['red-bow-tie'], equipped: { neck: 'red-bow-tie' }, bowTieOwned: true, bowTieEquipped: true };
 
 function fixture(initial = emptyCampaignSave()) {
   let saved = initial;
@@ -53,6 +55,29 @@ function swipe(view: ReturnType<ReturnType<typeof fixture>['board']>, shift: Shi
   view.playback.end(1);
 }
 
+test('only the newly committed attempt receives the objective cue after recovery, retry and advance', async () => {
+  const f = fixture();
+  const commit = f.store.commit.getMockImplementation()!;
+  f.store.commit.mockImplementationOnce(async (...args) => { await commit(...args); throw Error('Receipt lost'); });
+  await f.boot.run();
+  expect(f.shell.campaignBoard).not.toHaveBeenCalled();
+  f.shell.error.mock.lastCall![1]();
+  await vi.waitFor(() => expect(f.board().revealObjectives).toBe(true));
+  f.board().pause();
+  f.shell.campaignPause.mock.lastCall![0]();
+  expect(f.board().revealObjectives).toBeFalsy();
+  f.board().pause();
+  f.shell.campaignPause.mock.lastCall![1]();
+  await vi.waitFor(() => expect(f.board().revealObjectives).toBe(true));
+  await settle(f.board(), row(2, 1));
+  f.board().advance();
+  await vi.waitFor(() => expect(f.board().playback.state.level).toBe(2));
+  expect(f.board().revealObjectives).toBe(true);
+  const reopened = f.makeShell();
+  await new CampaignBoot(f.store, reopened).run();
+  expect(reopened.campaignBoard.mock.lastCall![0].revealObjectives).toBeFalsy();
+});
+
 test.each(['coins', 'stock'] as const)('presents the hook only on the confirmed %s placement, including after a lost save acknowledgement', async payment => {
   const state = createCampaignAttempt(8);
   const stock = { bomb: 1, crossburst: 0, 'color-sweep': 0 };
@@ -76,6 +101,7 @@ test.each(['coins', 'stock'] as const)('presents the hook only on the confirmed 
   expect(f.board()).toBe(view);
   view.retrySave();
   await vi.waitFor(() => expect(f.board().arrivingPlacement?.kind).toBe('bomb'));
+  expect(f.board().revealObjectives).toBeFalsy();
   f.board().pause();
   f.shell.campaignPause.mock.lastCall![0]();
   expect(f.board().arrivingPlacement).toBeUndefined();
@@ -383,13 +409,13 @@ test('opens the awarded Wardrobe from the settled L5 clear and preserves menu, c
   expect(view.controls().unlocked).toBe(false);
   swipe(view, levelFive.at(-1)!);
   await vi.waitFor(() => expect(view.playback.replaying).toBe(true));
-  expect(view.controls().coinBalance).toBe(184);
+  expect(view.controls().coinBalance).toBe(172);
   expect(view.controls().unlocked).toBe(false);
   expect(view.controls().clearReward).toBeUndefined();
   view.wardrobe();
   expect(f.shell.campaignWardrobe).not.toHaveBeenCalled();
   view.playback.update(20_000);
-  expect(view.controls()).toMatchObject({ unlocked: true, coinBalance: 184, clearReward: { coins: 41, fresh: true } });
+  expect(view.controls()).toMatchObject({ unlocked: true, coinBalance: 172, clearReward: { coins: 41, fresh: true } });
 
   view.wardrobe();
   const [wardrobeSession, back] = f.shell.campaignWardrobe.mock.lastCall!;
@@ -404,7 +430,7 @@ test('opens the awarded Wardrobe from the settled L5 clear and preserves menu, c
   const reloaded = fixture(await f.store.read());
   await reloaded.boot.run();
   const [progress, resume] = reloaded.shell.campaignMenu.mock.lastCall!;
-  expect(progress).toMatchObject({ nextLevel: 6, coinBalance: 84, wardrobe: { bowTieOwned: true, bowTieEquipped: true } });
+  expect(progress).toMatchObject({ nextLevel: 6, coinBalance: 72, wardrobe: { bowTieOwned: true, bowTieEquipped: true } });
   resume();
   expect(reloaded.board().playback.state).toEqual(wonAttempt?.state);
   expect(reloaded.board().controls().clearReward).toEqual({ coins: 41, fresh: false });
@@ -414,7 +440,7 @@ test('opens the awarded Wardrobe from the settled L5 clear and preserves menu, c
 
   f.board().advance();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(6)));
-  expect(f.board().controls()).toMatchObject({ unlocked: true, coinBalance: 84 });
+  expect(f.board().controls()).toMatchObject({ unlocked: true, coinBalance: 72 });
   expect(await f.store.read()).toEqual(await reloaded.store.read());
 });
 
@@ -437,7 +463,7 @@ test('opens a parked V2 continuation, retries a failed Level 6 board, and advanc
     row(1, 1), row(1, -1), column(3, 1), column(1, 1), column(1, 1), row(3, -1),
   ]) await settle(view, shift);
   expect(view.playback.state.outcome).toEqual({ status: 'retry', reason: 'out-of-moves' });
-  expect(view.controls()).toMatchObject({ coinBalance: 16, clearReward: undefined });
+  expect(view.controls()).toMatchObject({ coinBalance: 0, clearReward: undefined });
   view.retryAttempt();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(opening));
   expect((await f.store.read()).attempt!.id).toBeGreaterThan(openingId);
@@ -445,10 +471,10 @@ test('opens a parked V2 continuation, retries a failed Level 6 board, and advanc
   await settle(f.board(), moves[0]);
   expect(f.board().playback.state).toEqual(attemptCampaignShift(opening, moves[0]).state);
   for (const shift of moves.slice(1)) await settle(f.board(), shift);
-  expect(f.board().controls()).toMatchObject({ coinBalance: 81, unlocked: true });
+  expect(f.board().controls()).toMatchObject({ coinBalance: 57, unlocked: true });
   f.board().advance();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(7)));
-  expect(await f.store.read()).toMatchObject({ clearedThrough: 6, wardrobe });
+  expect(await f.store.read()).toMatchObject({ clearedThrough: 6, wardrobe: wornBowSave });
 });
 
 test('a later returner sees the first surviving booster cue once across a retry', async () => {
@@ -501,31 +527,31 @@ test('returns from Level 49 to the menu, reloads the exact attempt, and advances
   await settle(board(), moves49[1]);
   expect(board().playback.state).toEqual(expected.state);
   for (const shift of moves49.slice(2)) await settle(board(), shift);
-  expect(board().controls().coinBalance).toBe(936);
+  expect(board().controls().coinBalance).toBe(909);
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(50)));
   for (const shift of replays[49].moves as readonly Shift[]) await settle(board(), shift);
-  expect(board().controls().coinBalance).toBe(1020);
+  expect(board().controls().coinBalance).toBe(976);
   board().wardrobe();
   const [wardrobeSession, back] = reopened.campaignWardrobe.mock.lastCall!;
-  expect(wardrobeSession.snapshot.progress.wardrobe).toEqual(wardrobe);
+  expect(wardrobeSession.snapshot.progress.wardrobe).toEqual(wornBowSnapshot);
   back();
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(51)));
-  expect(board().controls().coinBalance).toBe(1020);
+  expect(board().controls().coinBalance).toBe(976);
 }, 15_000);
 
 test.each(['settled50', 'parked50'] as const)('Continue opens Level 51 from captured %s with Wardrobe intact', async key => {
   const f = fixture(decodeCampaignSave(preExpansion[key]));
   await f.boot.run();
   const [progress, resume, openWardrobe] = f.shell.campaignMenu.mock.lastCall!;
-  expect(progress).toMatchObject({ clearedThrough: 50, nextLevel: 51, coinBalance: 930, wardrobe: preExpansion[key].wardrobe });
+  expect(progress).toMatchObject({ clearedThrough: 50, nextLevel: 51, coinBalance: 900, wardrobe: preExpansion[key].wardrobe });
   expect(f.store.commit).not.toHaveBeenCalled();
   openWardrobe();
   f.shell.campaignWardrobe.mock.lastCall![1]();
   resume();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(51)));
-  expect(await f.store.read()).toMatchObject({ clearedThrough: 50, wardrobe: preExpansion[key].wardrobe });
+  expect(await f.store.read()).toMatchObject({ clearedThrough: 50, wardrobe: wornBowSave });
 });
 
 test('a current Level 100 win opens Level 101 after the first-clear reward and preserves Wardrobe', async () => {
@@ -539,19 +565,19 @@ test('a current Level 100 win opens Level 101 after the first-clear reward and p
   await f.boot.run();
   reopened.campaignMenu.mock.lastCall![1]();
   for (const shift of replays[98].moves as readonly Shift[]) await settle(board(), shift);
-  expect(board().controls().coinBalance).toBe(2012);
+  expect(board().controls().coinBalance).toBe(1935);
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(100)));
   for (const shift of replays[99].moves as readonly Shift[]) await settle(board(), shift);
-  expect(board().controls()).toMatchObject({ coinBalance: 2132, clearReward: { coins: 76, fresh: true } });
+  expect(board().controls()).toMatchObject({ coinBalance: 2011, clearReward: { coins: 76, fresh: true } });
   const beforeResults = f.makeShell();
   await new CampaignBoot(f.store, beforeResults).run();
   beforeResults.campaignMenu.mock.lastCall![1]();
   expect(beforeResults.campaignBoard.mock.lastCall![0].controls().clearReward).toEqual({ coins: 76, fresh: false });
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(101)));
-  expect(board().controls().coinBalance).toBe(2132);
-  expect(await f.store.read()).toMatchObject({ clearedThrough: 100, wardrobe });
+  expect(board().controls().coinBalance).toBe(2011);
+  expect(await f.store.read()).toMatchObject({ clearedThrough: 100, wardrobe: wornBowSave });
 }, 15_000);
 
 test.each(['won100', 'completed100'] as const)('archived Level 100 %s continues to Level 101 with its save intact', async key => {
@@ -559,7 +585,7 @@ test.each(['won100', 'completed100'] as const)('archived Level 100 %s continues 
   const f = fixture(archived);
   await f.boot.run();
   const [progress, resume] = f.shell.campaignMenu.mock.lastCall!;
-  expect(progress).toMatchObject({ clearedThrough: 100, coinBalance: 1980, nextLevel: 101, wardrobe: archived.wardrobe });
+  expect(progress).toMatchObject({ clearedThrough: 100, coinBalance: 1900, nextLevel: 101, wardrobe: wornBowSnapshot });
   expect(f.store.commit).not.toHaveBeenCalled();
   resume();
   const opening = createCampaignAttempt(101);
@@ -598,7 +624,7 @@ test('Levels 199 and 200 lead to durable results with Wardrobe', async () => {
   await vi.waitFor(() => expect(reopened.campaignEnd).toHaveBeenCalledOnce());
 
   const completed = await f.store.read();
-  expect(completed).toMatchObject({ clearedThrough: 200, attempt: null, wardrobe });
+  expect(completed).toMatchObject({ clearedThrough: 200, attempt: null, wardrobe: wornBowSave });
   reopened.campaignEnd.mock.lastCall![0]();
   expect(reopened.campaignMenu.mock.lastCall![0]).toMatchObject({ coinBalance, nextLevel: null });
   reopened.campaignMenu.mock.lastCall![1]();

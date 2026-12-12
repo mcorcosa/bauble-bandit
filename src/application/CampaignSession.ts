@@ -6,11 +6,12 @@ import { campaignAttemptRevision, campaignDefinition, LEGACY_CAMPAIGN_REVISION }
 import type { CampaignStore } from '../platform/CampaignSave';
 import { BOOSTER_KINDS, CAMPAIGN_BOOSTERS, placeRandomBooster, type BoosterKind } from '../domain/boosters';
 import {
-  asCampaignSaveError, awardCampaignAchievements, boosterCoinsSpent, EMPTY_BOOSTER_STOCK, BOW_TIE_COST, campaignAchievementBook, campaignProgress, campaignResume,
-  type CampaignProgress, type CampaignResume, type CampaignSave, type CampaignSaveError, type CampaignWardrobeState,
+  asCampaignSaveError, awardCampaignAchievements, boosterCoinsSpent, EMPTY_BOOSTER_STOCK, campaignAchievementBook, campaignProgress, campaignResume,
+  type CampaignAchievementBookEntry, type CampaignProgress, type CampaignResume, type CampaignSave, type CampaignSaveError, type SavedWardrobe,
 } from './CampaignProgress';
+import { wardrobeItem, type WardrobeItemId } from './CampaignWardrobeCatalog';
 import { campaignClearReward } from './CampaignReward';
-import { achievementMoveMetrics, mergeAchievementMetrics, type CampaignAchievementEntry } from './CampaignAchievements';
+import { achievementMoveMetrics, mergeAchievementMetrics } from './CampaignAchievements';
 
 export interface CampaignSnapshot {
   readonly revision: number;
@@ -58,7 +59,7 @@ export class CampaignSession {
     return this.snapshotOf(this.save);
   }
 
-  get achievementBook(): readonly CampaignAchievementEntry[] {
+  get achievementBook(): readonly CampaignAchievementBookEntry[] {
     return campaignAchievementBook(this.save);
   }
 
@@ -66,7 +67,7 @@ export class CampaignSession {
     return [...this.save.achievements.pending];
   }
 
-  async acknowledgeAchievement(id: string): Promise<CampaignAction> {
+  async claimAchievement(id: string): Promise<CampaignAction> {
     const blocked = this.blockedAction();
     if (blocked) return blocked;
     const ledger = this.save.achievements;
@@ -178,24 +179,39 @@ export class CampaignSession {
   }
 
   /** Buying spends the reward balance once. The item can be equipped separately. */
-  async buyBowTie(): Promise<CampaignAction> {
+  async buyWardrobeItem(id: WardrobeItemId): Promise<CampaignAction> {
     const blocked = this.blockedAction();
     if (blocked) return blocked;
-    const { wardrobe, coinBalance, unlocks } = campaignProgress(this.save);
+    const { coinBalance, unlocks } = campaignProgress(this.save);
     if (!unlocks.catWardrobe) return { status: 'wardrobe-locked' };
-    if (wardrobe.bowTieOwned) return { status: 'not-applicable' };
-    if (coinBalance < BOW_TIE_COST) return { status: 'insufficient-coins' };
-    return this.writeWardrobe({ bowTieOwned: true, bowTieEquipped: false });
+    const item = wardrobeItem(id);
+    const wardrobe = this.save.wardrobe;
+    if (!item || wardrobe.purchases.some(purchase => purchase.id === id)) return { status: 'not-applicable' };
+    if (coinBalance < item.cost) return { status: 'insufficient-coins' };
+    return this.writeWardrobe({ ...wardrobe, purchases: [...wardrobe.purchases, { id, paid: item.cost }] });
   }
 
-  async setBowTieEquipped(equipped: boolean): Promise<CampaignAction> {
+  async setWardrobeItemEquipped(id: WardrobeItemId, equipped: boolean): Promise<CampaignAction> {
     const blocked = this.blockedAction();
     if (blocked) return blocked;
     const { wardrobe, unlocks } = campaignProgress(this.save);
     if (!unlocks.catWardrobe) return { status: 'wardrobe-locked' };
-    if (!wardrobe.bowTieOwned) return { status: 'wardrobe-unowned' };
-    if (wardrobe.bowTieEquipped === equipped) return { status: 'not-applicable' };
-    return this.writeWardrobe({ ...wardrobe, bowTieEquipped: equipped });
+    const item = wardrobeItem(id);
+    if (!item) return { status: 'not-applicable' };
+    if (!wardrobe.owned.includes(id)) return { status: 'wardrobe-unowned' };
+    if ((wardrobe.equipped[item.slot] === id) === equipped) return { status: 'not-applicable' };
+    const loadout = { ...wardrobe.equipped };
+    if (equipped) loadout[item.slot] = id;
+    else delete loadout[item.slot];
+    return this.writeWardrobe({ ...this.save.wardrobe, equipped: loadout });
+  }
+
+  buyBowTie(): Promise<CampaignAction> {
+    return this.buyWardrobeItem('red-bow-tie');
+  }
+
+  setBowTieEquipped(equipped: boolean): Promise<CampaignAction> {
+    return this.setWardrobeItemEquipped('red-bow-tie', equipped);
   }
 
   /** Reuses the same revision, operation ID and settled result after an uncertain write. */
@@ -245,7 +261,7 @@ export class CampaignSession {
     }));
   }
 
-  private writeWardrobe(wardrobe: CampaignWardrobeState): Promise<CampaignAction> {
+  private writeWardrobe(wardrobe: SavedWardrobe): Promise<CampaignAction> {
     return this.write({
       ...this.save,
       revision: this.save.revision + 1,

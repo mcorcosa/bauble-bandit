@@ -171,6 +171,6 @@ test('cat render failure latches fallback and the HUD retains its tree, logo, go
   expect(cat.visible).toBe(true); expect(fallback.visible).toBe(false);
   hud.updateMascot(16, true, false);
   expect(cat.visible).toBe(false); expect(fallback.visible).toBe(true);
-  expect(hud.root.getChildByLabel('campaign-level') as Text).toHaveProperty('text', 'Level 1');
+  expect(hud.root.getChildByLabel('campaign-level') as Text).toHaveProperty('text', '1');
   hud.root.destroy({ children: true }); layer.destroy(); source.destroy();
 });

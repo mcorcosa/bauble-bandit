@@ -1,7 +1,7 @@
-import { Application } from 'pixi.js';
+import { AccessibilitySystem, accessibilityTarget, Application, Container, extensions } from 'pixi.js';
 import { bindBrowserLifecycle } from '../src/application/browserLifecycle';
 import { CampaignBoot, type CampaignShell } from '../src/application/CampaignBoot';
-import { emptyCampaignSave, type CampaignSave } from '../src/application/CampaignProgress';
+import { awardCampaignAchievements, emptyCampaignSave, type CampaignSave } from '../src/application/CampaignProgress';
 import { CAMPAIGN_LEVELS, createCampaignAttempt, type CampaignLevelId } from '../src/domain';
 import { campaignAttemptRevision, LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import type { CampaignStore } from '../src/platform/CampaignSave';
@@ -30,11 +30,13 @@ export function createPracticeCampaign(
   const state = createCampaignAttempt(level);
   const revision = campaignAttemptRevision(state);
   // Simulate the consecutive clears before the selected level for production unlocks and win controls.
-  let save: CampaignSave = {
+  let save: CampaignSave = awardCampaignAchievements({
     ...emptyCampaignSave(), clearedThrough: (level - 1) as CampaignSave['clearedThrough'],
     revision: 1, levelDefinitionVersion: revision,
     attempt: { id: 1, state, ...(revision !== LEGACY_CAMPAIGN_REVISION ? { shifts: [] } : {}) },
-  };
+  });
+  // The earlier level milestones belong to the simulated history, before this practice board.
+  save = { ...save, achievements: { ...save.achievements, pending: [] } };
   const store: CampaignStore = {
     async read() { return structuredClone(save); },
     async commit(expectedRevision, _operationId, next) {
@@ -55,6 +57,7 @@ export function createPracticeCampaign(
     campaignPause: present(shell.campaignPause.bind(shell)),
     campaignWardrobe: present(shell.campaignWardrobe.bind(shell)),
     campaignEnd: present(shell.campaignEnd.bind(shell)),
+    campaignAchievements: shell.campaignAchievements && present(shell.campaignAchievements.bind(shell)),
     campaignMenu: present<Parameters<CampaignShell['campaignMenu']>>((progress, resume, wardrobe) => {
       if (opening) resume();
       else shell.campaignMenu(progress, resume, wardrobe);
@@ -68,6 +71,8 @@ export function createPracticeCampaign(
 }
 
 async function createPracticeBoard(canvas: HTMLCanvasElement, host: HTMLElement) {
+  extensions.add(AccessibilitySystem);
+  extensions.mixin(Container, accessibilityTarget);
   const app = new Application();
   await app.init({ canvas, resizeTo: host, background: BANDIT_PAPER, antialias: true, autoDensity: true,
     resolution: Math.min(window.devicePixelRatio || 1, 2) });

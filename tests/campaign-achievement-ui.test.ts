@@ -1,4 +1,4 @@
-import { CanvasTextMetrics, Text, type Container } from 'pixi.js';
+import { CanvasTextMetrics, Container, Rectangle, Text } from 'pixi.js';
 import { expect, test, vi } from 'vitest';
 import { CampaignBoot, type CampaignAchievementView, type CampaignShell } from '../src/application/CampaignBoot';
 import { achievementBook } from '../src/application/CampaignAchievements';
@@ -71,7 +71,7 @@ test('preserves the Level 1 board, purchase dialog and pause route while the cat
   expect(f.store.commit).toHaveBeenCalledOnce();
 });
 
-test('gives every award its own paid notice after a terminal swipe and its final celebration', async () => {
+test('queues transient unlocks after terminal playback and pays only a manually committed claim', async () => {
   const moves = replays[2].moves as Shift[];
   const state = moves.slice(0, -1).reduce((s, move) => attemptCampaignShift(s, move).state, createCampaignAttempt(3));
   const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: 2, revision: 10 + moves.length - 1,
@@ -93,84 +93,222 @@ test('gives every award its own paid notice after a terminal swipe and its final
   expect(f.view('button')).toBeDefined();
   finishCelebration = true;
   board.playback.update(16);
-  const paid = await f.store.read();
+  const won = await f.store.read();
   const ids = ['group-5', 'follow-ups-1', 'follow-ups-2'];
-  expect(paid.achievements.pending).toEqual(ids);
+  expect(won.achievements.pending).toEqual(ids);
+  expect(f.view('button').count).toBe(0);
+  for (const id of ids) {
+    const toast = f.view('button').toast!;
+    expect(toast.entry).toMatchObject({id, claimed: false, earned: true});
+    toast.finished();
+    expect(f.view('button').count).toBe(3);
+  }
+  expect(f.view('button').toast).toBeUndefined();
+  const balance = campaignProgress(won).coinBalance;
+  expect(board.controls().coinBalance).toBe(balance);
+  f.view('button').open();
   const commit = f.store.commit.getMockImplementation()!;
   f.store.commit.mockImplementationOnce(async (...args) => {
     await commit(...args);
-    throw Error('Lost dismissal receipt');
+    throw Error('Lost claim receipt');
   });
-  const first = f.view('reward');
-  expect(first).toMatchObject({ fresh: true, remaining: 3, entry: { id: ids[0], earned: true, coins: 2 } });
-  first.ok();
-  first.ok();
-  expect(f.view('reward').saving).toBe(true);
-  expect(f.view('reward').fresh).toBe(false);
-  board.advance();
-  await vi.waitFor(() => expect(f.view('reward').error).toBeTruthy());
-  expect(f.view('reward').fresh).toBe(false);
-  f.view('reward').ok();
-  await vi.waitFor(() => expect(f.view('reward').entry.id).toBe(ids[1]));
-  for (const [i, id] of ids.slice(1).entries()) {
-    const reward = f.view('reward');
-    expect(reward).toMatchObject({ fresh: true, remaining: 2 - i, entry: { id } });
-    reward.ok();
-    await vi.waitFor(() => expect(f.shell.campaignAchievements.mock.lastCall![0]).not.toMatchObject({ entry: { id } }));
-  }
-  expect(f.view('button')).toBeDefined();
-  expect(f.board()).toBe(board);
+  const first = f.view('book');
+  first.claim(ids[0]);
+  first.claim(ids[0]);
+  expect(f.view('book').saving).toBe(ids[0]);
+  await vi.waitFor(() => expect(f.view('book').failed).toBe(ids[0]));
+  expect(f.view('book').collectedId).toBeUndefined();
+  expect(f.view('book').balance).toBe(balance);
+  f.view('book').claim(ids[0]);
+  await vi.waitFor(() => expect(f.view('book').entries.find(e => e.id === ids[0])?.claimed).toBe(true));
+  expect(f.view('book').collectedId).toBe(ids[0]);
+  expect(f.view('book').balance).toBe(balance + 2);
+  f.view('book').close();
+  expect(f.view('button')).toMatchObject({count: 2});
+  expect(board.controls().coinBalance).toBe(balance + 2);
   const saved = await f.store.read();
-  expect(saved.achievements.pending).toEqual([]);
-  expect(saved.attempt).toEqual(paid.attempt);
-  expect(campaignProgress(saved).coinBalance).toBe(campaignProgress(paid).coinBalance);
+  expect(saved.achievements.pending).toEqual(ids.slice(1));
+  expect(saved.attempt).toEqual(won.attempt);
   const reopened = fixture(saved);
   await reopened.boot.run();
-  expect(reopened.view('button')).toBeDefined();
+  expect(reopened.view('button')).toMatchObject({count: 2, toast: undefined});
   expect(reopened.board().playback.state.outcome.status).toBe('won');
 });
 
-test('resumes outstanding migrated notices on the menu and reconciles another tab’s dismissal', async () => {
+test('older unclaimed milestones reopen silently and reconcile a simultaneous claim', async () => {
   const f = fixture(decodeCampaignSave(preExtension.completed100));
   await f.boot.run();
-  const first = f.view('reward');
-  expect(first).toMatchObject({ fresh: false, remaining: 5, entry: { id: 'level-10' } });
+  expect(f.view('button')).toMatchObject({count: 5, toast: undefined});
   const other = await CampaignSession.open(f.store);
-  await other.acknowledgeAchievement(first.entry.id);
-  first.ok();
-  await vi.waitFor(() => expect(f.view('reward')).toMatchObject({ remaining: 4, entry: { id: 'level-25' } }));
+  await other.claimAchievement('level-10');
+  f.view('button').open();
+  f.view('book').claim('level-10');
+  await vi.waitFor(() => expect(f.view('book').entries.find(e => e.id === 'level-10')?.claimed).toBe(true));
+  expect(f.view('book').collectedId).toBeUndefined();
+  expect(f.view('book').balance).toBe(1905);
+  f.view('book').close();
+  expect(f.view('button').count).toBe(4);
   expect(f.shell.campaignMenu).toHaveBeenCalledOnce();
-  const reopened = fixture(await f.store.read());
-  await reopened.boot.run();
-  expect(reopened.view('reward')).toMatchObject({ fresh: false, remaining: 4, entry: { id: 'level-25' } });
-  expect(reopened.shell.campaignMenu.mock.lastCall![0].coinBalance).toBe(1980);
 });
 
-test('every one of the 88 catalog tiers can be reached with its status, goal and coin amount', () => {
+test('closing a failed claim leaves no pending write attached to the next campaign action', async () => {
+  const f = fixture(decodeCampaignSave(preExtension.completed100));
+  await f.boot.run();
+  f.view('button').open();
+  f.store.commit.mockRejectedValueOnce(Error('Offline'));
+  f.view('book').claim('level-10');
+  await vi.waitFor(() => expect(f.view('book').failed).toBe('level-10'));
+  f.view('book').close();
+  await vi.waitFor(() => expect(f.view('button').count).toBe(5));
+  f.shell.campaignMenu.mock.lastCall![1]();
+  await vi.waitFor(() => expect(f.board().playback.state.level).toBe(101));
+  expect((await f.store.read()).achievements.pending).toContain('level-10');
+});
+
+test('All and category filters sort ready, claimed, then relative progress, and scroll through all tiers', () => {
   const measure = vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text, style) => ({
     width: text.length * Number(style.fontSize) * .55, height: Number(style.fontSize),
   } as ReturnType<typeof CanvasTextMetrics.measureText>));
-  const entries = achievementBook({ baubles: 200 }, 5, ['baubles-100']);
-  const ui = new BaubleAchievements({ kind: 'book', entries, close: vi.fn() }, () => 1);
-  const tap = (label: string) => {
-    const button = ui.root.getChildByLabel('control:' + label, true);
-    expect(button?.eventMode).toBe('static');
-    button!.emit('pointertap', {} as never);
-  };
-  const texts = (parent: Container): string[] => parent.children.flatMap(child => child instanceof Text ? [child.text] : texts(child));
+  const entries = achievementBook({ baubles: 200 }, 10, ['baubles-100', 'level-10'])
+    .map(entry => ({...entry, claimed: entry.id === 'level-10'}));
+  const model = {kind: 'book', entries, balance: 5, claim: vi.fn(), close: vi.fn()} as const;
+  const ui = new BaubleAchievements(model, () => 1);
+  const visible = () => ui.root.getChildByLabel('achievement-scroll',true)!.children[0].children.map(c=>c.label.slice('achievement:'.length));
+  const scroll = (deltaY: number) => ui.root.getChildByLabel('achievement-scroll',true)!.emit('wheel',{deltaY,deltaMode:0} as never);
+  const next = () => ui.root.getChildByLabel('control:›', true)!.emit('pointertap', {} as never);
   try {
-    for (const group of new Set(entries.map(entry => entry.category))) {
-      tap(group);
-      const members = entries.filter(entry => entry.category === group);
-      for (const [i, entry] of members.entries()) {
-        if (i && i % 3 === 0) tap('Next');
-        const visible = texts(ui.root);
-        const status = entry.earned ? 'Earned' : entry.progress ? 'In progress' : 'Locked';
-        expect(visible).toEqual(expect.arrayContaining([entry.title, entry.description, `${entry.coins} coins`,
-          `${status} · ${entry.progress.toLocaleString('en-US')}/${entry.target.toLocaleString('en-US')}`]));
-      }
-      tap('Previous');
-      tap('Categories');
+    expect(visible().slice(0, 4)).toEqual(['baubles-100','level-10','level-25','baubles-500']);
+    const viewport = ui.root.getChildByLabel('achievement-scroll', true)!;
+    const [ready, claimed, unfinished, fourth,, sixth] = viewport.children[0].children;
+    expect(ready.y).toBe(claimed.y);
+    expect(ready.x).toBe(unfinished.x);
+    expect(claimed.x).toBe(fourth.x);
+    expect(claimed.x).toBeGreaterThan(ready.x);
+    expect(fourth.y).toBeGreaterThan(claimed.y);
+    expect(sixth.y + sixth.height).toBeLessThanOrEqual((viewport.hitArea as Rectangle).height);
+    for (const complete of [ready, claimed]) {
+      expect(complete.getChildByLabel('achievement-complete')).toBeTruthy();
+      expect(complete.getChildByLabel('achievement-progress')).toBeNull();
+      expect(complete.children.some(child => child instanceof Text && child.text.includes(' / '))).toBe(false);
+    }
+    expect((ready.getChildByLabel('claim:baubles-100')!.hitArea as Rectangle).height * 320 / 390).toBeGreaterThanOrEqual(44);
+    expect(claimed.children.some(child => child instanceof Text && child.text === 'Claimed')).toBe(true);
+    expect(unfinished.getChildByLabel('achievement-complete')).toBeNull();
+    expect(unfinished.getChildByLabel('achievement-progress')).toBeTruthy();
+    expect(unfinished.children.some(child => child instanceof Text && child.text === '10 / 25')).toBe(true);
+    const seen = new Set(visible());
+    for (let i=0;i<30;i++) { scroll(480); for (const id of visible()) seen.add(id); }
+    expect(seen).toEqual(new Set(entries.map(entry => entry.id)));
+    next(); next();
+    expect(visible()[0]).toBe('baubles-100');
+    scroll(10_000);
+    const last = viewport.children[0].children[viewport.children[0].children.length - 1];
+    expect(last.label).toBe('achievement:stars-500');
+    expect(last.x).toBe(0);
+    expect(last.y + last.parent!.y + last.height).toBeLessThanOrEqual((viewport.hitArea as Rectangle).height + 1);
+    scroll(-10_000);
+    scroll(400);
+    const before = visible();
+    ui.updateBook({...model, balance: 7});
+    expect(visible()).toEqual(before);
+  } finally { ui.root.destroy({children: true}); measure.mockRestore(); }
+});
+
+test.each([undefined, 408])('compact unlock at action y=%s keeps the icon, accessible identity and reveal timing', menuY => {
+  const entry = { ...achievementBook({}, 0, [])[0], earned: true, claimed: false };
+  const finished = vi.fn();
+  const ui = new BaubleAchievements({ kind: 'button', count: 2, open: vi.fn(),
+    toast: { entry, sound: true, clock: { elapsed: 0 }, finished } }, () => 1, menuY);
+  try {
+    const toast = ui.root.getChildByLabel('achievement-toast')!;
+    const button = ui.root.getChildByLabel('control:Achievements')!;
+    expect(toast.eventMode).toBe('none');
+    expect(toast.children.some(child => child instanceof Text)).toBe(false);
+    expect(toast.getChildByLabel('achievement-icon:' + entry.id)).toBeTruthy();
+    expect(button.accessibleHint).toContain(entry.title);
+    const bounds = toast.getLocalBounds();
+    expect(bounds.width).toBeLessThan(59);
+    expect(bounds.height).toBeLessThan(35);
+    if (menuY === undefined) expect(toast.x).toBeGreaterThan(button.x + 154);
+    else expect(toast.y).toBeGreaterThan(menuY + 54);
+    const tick = toast.getChildByLabel('achievement-check')!;
+    const startWidth = tick.getLocalBounds().width;
+    ui.update(240);
+    expect(tick.getLocalBounds().width).toBeGreaterThan(startWidth);
+    ui.update(1309);
+    expect(finished).not.toHaveBeenCalled();
+    ui.update(1);
+    expect(finished).toHaveBeenCalledOnce();
+  } finally { ui.root.destroy({children: true}); }
+});
+
+test('card rewards and the balance use visible amounts and wallet icons through claim, save and retry', () => {
+  const measure = vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text, style) => ({
+    width: text.length * Number(style.fontSize) * .55, height: Number(style.fontSize),
+  } as ReturnType<typeof CanvasTextMetrics.measureText>));
+  const entries = achievementBook({}, 10, ['level-10']).slice(0, 3).map(entry => ({ ...entry, claimed: false }));
+  const model = {kind: 'book', entries, balance: 12, claim: vi.fn(), close: vi.fn()} as const;
+  const ui = new BaubleAchievements(model, () => 1);
+  const labels = (parent: Container): string[] => parent.children.flatMap(child => child instanceof Text ? [child.text] : labels(child));
+  try {
+    for (const phase of ['ready', 'saving', 'failed', 'claimed'] as const) {
+      const { id, coins } = entries[0];
+      ui.updateBook({ ...model, saving: phase === 'saving' ? id : undefined, failed: phase === 'failed' ? id : undefined,
+        entries: entries.map(entry => ({ ...entry, claimed: entry.id === id && phase === 'claimed' })) });
+      const row = ui.root.getChildByLabel('achievement:' + id, true)!;
+      expect(row.getChildByLabel('wallet-coin', true)).toBeTruthy();
+      expect(labels(ui.root).join(' ')).not.toMatch(/\bcoins?\b/i);
+      expect(labels(row)).toContain(phase === 'ready' ? `Claim ${coins}` : phase === 'saving' ? `Saving · ${coins}`
+        : phase === 'failed' ? `Save failed · ${coins}` : String(coins));
+      if (phase === 'ready') expect(row.getChildByLabel('claim:' + id)?.accessibleTitle).toContain(coins + ' coins');
     }
   } finally { ui.root.destroy({children: true}); measure.mockRestore(); }
+});
+
+test.each([false, true])('committed rewards reach the wallet across scroll and rapid claims (reduced motion %s)', reduced => {
+  const measure = vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text, style) => ({
+    width: text.length * Number(style.fontSize) * .55, height: Number(style.fontSize),
+  } as ReturnType<typeof CanvasTextMetrics.measureText>));
+  const ids = ['level-25','level-10'];
+  const entries = achievementBook({}, 25, ids).map(entry => ({...entry, claimed:false}));
+  const book = {kind:'book', entries, balance:85, close:vi.fn(), claim:vi.fn()} as const;
+  const ui = new BaubleAchievements(book, () => 1, undefined, reduced);
+  const layer = ui.root.getChildByLabel('achievement-coin-flight')!;
+  const balance = () => (ui.root.getChildByLabel('achievement-balance')!.children[0] as Text).text;
+  const scroll = (deltaY: number) => ui.root.getChildByLabel('achievement-scroll')!.emit('wheel',{deltaY,deltaMode:0} as never);
+  try {
+    const first = ui.root.getChildByLabel('claim:' + ids[0],true)!;
+    const origin = first.getChildByLabel('wallet-coin')!.toGlobal({x:0,y:0});
+    expect(origin.x).toBeGreaterThan(195);
+    first.emit('pointertap', {} as never);
+    ui.updateBook({...book, saving:ids[0]});
+    scroll(1400);
+    const cards = ui.root.getChildByLabel('achievement-scroll')!.children[0];
+    const offsetWhileSaving = cards.y;
+    expect(ui.root.getChildByLabel('claim:' + ids[0],true)).toBeNull();
+    const committed = {...book, entries:entries.map(entry=>({...entry, claimed:entry.id === ids[0]})), balance:95, collectedId:ids[0]};
+    ui.updateBook(committed);
+    expect(cards.y).toBe(offsetWhileSaving);
+    expect(layer.children).toHaveLength(reduced ? 0 : 6);
+    if (!reduced) expect(layer.children[0].position).toMatchObject({x:origin.x, y:origin.y});
+    expect(balance()).toBe(reduced ? '95' : '85');
+    ui.update(510);
+    expect(balance()).toBe(reduced ? '95' : '86');
+    scroll(-2000);
+    const second = ui.root.getChildByLabel('claim:' + ids[1],true)!;
+    const leftOrigin = second.getChildByLabel('wallet-coin')!.toGlobal({x:0,y:0});
+    expect(leftOrigin.x).toBeLessThan(195);
+    second.emit('pointertap', {} as never);
+    ui.updateBook({...committed, collectedId:undefined, saving:ids[1]});
+    ui.updateBook({...committed, balance:100, collectedId:ids[1], entries:entries.map(e=>({...e,claimed:e.earned}))});
+    expect(layer.children).toHaveLength(reduced ? 0 : 10);
+    if (!reduced) expect(layer.children[5].position).toMatchObject({x:leftOrigin.x, y:leftOrigin.y});
+    ui.root.getChildByLabel('control:›')!.emit('pointertap',{} as never);
+    expect(balance()).toBe(reduced ? '100' : '86');
+    ui.update(900);
+    expect(balance()).toBe('100');
+    expect(layer.children).toHaveLength(0);
+    ui.root.getChildByLabel('control:Close')!.emit('pointertap',{} as never);
+    expect(book.close).toHaveBeenCalledOnce();
+  } finally { ui.root.destroy({children:true}); measure.mockRestore(); }
 });

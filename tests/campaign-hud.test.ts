@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { attemptCampaignShift, createCampaignAttempt, retryCampaignAttempt, type CampaignLevelId, type Shift } from '../src/domain';
 import { CAMPAIGN_BOOSTERS_REVISION, REVISED_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import { BaubleCampaignHud } from '../src/presentation/BaubleCampaignHud';
+import { CampaignObjectiveIntro } from '../src/presentation/CampaignObjectiveIntro';
 import { BANDIT_INK } from '../src/presentation/BaubleBanditLayout';
 import { BAUBLE_PERSPECTIVE } from '../src/presentation/BaubleBoardPerspective';
 import { campaignUiCorners, campaignUiX } from '../src/presentation/BaubleCampaignPerspective';
@@ -43,6 +44,78 @@ function readGoal(hud: BaubleCampaignHud, key: string) {
   return { count, check };
 }
 
+test('the moves ribbon warms at three and pulses the numeral once at two and one', () => {
+  const attempt = createCampaignAttempt(1);
+  const hud = new BaubleCampaignHud({ ...attempt, movesRemaining: 4 }, art);
+  const badge = hud.root.getChildByLabel('campaign-move-ribbon') as Graphics;
+  const count = hud.root.getChildByLabel('campaign-moves') as Text;
+  const label = hud.root.getChildByLabel('campaign-moves-label') as Text;
+  expect(badge.tint).toBe(0xffffff);
+  for (const [remaining, tint, peak] of [[3, 0xffb06c, 1], [2, 0xbf4951, 1.16], [1, 0x982e48, 1.23]]) {
+    const state = { ...attempt, movesRemaining: remaining };
+    hud.update(state);
+    hud.advanceMovePulse(remaining === 1 ? 190 : 160, false);
+    expect(count.text).toBe(String(remaining));
+    expect(badge.tint).toBe(tint);
+    expect(count.style.fill).toBe(label.style.fill);
+    expect(count.scale.x).toBeCloseTo(peak);
+    expect(label.scale.x).toBe(1);
+    expect(hud.root.scale.x).toBe(1);
+    hud.update({ ...state }, BAUBLE_PERSPECTIVE);
+    hud.advanceMovePulse(400, false);
+    hud.update(state);
+    hud.advanceMovePulse(160, false);
+    expect(count.scale.x).toBe(1);
+  }
+  hud.root.destroy({ children: true });
+});
+
+test('low saves, reduced motion and a settled result keep the warning still', () => {
+  const { opening, won } = play(1);
+  const hud = new BaubleCampaignHud({ ...opening, movesRemaining: 2 }, art);
+  const badge = hud.root.getChildByLabel('campaign-move-ribbon') as Graphics;
+  const count = hud.root.getChildByLabel('campaign-moves') as Text;
+  hud.advanceMovePulse(160, false);
+  expect(count.scale.x).toBe(1);
+  expect(badge.tint).toBe(0xbf4951);
+  hud.update({ ...opening, movesRemaining: 1 });
+  hud.advanceMovePulse(190, true);
+  hud.advanceMovePulse(100, false);
+  expect(count.scale.x).toBe(1);
+  expect(badge.tint).toBe(0x982e48);
+  hud.update(opening);
+  hud.update({ ...won, movesRemaining: 1 });
+  hud.advanceMovePulse(190, false);
+  expect(count.scale.x).toBe(1);
+  hud.root.destroy({ children: true });
+});
+
+test.each([1, 7, 49, 129, 199] as const)('the Level %i reveal flies the actual goals and restores the original HUD order', level => {
+  const hud = new BaubleCampaignHud(createCampaignAttempt(level), art);
+  const before = hud.root.children.slice();
+  const intro = new CampaignObjectiveIntro(hud, level);
+  const rows = intro.root.getChildrenByLabel('campaign-intro-goal');
+  expect(rows).toHaveLength(hud.checklistSlots.length);
+  for (const [i, slot] of hud.checklistSlots.entries()) {
+    expect(slot.count.parent!.parent).toBe(rows[i]);
+    expect((slot.icon ?? slot.pointsLabel)!.parent!.parent).toBe(rows[i]);
+    expect(slot.count.parent!.scale.x).toBeGreaterThan(1);
+  }
+  intro.advance(510);
+  const first = hud.checklistSlots[0].count.parent!;
+  const heldY = first.y, lastY = hud.checklistSlots.at(-1)!.count.parent!.y;
+  intro.advance(65);
+  expect(first.y).toBeLessThan(heldY);
+  if (rows[1]) expect(hud.checklistSlots.at(-1)!.count.parent!.y).toBe(lastY);
+  intro.advance(600);
+  expect(intro.root.destroyed).toBe(true);
+  intro.finish();
+  expect(hud.root.children).toEqual(before);
+  new CampaignObjectiveIntro(hud, level).finish();
+  expect(hud.root.children).toEqual(before);
+  hud.root.destroy({children:true});
+});
+
 test('caps the archived Level 49 three-goal HUD while retaining raw progress', () => {
   const { opening, won } = play(49, 'mixed');
   const hud = new BaubleCampaignHud(opening, art);
@@ -54,7 +127,7 @@ test('caps the archived Level 49 three-goal HUD while retaining raw progress', (
     expect(count.style.fill).not.toBe(BANDIT_INK);
     expect(check).toBeInstanceOf(Graphics);
     expect(check?.visible).toBe(true);
-    expect((check as Graphics).context.instructions).toMatchObject([{ action: 'stroke', data: { style: { color: count.style.fill } } }]);
+    expect((check as Graphics).context.instructions.at(-1)).toMatchObject({ action: 'stroke', data: { style: { color: 0xffffff } } });
   }
   hud.root.destroy({ children: true });
 });
@@ -74,6 +147,7 @@ test.each(['stars', 'gray', 'points'] as const)('shows exact target completion f
     const { count, check } = readGoal(hud, key);
     const done = key === completed;
     expect(check?.visible).toBe(done);
+    expect(hud.root.getChildByLabel('campaign-complete-plate:' + key)?.visible).toBe(done);
     expect(count.style.fill === BANDIT_INK).toBe(!done);
     const text = { stars: done ? '2/2' : '1/2', gray: done ? '19/19' : '18/19',
       points: done ? '7,400/7,400' : '7,399/7,400' };
@@ -81,8 +155,7 @@ test.each(['stars', 'gray', 'points'] as const)('shows exact target completion f
   }
   hud.update(retryCampaignAttempt(partial));
   expect(keys.map(key => readGoal(hud, key).count.text)).toEqual(['0/2', '0/19', '0/7,400']);
-  if (completed === 'points') expect(pointsCount.x).toBeGreaterThan(pointsX);
-  else expect(pointsCount.x).toBe(pointsX);
+  expect(pointsCount.x).toBe(pointsX);
   for (const key of keys) {
     const { count, check } = readGoal(hud, key);
     expect(check?.visible).toBe(false);
@@ -129,7 +202,6 @@ test('a rebuilt legacy HUD shows the original three goals with individual green 
   const goals = ['orange', 'red', 'purple'].map(key => readGoal(hud, key));
   expect(goals.map(({ count }) => count.text)).toEqual(['13/13', '14/14', '12/12']);
   expect(goals.every(({ count, check }) => count.style.fill !== BANDIT_INK && check?.visible)).toBe(true);
-  expect(hud.root.children.some(child => child instanceof Text && child.text === 'Collect')).toBe(true);
   hud.root.destroy({ children: true });
 });
 
@@ -149,7 +221,9 @@ test('campaign panels follow the tray rails with upright, spaced goals and resto
   for (const [i, { count, check }] of goals.entries()) {
     expect(count.rotation).toBe(0);
     expect(count.skew.x).toBe(0);
-    if (i < goals.length - 1) expect(check!.x + check!.width).toBeLessThan(goals[i + 1].count.x - goals[i + 1].count.width / 2);
+    if (i < goals.length - 1) expect(count.x).toBeLessThan(goals[i + 1].count.x - goals[i + 1].count.width);
+    expect(count.x - count.width).toBeGreaterThan(81);
+    expect(check!.x + check!.width / 2).toBeLessThan(309);
   }
   hud.update(opening);
   expect(readGoal(hud, 'stars').count.x).toBe(flatX);
@@ -163,29 +237,43 @@ test('a late campaign level and its move count fit the narrowed header badges', 
   hud.update(attempt, BAUBLE_PERSPECTIVE);
   const level = hud.root.getChildByLabel('campaign-level') as Text;
   const moves = hud.root.getChildByLabel('campaign-moves') as Text;
-  expect(level.text).toBe('Level 100');
+  expect(level.text).toBe('100');
+  expect(moves.text).toBe(String(attempt.movesRemaining));
   expect(level.x + level.width / 2 + 10).toBeLessThan(moves.x - moves.width / 2);
   expect(Number(level.style.fontSize)).toBeGreaterThanOrEqual(13);
   expect(Number(moves.style.fontSize)).toBeGreaterThanOrEqual(13);
   hud.root.destroy({ children: true });
 });
 
-test('lays out the HUD at rest sizes while another objective has a bouncing number', () => {
-  const { opening, won } = play(49, 'mixed');
-  const otherGoalJustCompleted = {
-    ...won, goals: won.goals.map(goal => ({ ...goal, collected: goal.kind === 'points' ? goal.target - 300 : goal.collected })),
-  };
-  const reference = new BaubleCampaignHud(opening, art);
-  const hud = new BaubleCampaignHud(opening, art);
-  hud.update(otherGoalJustCompleted, BAUBLE_PERSPECTIVE);
-  const { count } = readGoal(hud, 'gray');
-  count.scale.set(1.16, 1.18);
+test.each([[200, undefined, '20,250'], [199, CAMPAIGN_BOOSTERS_REVISION, '20,750']] as const)(
+  'reserves the entire grouped points fraction on Level %i revision %s', (level, revision, target) => {
+    const attempt = createCampaignAttempt(level, revision);
+    const hud = new BaubleCampaignHud(attempt, art);
+    const { count } = readGoal(hud, 'points');
+    const font = count.style.fontSize, right = count.x;
+    expect(count.text).toBe('0/' + target);
+    hud.update({ ...attempt, goals: attempt.goals.map(goal => ({ ...goal, collected: goal.target })) });
+    expect(count.text).toBe(target + '/' + target);
+    expect(count.style.fontSize).toBe(font);
+    expect(Number(font)).toBeGreaterThanOrEqual(14);
+    expect(count.x).toBe(right);
+    expect(right - count.width).toBeGreaterThan(81);
+    expect(right).toBeLessThan(309);
+    hud.root.destroy({ children: true });
+  });
 
+test.each([10, 49] as const)('fixes the Level %i fraction fields and check positions before the first collection', level => {
+  const { opening, won } = play(level, level === 49 ? 'mixed' : undefined);
+  const hud = new BaubleCampaignHud(opening, art);
+  const layout = () => hud.checklistSlots.map(({ count, icon, check }) =>
+    [count.x, count.y, count.style.fontSize, count.scale.x, count.scale.y, icon?.x, icon?.y, check.x, check.y]);
+  const initial = layout();
+  const iconFonts = hud.checklistSlots.filter(slot => slot.icon).map(slot => slot.count.style.fontSize);
+  expect(new Set(iconFonts).size).toBe(1);
+  hud.update({ ...opening, goals: opening.goals.map((goal, i) => ({ ...goal, collected: i ? 9 : goal.target })) });
+  expect(layout()).toEqual(initial);
   hud.update(won, BAUBLE_PERSPECTIVE);
-  reference.update(won, BAUBLE_PERSPECTIVE);
-  expect([count.scale.x, count.scale.y]).toEqual([1.16, 1.18]);
-  expect(hud.checklistSlots.map(({ count, icon, check }) => [count.x, count.style.fontSize, icon?.x, check.x]))
-    .toEqual(reference.checklistSlots.map(({ count, icon, check }) => [count.x, count.style.fontSize, icon?.x, check.x]));
-  reference.root.destroy({ children: true });
+  expect(layout()).toEqual(initial);
+  expect(hud.checklistSlots.every(slot => slot.check.visible && slot.completePlate.visible)).toBe(true);
   hud.root.destroy({ children: true });
 });

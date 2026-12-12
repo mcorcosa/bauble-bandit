@@ -1,22 +1,23 @@
-import { Sprite, Texture } from 'pixi.js';
-import { expect, test } from 'vitest';
-import { CampaignCatGestures } from '../src/presentation/CampaignCatGestures';
+import { Assets, Sprite, Texture } from 'pixi.js';
+import { expect, test, vi } from 'vitest';
+import { CampaignCatGestures, loadCatGestureArt } from '../src/presentation/CampaignCatGestures';
 import { CAT_GESTURE_CLIPS } from '../src/presentation/catGestureFrames';
 
-type Take = keyof typeof CAT_GESTURE_CLIPS;
+function label(take: keyof typeof CAT_GESTURE_CLIPS, index: number) {
+  return `campaign-cat-${take}-${index}`;
+}
 function fixture(bow?: Sprite) {
-  const takes = Object.keys(CAT_GESTURE_CLIPS) as Take[];
-  const art = new Map(takes.map(take => [take, CAT_GESTURE_CLIPS[take].durations.map(() => new Texture())]));
-  return { art, cat: new CampaignCatGestures(art, bow) };
+  const layer = Texture.WHITE;
+  return { cat: new CampaignCatGestures({ body: layer, eyes: layer, irises: layer, backing: layer, lids: layer }, bow) };
 }
 
 test('all three private moments rotate through quiet play and an interaction clears the pose', () => {
-  const { cat, art } = fixture();
+  const { cat } = fixture();
   for (const take of ['pocket', 'bulb', 'doze'] as const) {
     let sawPeak = false;
     for (let frame = 0; frame < 1200; frame++) {
       cat.update(16, false, 'quiet');
-      if (cat.sprite.visible && cat.sprite.texture === art.get(take)![CAT_GESTURE_CLIPS[take].reducedFrame]) {
+      if (cat.sprite.visible && cat.sprite.texture.label === label(take, CAT_GESTURE_CLIPS[take].reducedFrame)) {
         sawPeak = true;
         break;
       }
@@ -29,25 +30,68 @@ test('all three private moments rotate through quiet play and an interaction cle
   }
 });
 
+test.each([true, false])('all three idles cue once at the held pose or skip it when interrupted early (%s)', interruptEarly => {
+  const { cat } = fixture();
+  const stopped = vi.fn();
+  const start = cat.onIdle = vi.fn((take: 'pocket' | 'bulb' | 'doze') => {
+    expect(cat.sprite.visible).toBe(true);
+    expect(cat.sprite.texture.label).toBe(label(take, 6));
+    return stopped;
+  });
+  const advance = (ms: number) => {
+    for (let left = ms; left > 0; left -= 100) cat.update(Math.min(left, 100), false, 'quiet');
+  };
+  for (const [take, wait, beat] of [['pocket', 8500, 635], ['bulb', 10500, 600], ['doze', 14000, 825]] as const) {
+    advance(wait + beat - 1);
+    expect(cat.sprite.texture.label).toBe(label(take, 5));
+    expect(start).not.toHaveBeenCalled();
+    if (interruptEarly) {
+      cat.interruptIdle(false);
+      advance(200);
+      expect(start).not.toHaveBeenCalled();
+      expect(stopped).not.toHaveBeenCalled();
+    } else {
+      advance(1);
+      expect(start).toHaveBeenCalledExactlyOnceWith(take);
+      advance(CAT_GESTURE_CLIPS[take].durations[6] - 1);
+      expect(stopped).not.toHaveBeenCalled();
+      if (take === 'doze') advance(1); // The cat begins waking after the 940 ms hold.
+      cat.interruptIdle(false);
+      expect(stopped).toHaveBeenCalledOnce();
+      advance(200);
+      expect(start).toHaveBeenCalledTimes(1);
+    }
+    cat.update(0, false, 'interrupted');
+    start.mockClear(); stopped.mockClear();
+  }
+});
+
+test('reduced motion and a covered board stay silent', () => {
+  const { cat } = fixture();
+  cat.onIdle = vi.fn(() => () => {});
+  for (let frame = 0; frame < 600; frame++) cat.update(100, true, 'quiet');
+  for (let frame = 0; frame < 600; frame++) cat.update(100, false, 'interrupted');
+  expect(cat.onIdle).not.toHaveBeenCalled();
+});
+
 test('the clamp plays its anticipation, grip and recovery frames once, in authored order', () => {
-  const { cat, art } = fixture();
-  const frames = art.get('clamp')!;
+  const { cat } = fixture();
   cat.react('clamp');
   for (const [index, duration] of CAT_GESTURE_CLIPS.clamp.durations.entries()) {
     cat.update(0, false, 'resolving');
-    expect(cat.sprite.texture).toBe(frames[index]);
+    expect(cat.sprite.texture.label).toBe(label('clamp', index));
     for (let ms = 0; ms < duration; ms += 16) cat.update(Math.min(16, duration - ms), false, 'resolving');
   }
   expect(cat.sprite.visible).toBe(false);
 });
 
 test.each([[0, 'pounce-left'], [3, 'pounce'], [5, 'pounce-right']] as const)('tracks the tray flight to column %s in reduced motion', (column, take) => {
-  const { cat, art } = fixture();
+  const { cat } = fixture();
   cat.react('pounce', column);
   for (let i = 0; i < 4; i++) {
     cat.update(90, true, 'resolving');
     expect(cat.sprite.visible).toBe(true);
-    expect(cat.sprite.texture).toBe(art.get(take)![CAT_GESTURE_CLIPS[take].reducedFrame]);
+    expect(cat.sprite.texture.label).toBe(label(take, CAT_GESTURE_CLIPS[take].reducedFrame));
   }
   cat.update(100, true, 'quiet');
   expect(cat.sprite.visible).toBe(false);
@@ -59,15 +103,15 @@ test.each([[0, 'pounce-left'], [3, 'pounce'], [5, 'pounce-right']] as const)('tr
 
 test('the last objective interrupts a reaction and hands off at the end of the authored win clip', () => {
   const bow = new Sprite({ texture: Texture.WHITE, x: 90, y: 80, rotation: .2 });
-  const { cat, art } = fixture(bow);
+  const { cat } = fixture(bow);
   cat.react('clamp');
   cat.update(100, false, 'resolving');
-  expect(art.get('clamp')).toContain(cat.sprite.texture);
+  expect(cat.sprite.texture.label).toMatch(/^campaign-cat-clamp-/);
   let age = 0;
   for (const [index, duration] of CAT_GESTURE_CLIPS.innocent.durations.entries()) {
     cat.update(0, false, 'interrupted', age);
     expect(cat.sprite.visible).toBe(true);
-    expect(cat.sprite.texture).toBe(art.get('innocent')![index]);
+    expect(cat.sprite.texture.label).toBe(label('innocent', index));
     age += duration;
   }
   cat.update(0, false, 'interrupted', age);
@@ -77,4 +121,47 @@ test('the last objective interrupts a reaction and hands off at the end of the a
   expect(cat.sprite.visible).toBe(false);
   cat.update(0, false, 'quiet');
   expect(cat.sprite.visible).toBe(false);
+});
+
+test('a missing portrait layer leaves the original idle available', async () => {
+  const request = vi.spyOn(Assets, 'load').mockRejectedValue(new Error('missing layer'));
+  try {
+    expect(await loadCatGestureArt()).toBeUndefined();
+  } finally {
+    request.mockRestore();
+  }
+});
+
+test('overlapping reactions preserve the displayed pose at the handoff', () => {
+  const { cat } = fixture();
+  const vertices = () => Float32Array.from(cat.sprite.geometry.getBuffer('aPosition').data);
+  const rest = vertices();
+  cat.react('pounce', 0);
+  cat.update(100, false, 'resolving');
+  cat.update(80, false, 'resolving');
+  const pounce = vertices();
+  expect(pounce).not.toEqual(rest);
+  cat.react('clamp');
+  cat.update(0, false, 'resolving');
+  expect(vertices()).toEqual(pounce);
+  cat.update(16, false, 'resolving');
+  const step = vertices();
+  expect(Math.max(...step.map((v, i) => Math.abs(v - pounce[i])))).toBeLessThan(2);
+  cat.update(100, false, 'resolving');
+  expect(vertices()).not.toEqual(pounce);
+  cat.update(100, false, 'interrupted');
+  cat.update(50, false, 'interrupted');
+  expect(vertices()).toEqual(rest);
+});
+
+test('the natural blink covers both eyes without changing the facial geometry', () => {
+  const { cat } = fixture();
+  const rest = Float32Array.from(cat.sprite.geometry.getBuffer('aPosition').data);
+  for (let i=0; i<23; i++) cat.update(100, false, 'quiet');
+  cat.update(55, false, 'quiet');
+  expect(cat.sprite.texture.label).toBe('campaign-cat-blink');
+  expect(cat.sprite.geometry.getBuffer('aPosition').data).toEqual(rest);
+  cat.update(100, false, 'quiet');
+  cat.update(100, false, 'quiet');
+  expect(cat.root.visible).toBe(false);
 });

@@ -7,18 +7,8 @@ export interface TreeLightArt { expression: Texture; halo: Texture; topper: Text
 const ramp = (age: number, start: number, duration: number) => Math.min(1, Math.max(0, (age - start) / duration));
 
 // Coordinates in the 912px stage artwork. Each run ends where the cord goes behind
-// the checklist, the cat or its tail. No light travels across those occluded gaps.
+// the cat or its tail. No light travels across those occluded gaps.
 const WIRES = [
-  {
-    start: 130, duration: 218,
-    points: [
-      [11,284], [13,312], [22,330], [41,350], [64,375], [92,388], [118,392], [158,395],
-      [193,393], [225,385], [252,379], [280,376], [310,375], [338,380], [359,388], [378,401],
-      [397,414], [414,418], [431,415], [441,406], [446,394], [443,383], [433,372], [421,367],
-      [409,367], [394,374], [384,386], [382,397], [387,407], [400,414], [420,416], [444,411],
-      [472,401], [502,392], [527,389], [548,390], [561,394],
-    ],
-  },
   { start: 340, duration: 85, points: [[763,291], [759,277], [748,265], [737,256], [723,249]] },
   {
     start: 403, duration: 119,
@@ -27,7 +17,6 @@ const WIRES = [
 ] as const;
 const LAMPS = [
   // Bulb center, halo diameter and ignition time.
-  [33,358,77,145],[160,394,60,177],[419,396,103,288],
   [740,211,91,414],[709,123,110,469],
   [850,246,95,502],[805,224,80,532],[890,211,82,550],
   [820,157,86,578],[846,109,82,601],[837,56,192,626],
@@ -56,12 +45,12 @@ export class CaughtLightsWin {
     this.root.addChild(this.topper);
   }
 
-  update(age: number, reduced: boolean, gestureOwnsFace = false): void {
+  update(age: number, reduced: boolean, gestureOwnsFace = false, smile = 0): void {
     this.root.alpha = winExitOpacity(age);
     this.root.visible = age >= 0 && this.root.alpha > 0;
     if (!this.root.visible) return;
-    this.face.visible = !gestureOwnsFace;
-    this.face.alpha = reduced ? 1 : ramp(age, 265, 60);
+    this.face.visible = !gestureOwnsFace || smile > 0;
+    this.face.alpha = gestureOwnsFace ? smile : reduced ? 1 : ramp(age, 265, 60);
     this.cord.visible = !reduced;
     const ignitionAge = age * 1.55;
     if (!reduced && !this.cordComplete) {

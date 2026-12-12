@@ -1,4 +1,4 @@
-import { Assets, Color, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Assets, Bounds, Color, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { DEFAULT_COLORS, SIZE, type ResolutionEvent } from '../domain';
 import { BOOSTER_KINDS, type BoosterKind } from '../domain/boosters';
 import type { PlayFrame } from '../application/PlaySession';
@@ -18,6 +18,7 @@ const EDGE = GAME_LAYOUT.board.width;
 const TRAY_SURFACE = -32;
 const CONVEYOR_DEPTH = 63;
 const SCORE_DEPTH = 104;
+const SCORE_INK_INSET = 2;
 const COLOR_INDEX: ReadonlyMap<string,number> = new Map(DEFAULT_COLORS.map((color,i)=>[color,i]));
 const PREVIEW_COLORS = DEFAULT_COLORS.map(color => new Color(BAKED_CAMPAIGN_MATERIALS[color].lit).toNumber());
 const GLYPHS = [...'0123456789+'];
@@ -29,6 +30,8 @@ interface BakedManifest {
   boosterFrames: Record<string, AtlasFrame>;
   glyphColors: number[];
   glyphAdvances: Record<string, number>;
+  glyphAnchorX?: number;
+  glyphInk?: Record<string, AtlasFrame>;
 }
 
 function sameTiles(previous: readonly TileProjection[] | undefined, tiles: readonly TileProjection[]): boolean {
@@ -121,6 +124,7 @@ class BakedSpriteBatch {
     private readonly density: number,
     private readonly defaultGlyphColor: number,
     private readonly dipped?:Container,
+    private readonly anchorX = .5,
   ) {}
   add(pose:StampPose,alpha:number,color=0,glow=0,tuck=0,tilt=0,booster?:BoosterKind,id?:string):number {
     const index=this.mesh.count++;
@@ -132,7 +136,7 @@ class BakedSpriteBatch {
       : this.key.startsWith('glyph-') ? this.key+'-'+this.defaultGlyphColor : this.key;
     const texture=this.key.startsWith('glyph-')&&sprite?sprite.texture:this.textures.get(key)!;
     if(!sprite){
-      sprite=this.sprites[index]=new Sprite({texture,anchor:.5,eventMode:'none'});
+      sprite=this.sprites[index]=new Sprite({texture,anchor:{x:this.anchorX,y:.5},eventMode:'none'});
     }
     const parent=this.dipped&&tuck>.32?this.dipped:this.layer;
     if(sprite.parent!==parent)parent.addChild(sprite);
@@ -156,6 +160,7 @@ class BakedSpriteBatch {
   upload():void {
     for(let i=this.mesh.count;i<this.sprites.length;i++)this.sprites[i].visible=false;
   }
+  spriteAt(index: number): Sprite { return this.sprites[index]; }
   destroy():void { for(const sprite of this.sprites)sprite.destroy(); }
 }
 
@@ -202,6 +207,8 @@ class BakedBoard implements PixiCampaignBoardLayer {
   private readonly iceLayer=new Container();
   private readonly starLayer=new Container();
   private readonly scoreLayer = new Container({ label: 'baked-score-labels' });
+  private readonly scoreInk = new Bounds();
+  private readonly scoreSprites: Sprite[] = [];
   private readonly shells: BakedShellBreak;
   private readonly body;
   private readonly shadow;
@@ -227,8 +234,8 @@ class BakedBoard implements PixiCampaignBoardLayer {
     const crop=new Graphics().rect(0,0,EDGE,EDGE).fill(0xffffff);
     this.root.addChild(this.shadows,this.glow,this.dipped,this.bodyLayer,this.shells.root,this.iceLayer,this.starLayer,this.scoreLayer,crop);
     this.root.mask=crop;
-    const batch = (layer: Container, key: string, dipped?: Container) =>
-      new BakedSpriteBatch(textures, layer, key, manifest.density, manifest.glyphColors[0], dipped);
+    const batch = (layer: Container, key: string, dipped?: Container, anchorX?: number) =>
+      new BakedSpriteBatch(textures, layer, key, manifest.density, manifest.glyphColors[0], dipped, anchorX);
     this.body=batch(this.bodyLayer,'body',this.dipped);
     this.shadow=batch(this.shadows,'shadow');
     this.previewLight=batch(this.glow,'light');
@@ -236,8 +243,9 @@ class BakedBoard implements PixiCampaignBoardLayer {
     this.iceLock=batch(this.iceLayer,'ice-lock');
     // The exported star already includes its rim.
     this.star=batch(this.starLayer,'star');
-    this.scoreGlyphs=new Map(Object.entries(manifest.glyphAdvances).map(([character,advance])=>
-      [character,{advance,batch:batch(this.scoreLayer,'glyph-'+character)}]));
+    this.scoreGlyphs = new Map(Object.entries(manifest.glyphAdvances).map(([character, advance]) =>
+      [character, { advance, ink: manifest.glyphInk?.[character],
+        batch: batch(this.scoreLayer, 'glyph-' + character, undefined, manifest.glyphAnchorX) }]));
     this.batches=[this.body,this.shadow,this.previewLight,this.ice,this.iceLock,this.star,
       ...[...this.scoreGlyphs.values()].map(g=>g.batch)];
   }
@@ -379,12 +387,43 @@ class BakedBoard implements PixiCampaignBoardLayer {
     pose.width = em * score.scaleX;
     pose.height = em * score.scaleY;
     const color = bakedScoreColor(score.color);
+    this.scoreInk.clear();
+    this.scoreSprites.length = 0;
     let cursor = -advance / 2;
     for (const glyph of glyphs) {
       pose.position = pose.atRight(cursor * pose.width, scoreCenter);
       const index = glyph.batch.add(pose, score.alpha);
       glyph.batch.mesh.setColorAt(index, color);
+      if (glyph.ink) {
+        const sprite = glyph.batch.spriteAt(index);
+        const { x, y, w, h } = glyph.ink;
+        const left = x - sprite.anchor.x * sprite.texture.width;
+        const top = y - sprite.anchor.y * sprite.texture.height;
+        sprite.updateLocalTransform();
+        this.scoreInk.addFrame(left, top, left + w, top + h, sprite.localTransform);
+        this.scoreSprites.push(sprite);
+      }
       cursor += glyph.advance;
+    }
+    if (this.scoreSprites.length === glyphs.length && glyphs.length) this.fitScoreInk();
+  }
+
+  private fitScoreInk(): void {
+    const { minX, minY, maxX, maxY, width, height } = this.scoreInk;
+    const high = EDGE - SCORE_INK_INSET;
+    if (minX >= SCORE_INK_INSET && minY >= SCORE_INK_INSET && maxX <= high && maxY <= high) return;
+
+    // Board-plane advance ignores each stamp's perspective, bevel and rotation.
+    // Fit the projected ink as one word, leaving the tile and particle clips alone.
+    const available = high - SCORE_INK_INSET;
+    const scale = Math.min(1, available / width, available / height);
+    const centerX = (minX + maxX) / 2, centerY = (minY + maxY) / 2;
+    const halfWidth = width * scale / 2, halfHeight = height * scale / 2;
+    const x = Math.max(SCORE_INK_INSET + halfWidth, Math.min(high - halfWidth, centerX));
+    const y = Math.max(SCORE_INK_INSET + halfHeight, Math.min(high - halfHeight, centerY));
+    for (const sprite of this.scoreSprites) {
+      sprite.position.set(x + (sprite.x - centerX) * scale, y + (sprite.y - centerY) * scale);
+      if (scale < 1) sprite.scale.set(sprite.scale.x * scale, sprite.scale.y * scale);
     }
   }
 }

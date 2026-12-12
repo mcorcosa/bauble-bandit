@@ -116,18 +116,18 @@ describe('baked campaign collection presentation', () => {
     feedback.advance(1);
     feedback.draw(view);
     expect(goals()).toEqual([1, 1, 400]);
-    expect(counterScales()).toEqual([.96, .96, 1]);
+    expect(counterScales()).toEqual([1, 1, 1]);
+    expect(feedback.hudFx.children.filter(n => n.label === 'collection-slot-pulse' && n.visible)).toHaveLength(2);
     feedback.advance(34);
     feedback.draw(view);
-    expect(counterScales()).toEqual([1.18, 1.18, 1]);
+    expect(counterScales()).toEqual([1, 1, 1]);
     feedback.advance(26);
     feedback.draw(view);
     expect(goals()).toEqual([2, 1, 400]);
-    expect(counterScales()[0]).toBe(.96);
-    expect(counterScales()[1]).toBeGreaterThan(1);
+    expect(counterScales()).toEqual([1, 1, 1]);
     feedback.advance(34);
     feedback.draw(view);
-    expect(counterScales()[0]).toBe(1.18);
+    expect(counterScales()).toEqual([1, 1, 1]);
     feedback.advance(184);
     feedback.draw(view);
     expect(goals()).toEqual([3, 1, 400]);
@@ -136,7 +136,7 @@ describe('baked campaign collection presentation', () => {
     expect(counterScales()).toEqual([1, 1, 1]);
   });
 
-  it('resets the number immediately when reduced motion is enabled or the HUD effect is removed', () => {
+  it('keeps the number steady through impacts, motion preference changes and effect removal', () => {
     const { attempt, feedback, board, slots } = fixture(false);
     const count = slots[0].count;
     feedback.start(attempt, settled(attempt, [2]));
@@ -145,7 +145,7 @@ describe('baked campaign collection presentation', () => {
     feedback.advance(SHELL_SPARK_MS + 455);
     feedback.advance(34);
     feedback.draw(board);
-    expect(count.scale.y).toBe(1.18);
+    expect(count.scale.y).toBe(1);
 
     feedback.draw(board, true);
     expect([count.scale.x, count.scale.y]).toEqual([1, 1]);
@@ -155,7 +155,7 @@ describe('baked campaign collection presentation', () => {
     feedback.advance(34);
     feedback.advance(34);
     feedback.draw(board);
-    expect(count.scale.y).toBe(1.18);
+    expect(count.scale.y).toBe(1);
     feedback.hudFx.removeFromParent();
     expect([count.scale.x, count.scale.y]).toEqual([1, 1]);
   });

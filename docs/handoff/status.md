@@ -47,6 +47,31 @@ The PM independently verified stock and coin changes in native Chromium IndexedD
 
 The Art Director signed off the layout and requested more clearance beneath the instruction. The tray was moved to `y = 632` and the browser check was rerun. The PM accepted the shop locally. Physical-phone and hosted execution remain unverified.
 
+### Achievement rework — 12 December 2026
+
+The owner approved a non-blocking achievement icon and animated green tick near the Achievements button. The badge appears after the animation and shows how many rewards await a manual claim.
+
+The Achievements button opens the scrollable **All** book directly. Arrows switch categories. The book puts unclaimed rewards first, then completed achievements whose rewards were claimed, then unfinished achievements in descending progress order.
+
+V3 saves keep their coin balances. Previously auto-paid rewards, including those with unread notices, appear as already claimed after migration. The PM’s local save audit verified wallet preservation and exactly-once claims, including concurrent claims, reload, and Retry.
+
+Local integrated UI acceptance passed. The PM verified default **All**, category arrows, mouse-wheel scrolling, and the approved sort order. Three unlocks queued without blocking play. After the animation the badge showed three unclaimed rewards, then dropped to two after one manual claim. The Art Director verified the Level 49 Icebreaker unlock at 320×568, reuse of its notification icon in the book, and all 88 distinct icons at 24 and 36 px. The build passed. Local evidence is in `scratch/achievement-rework-pm/verify-ui.json`, `verify-routing.json`, and `verification.json` in the same directory.
+
+### Cat Wardrobe expansion — 12 December 2026
+
+The owner approved all 12 new accessories with individual prices. Clearing Level 5 still unlocks Cat Wardrobe. Players can equip one item in each of four slots and combine items across slots. The existing Red Bow Tie stays in the neck slot.
+
+Wardrobe Design selected these initial local prices in coins.
+
+- **Head** · Paper Party Crown 75, Stocking Cap 125, Bauble Crown 200.
+- **Neck** · Midnight Bandana 80, Evergreen Scarf 120, Jingle Collar 150, existing Red Bow Tie 100.
+- **Glasses** · Crooked Monocle 85, Lookout Specs 110, Frost Frames 140.
+- **Tail** · Peppermint Tail Cuff 90, Gift-Ribbon Tail Bow 115, Stolen Star 175.
+
+The integrated 13-item catalog passed local acceptance. The Art Director checked all items and four-slot outfits at 320×568 and desktop size, head and glasses accessories on both result portraits, and accent motion with normal and reduced-motion settings. The local outfit, result, and motion evidence is in `scratch/bauble-3d/wardrobe-art-acceptance/`.
+
+The PM independently verified old bow tie migration, a balance change from 1,900 to 1,430 coins across four purchases, and a single debit for concurrent purchases of the same item. Preview left the saved state intact. Board and menu visuals, result portraits, and reload passed. The PM’s production build and 282 focused tests passed. [Wardrobe catalog](../../src/application/CampaignWardrobeCatalog.ts)
+
 ## Open work and release decisions
 
 - **Rewarded wheel, 11 December 2026.** The future direction remains an optional rewarded ad for a wheel spin when the player is out of coins, with coins or boosters as prizes. Wheel and ad implementation is deferred. The low-balance eligibility threshold, prize values, and odds remain open.
