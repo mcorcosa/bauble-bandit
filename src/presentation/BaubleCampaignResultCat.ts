@@ -16,6 +16,8 @@ export class BaubleCampaignResultCat {
   readonly root = new Container({ label: 'campaign-result-cat', eventMode: 'none' });
   private readonly portrait = new Sprite({ anchor: .5, label: 'campaign-result-cat-portrait', eventMode: 'none', visible: false });
   private age = 0;
+  private restingScale = 1;
+  private entranceScale = 1;
   private readonly worn: WardrobeAttachments;
 
   constructor(private readonly mood: ResultMood, x: number, y: number, size: number, reduced: boolean,
@@ -26,7 +28,8 @@ export class BaubleCampaignResultCat {
     this.root.addChild(this.portrait, this.worn.root);
     const show = (art: Texture) => {
       this.portrait.texture = art;
-      this.portrait.scale.set(size / Math.max(art.width, art.height));
+      this.restingScale = size / Math.max(art.width, art.height);
+      this.portrait.scale.set(this.restingScale * this.entranceScale);
       this.portrait.visible = true;
       this.worn.fitToSprite(this.portrait);
     };
@@ -39,19 +42,29 @@ export class BaubleCampaignResultCat {
     if (this.age >= duration) return;
     this.age = reduced ? duration : Math.min(duration, this.age + milliseconds);
     if (this.age === duration) {
+      this.portrait.x = 0;
       this.portrait.y = 0;
       this.portrait.rotation = 0;
+      this.entranceScale = 1;
     } else {
       const t = this.age / duration;
       const lift = Math.sin(Math.PI * t);
       if (this.mood === 'win') {
-        this.portrait.y = -7 * lift * (1 - .5 * t);
-        this.portrait.rotation = -.088 * lift * Math.cos(Math.PI * t);
+        // Spring up into the ribbon, then land on the approved smiling portrait.
+        const rise = Math.min(1, t/.34);
+        const up = 1-(1-rise)**2;
+        const fall = Math.max(0,(t-.34)/.66);
+        const down = fall*fall*(3-2*fall);
+        this.portrait.x = -9 + 12*up - 3*down;
+        this.portrait.y = 14 - 20*up + 6*down;
+        this.portrait.rotation = -.14 + .22*up - .08*down;
+        this.entranceScale = .85 + .195*up - .045*down;
       } else {
         this.portrait.y = 5 * lift;
         this.portrait.rotation = .045 * lift;
       }
     }
+    if (this.mood === 'win') this.portrait.scale.set(this.restingScale * this.entranceScale);
     this.worn.fitToSprite(this.portrait);
     this.worn.update(this.age, reduced, this.mood === 'win' ? 'win' : 'settle');
   }

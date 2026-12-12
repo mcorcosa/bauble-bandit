@@ -29,9 +29,11 @@ export function createPracticeCampaign(
 ): CampaignBoot {
   const state = createCampaignAttempt(level);
   const revision = campaignAttemptRevision(state);
+  const clearedThrough = (level - 1) as CampaignSave['clearedThrough'];
+  const fresh = emptyCampaignSave();
   // Simulate the consecutive clears before the selected level for production unlocks and win controls.
   let save: CampaignSave = awardCampaignAchievements({
-    ...emptyCampaignSave(), clearedThrough: (level - 1) as CampaignSave['clearedThrough'],
+    ...fresh, clearedThrough, wardrobe: { ...fresh.wardrobe, seenThrough: clearedThrough },
     revision: 1, levelDefinitionVersion: revision,
     attempt: { id: 1, state, ...(revision !== LEGACY_CAMPAIGN_REVISION ? { shifts: [] } : {}) },
   });

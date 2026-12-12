@@ -72,6 +72,18 @@ The integrated 13-item catalog passed local acceptance. The Art Director checked
 
 The PM independently verified old bow tie migration, a balance change from 1,900 to 1,430 coins across four purchases, and a single debit for concurrent purchases of the same item. Preview left the saved state intact. Board and menu visuals, result portraits, and reload passed. The PM’s production build and 282 focused tests passed. [Wardrobe catalog](../../src/application/CampaignWardrobeCatalog.ts)
 
+#### Gradual unlocks and navigation — 12 December 2026
+
+The owner approved gradual item availability on first clears. Level 5 still opens Cat Wardrobe, and prices stay as listed above. Locked cards show which level to clear.
+
+- **Levels 5–18** · 5 Red Bow Tie, 7 Paper Party Crown, 10 Crooked Monocle, 14 Peppermint Tail Cuff, 18 Midnight Bandana.
+- **Levels 24–48** · 24 Stocking Cap, 30 Lookout Specs, 38 Gift-Ribbon Tail Bow, 48 Evergreen Scarf.
+- **Levels 60–100** · 60 Frost Frames, 75 Jingle Collar, 90 Stolen Star, 100 Bauble Crown.
+
+The bottom-right hanger on the live board, Pause, and the main menu show **New** while newly available items are unseen. Visiting Wardrobe clears the entry badges across all routes and reloads. The newly seen cards keep **New** for that visit. V6 save migration keeps ownership, equipped items, and the coin balance, and treats previously reached unlock milestones as seen.
+
+Local acceptance passed. The PM replayed Level 7 with native browser input, verified return to the same board or paused state, confirmed that the menu badge stayed cleared after reload, and checked a previously bought Bauble Crown below Level 100. Winning replays at Levels 5, 7, and 10 verified unlock thresholds and wallet preservation. The Art Director accepted spacing in phone emulation and on desktop. Local evidence includes `scratch/wardrobe-unlocks-pm/wallet-milestones.json` and the board, item, Pause, menu, locked-card, and legacy ownership captures in that directory. Hosted and physical-phone checks remain open for this change.
+
 ## Open work and release decisions
 
 - **Rewarded wheel, 11 December 2026.** The future direction remains an optional rewarded ad for a wheel spin when the player is out of coins, with coins or boosters as prizes. Wheel and ad implementation is deferred. The low-balance eligibility threshold, prize values, and odds remain open.

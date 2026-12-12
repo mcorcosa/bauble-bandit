@@ -33,7 +33,7 @@ import type { PersonalRecordsStore } from '../platform/PersonalRecords';
 import type { LeaderboardEntry, Leaderboards } from '../platform/Leaderboards';
 import { companionDance, COMPANION_DANCE_MS } from './CompanionMotion';
 import { loadBaubleBanditArt } from './BaubleBanditArt';
-import { BaubleBanditHud, BANDIT_FONT, banditVignette } from './BaubleBanditHud';
+import { BaubleBanditHud, BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_CAMPAIGN_LAYOUT, BANDIT_CREAM, BANDIT_INK, BANDIT_LAYOUT, BANDIT_PAPER, BANDIT_TEAL } from './BaubleBanditLayout';
 
 import { BaubleCampaignHud } from './BaubleCampaignHud';
@@ -45,6 +45,7 @@ import { BaubleCampaignResult } from './BaubleCampaignResult';
 import { loadCampaignResultPortraits } from './BaubleCampaignResultCat';
 import { BaubleAchievements } from './BaubleAchievements';
 import { BAUBLE_WARDROBE_SIZE, BaubleWardrobe, createWardrobeMenuCat } from './BaubleWardrobe';
+import { campaignWardrobeEntry, wardrobeNewBadge } from './WardrobeEntry';
 
 type ControlIcon = 'back' | 'pause' | 'restart' | 'play';
 
@@ -160,6 +161,10 @@ export class PixiShell implements Shell, CampaignShell {
           const branding = this.brandArt ? Promise.resolve() : loadBrand().then(brand => {
             if (!isCurrent()) { brand.destroy(); return; }
             this.brandArt = brand;
+            if (this.bandit) {
+              view.getChildByLabel('loading-title')?.destroy();
+              view.addChildAt(brand.logo('square', 195, 278, 264, 264), 1);
+            }
           });
           const legacy = this.selectedSkin !== 'bauble-bandit' || this.features.skinSelection ? load() : Promise.resolve(undefined);
           const bandit = this.selectedSkin === 'bauble-bandit' ? this.prepareBandit() : Promise.resolve();
@@ -297,8 +302,8 @@ export class PixiShell implements Shell, CampaignShell {
       this.panel(this.content, { x: 18, y: 90, width: 354, height: 480 });
     }
     if (this.soft && !dialog) { this.layout(); return; }
-    if (this.brandArt) this.content.addChild(this.bandit ? this.brandArt.logo('stacked',195,47,145,72)
-      : dialog ? this.brandArt.logo('stacked',195,45,110,72) : this.brandArt.logo('horizontal',195,30,260,40));
+    if (this.brandArt) this.content.addChild(dialog ? this.brandArt.logo('horizontal',195,45,174,76)
+      : this.brandArt.logo('horizontal',195,30,260,40));
     else this.label(PUBLIC_TITLE, 28, 0x7ad8c5, 14);
     if (dialog) this.label(title, 112, 0xf6f1df, this.soft ? 30 : 34);
     this.label(detail, dialog ? 180 : GAME_LAYOUT.instructions.y, 0xb8c7d5, 17);
@@ -382,15 +387,11 @@ export class PixiShell implements Shell, CampaignShell {
     this.loadingView = root;
     if (this.bandit) {
       root.addChild(new Graphics().rect(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height).fill(BANDIT_PAPER));
-      if (this.brandArt) root.addChild(this.brandArt.logo('stacked', 195, 137, 263, 125));
+      if (this.brandArt) root.addChild(this.brandArt.logo('square', 195, 278, 264, 264));
       else {
-        const title = this.label(PUBLIC_TITLE.replace(' ', '\n'), 73, BANDIT_INK, 44, root);
+        const title = this.label(PUBLIC_TITLE.replace(' ', '\n'), 208, BANDIT_INK, 44, root);
+        title.label = 'loading-title';
         title.style.fontFamily = ['Georgia', 'serif']; title.style.fontWeight = 'bold';
-      }
-      if (this.banditArt) {
-        const { root: vignette } = banditVignette(this.banditArt);
-        vignette.pivot.set(283, 135); vignette.position.set(195, 332); vignette.scale.set(1.17);
-        root.addChild(vignette);
       }
     } else if (this.loadingArtwork) this.showLoadingArtwork(root, this.loadingArtwork);
     else {
@@ -516,6 +517,7 @@ export class PixiShell implements Shell, CampaignShell {
       if (lastAttempt === playback.state && (result || lastProjection === projection) && lastControls?.busy === controls.busy && lastControls.error === controls.error
         && lastControls.notice === controls.notice && lastControls.unlocked === controls.unlocked
         && lastControls.coinBalance === controls.coinBalance
+        && lastControls.wardrobeNew === controls.wardrobeNew
         && lastControls.shop === controls.shop && lastControls.stock === controls.stock) return;
       lastAttempt = playback.state;
       lastControls = controls;
@@ -578,21 +580,39 @@ export class PixiShell implements Shell, CampaignShell {
         view.pause();
       }, () => this.sound.enabled, () => this.sound.toggle(), !controls.busy && !controls.shop);
       campaignBoosterTray(footer, view, controls, this.trayArt ?? this.campaignBoosterTextures, this.textResolution);
+      if (controls.unlocked && view.playback.state.outcome.status === 'playing') {
+        campaignWardrobeEntry(footer, !!controls.wardrobeNew, !controls.busy && !controls.shop, () => {
+          this.playView?.cancelInput();
+          view.wardrobe();
+        });
+      }
     }
   }
 
-  campaignPause(resume: () => void, retry: () => void, menu?: () => void): void {
+  private wardrobeRouteButton(y: number, open: () => void, hasNew: boolean): void {
+    const button = this.button('Cat Wardrobe', y, open, undefined, this.content, undefined, false, true);
+    button.accessible = true;
+    button.accessibleTitle = hasNew ? 'Cat Wardrobe, new items' : 'Cat Wardrobe';
+    button.accessiblePointerEvents = 'none';
+    if (hasNew) button.addChild(wardrobeNewBadge(289, 12));
+  }
+
+  campaignPause(resume: () => void, retry: () => void, menu?: () => void,
+    wardrobe?: { open: () => void; hasNew: boolean }): void {
     this.screen('Paused', '');
-    this.button('Resume', 276, resume);
-    this.button('Retry attempt', 342, retry, undefined, this.content, undefined, false, true);
-    if (menu) this.button('Back to menu', 408, menu, undefined, this.content, undefined, false, true);
-    this.achievementMenuActionY = menu ? 474 : 408;
+    const top = wardrobe ? 240 : 276;
+    this.button('Resume', top, resume);
+    this.button('Retry attempt', top + 66, retry, undefined, this.content, undefined, false, true);
+    if (menu) this.button('Back to menu', top + 132, menu, undefined, this.content, undefined, false, true);
+    const next = top + (menu ? 198 : 132);
+    if (wardrobe) this.wardrobeRouteButton(next, wardrobe.open, wardrobe.hasNew);
+    this.achievementMenuActionY = next + (wardrobe ? 66 : 0);
   }
 
   campaignMenu(progress: CampaignProgress, resume: () => void, wardrobe: () => void): void {
     this.sound.useCampaign();
     this.screen('', '', false);
-    if (this.brandArt) this.content.addChild(this.brandArt.logo('stacked', 195, 106, 225, 112));
+    if (this.brandArt) this.content.addChild(this.brandArt.logo('horizontal', 195, 88, 312, 132));
     else this.label(PUBLIC_TITLE, 58, BANDIT_INK, 38);
     const menuCat = createWardrobeMenuCat(this.art!);
     menuCat.setEquipped(progress.wardrobe);
@@ -602,7 +622,7 @@ export class PixiShell implements Shell, CampaignShell {
     const wallet = this.label(progress.coinBalance + ' coins', 390, BANDIT_INK, 20);
     this.refreshAchievementWallet = coins => { wallet.text = coins + ' coins'; };
     this.button(progress.nextLevel === null ? 'Campaign Results' : 'Continue', 430, resume);
-    this.button('Cat Wardrobe', 499, wardrobe, undefined, this.content, undefined, false, true);
+    this.wardrobeRouteButton(499, wardrobe, progress.wardrobe.unseen.length > 0);
     this.achievementMenuActionY = 567;
     this.layout();
   }
@@ -635,6 +655,7 @@ export class PixiShell implements Shell, CampaignShell {
     this.refreshAchievementWallet = () => wardrobe?.refresh();
     this.achievementMenuActionY = 616;
     this.layout();
+    wardrobe.acknowledgeVisit();
   }
 
   campaignEnd(back: () => void): void {

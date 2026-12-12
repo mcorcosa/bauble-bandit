@@ -9,7 +9,7 @@ import {
   asCampaignSaveError, awardCampaignAchievements, boosterCoinsSpent, EMPTY_BOOSTER_STOCK, campaignAchievementBook, campaignProgress, campaignResume,
   type CampaignAchievementBookEntry, type CampaignProgress, type CampaignResume, type CampaignSave, type CampaignSaveError, type SavedWardrobe,
 } from './CampaignProgress';
-import { wardrobeItem, type WardrobeItemId } from './CampaignWardrobeCatalog';
+import { WARDROBE_CATALOG, wardrobeItem, type WardrobeItemId } from './CampaignWardrobeCatalog';
 import { campaignClearReward } from './CampaignReward';
 import { achievementMoveMetrics, mergeAchievementMetrics } from './CampaignAchievements';
 
@@ -26,7 +26,7 @@ export type CampaignAction =
   | { readonly status: 'stale' | 'superseded'; readonly snapshot: CampaignSnapshot }
   | { readonly status: 'save-failed'; readonly error: CampaignSaveError }
   | { readonly status: 'busy' | 'save-pending' | 'not-applicable' }
-  | { readonly status: 'wardrobe-locked' | 'wardrobe-unowned' | 'insufficient-coins' | 'no-eligible-bauble' };
+  | { readonly status: 'wardrobe-locked' | 'wardrobe-item-locked' | 'wardrobe-unowned' | 'insufficient-coins' | 'no-eligible-bauble' };
 
 interface PendingSave {
   readonly next: CampaignSave;
@@ -182,13 +182,27 @@ export class CampaignSession {
   async buyWardrobeItem(id: WardrobeItemId): Promise<CampaignAction> {
     const blocked = this.blockedAction();
     if (blocked) return blocked;
-    const { coinBalance, unlocks } = campaignProgress(this.save);
+    const { clearedThrough, coinBalance, unlocks } = campaignProgress(this.save);
     if (!unlocks.catWardrobe) return { status: 'wardrobe-locked' };
     const item = wardrobeItem(id);
     const wardrobe = this.save.wardrobe;
     if (!item || wardrobe.purchases.some(purchase => purchase.id === id)) return { status: 'not-applicable' };
+    if (clearedThrough < item.unlockAfter) return { status: 'wardrobe-item-locked' };
     if (coinBalance < item.cost) return { status: 'insufficient-coins' };
     return this.writeWardrobe({ ...wardrobe, purchases: [...wardrobe.purchases, { id, paid: item.cost }] });
+  }
+
+  /** Pass the entry snapshot's clearance if this visit can retry after a stale save. */
+  async acknowledgeWardrobeUnlocks(through: number = this.save.clearedThrough): Promise<CampaignAction> {
+    const blocked = this.blockedAction();
+    if (blocked) return blocked;
+    const { clearedThrough, wardrobe } = campaignProgress(this.save);
+    const seenThrough = Math.min(through, clearedThrough);
+    if (!Number.isSafeInteger(seenThrough) ||
+        !WARDROBE_CATALOG.some(item => item.unlockAfter <= seenThrough && wardrobe.unseen.includes(item.id))) {
+      return { status: 'not-applicable' };
+    }
+    return this.writeWardrobe({ ...this.save.wardrobe, seenThrough });
   }
 
   async setWardrobeItemEquipped(id: WardrobeItemId, equipped: boolean): Promise<CampaignAction> {

@@ -89,7 +89,7 @@ test('serializes competing purchases and protects equip from an older client', a
 
   await a.setBowTieEquipped(true);
   expect(await b.retryAttempt()).toMatchObject({ status: 'stale' });
-  expect(b.snapshot.progress.wardrobe).toEqual(equipped);
+  expect(b.snapshot.progress.wardrobe).toEqual({ ...equipped, unseen: [] });
   expect(await b.setBowTieEquipped(false)).toMatchObject({ status: 'saved' });
   expect(await b.setBowTieEquipped(false)).toEqual({ status: 'not-applicable' });
   expect((await CampaignSession.open(storage.connect())).snapshot.progress).toMatchObject({
@@ -164,7 +164,9 @@ test('accepts V1 attempts and materializes a parked Level 6 with unchanged progr
   await session.shift(levelFiveWin[0]);
   const midLevel = structuredClone(storage.save);
   const legacyMidLevel = asV1(midLevel);
-  expect(decodeCampaignSave(legacyMidLevel)).toEqual({ ...midLevel, achievements: emptyCampaignSave().achievements });
+  expect(decodeCampaignSave(legacyMidLevel)).toEqual({
+    ...midLevel, achievements: emptyCampaignSave().achievements, wardrobe: { ...midLevel.wardrobe, seenThrough: 4 },
+  });
   expect(() => decodeCampaignSave({ ...legacyMidLevel, revision: midLevel.revision + 1 })).toThrow(
     expect.objectContaining({ code: 'corrupt' }),
   );

@@ -13,10 +13,10 @@ import { campaignClearReward, FIRST_CLEAR_BASE_COINS } from './CampaignReward';
 import { achievementBook, isValidAchievementMetrics, totalAchievementMetrics, type AchievementMetrics, type CampaignAchievementEntry } from './CampaignAchievements';
 import { RED_BOW_TIE, wardrobeItem, WARDROBE_CATALOG, type WardrobeItemId, type WardrobeLoadout } from './CampaignWardrobeCatalog';
 
-export const CAMPAIGN_SAVE_VERSION = 5;
+export const CAMPAIGN_SAVE_VERSION = 6;
 
 const LEGACY_LAST_LEVEL = 5;
-export const WARDROBE_UNLOCK_LEVEL = 5;
+export const WARDROBE_UNLOCK_LEVEL = RED_BOW_TIE.unlockAfter;
 export const BOW_TIE_COST = RED_BOW_TIE.cost;
 export type BoosterStock = Readonly<Record<BoosterKind, number>>;
 export const EMPTY_BOOSTER_STOCK: BoosterStock = Object.freeze({ bomb: 0, 'color-sweep': 0, crossburst: 0 });
@@ -45,6 +45,7 @@ export interface SavedCampaignAttempt {
 export interface CampaignWardrobeState {
   readonly owned: readonly WardrobeItemId[];
   readonly equipped: WardrobeLoadout;
+  readonly unseen: readonly WardrobeItemId[];
   readonly bowTieOwned: boolean;
   readonly bowTieEquipped: boolean;
 }
@@ -52,6 +53,8 @@ export interface CampaignWardrobeState {
 export interface SavedWardrobe {
   readonly purchases: readonly { readonly id: WardrobeItemId; readonly paid: number }[];
   readonly equipped: WardrobeLoadout;
+  /** Highest clearance covered by the player's last Wardrobe visit. */
+  readonly seenThrough: number;
 }
 
 export interface CampaignAchievementLedger {
@@ -121,7 +124,7 @@ export function emptyCampaignSave(): CampaignSave {
     revision: 0,
     clearedThrough: 0,
     attempt: null,
-    wardrobe: { purchases: [], equipped: {} },
+    wardrobe: { purchases: [], equipped: {}, seenThrough: 0 },
     attemptCosmeticWrites: 0,
     achievements: { levelBests: {}, currentAttempt: {}, earned: [], pending: [], attemptAcknowledgements: 0 },
   };
@@ -166,16 +169,18 @@ function walletAfterWardrobe(clearedThrough: number, bonusCoins: number | undefi
 }
 
 export function campaignProgress(save: CampaignSave): CampaignProgress {
-  const { clearedThrough } = save;
+  const { clearedThrough, wardrobe } = save;
   const unlocked = clearedThrough >= WARDROBE_UNLOCK_LEVEL;
-  const owned = save.wardrobe.purchases.map(purchase => purchase.id);
+  const owned = wardrobe.purchases.map(purchase => purchase.id);
+  const unseen = WARDROBE_CATALOG.filter(item => item.unlockAfter > wardrobe.seenThrough &&
+    item.unlockAfter <= clearedThrough && !owned.includes(item.id)).map(item => item.id);
   return {
     clearedThrough,
     coinBalance: walletAfterWardrobe(clearedThrough, save.bonusCoins, save.achievements, save.wardrobe)
       - Object.values(boosterCoinsSpent(save.pouch)).reduce((sum, coins) => sum + coins, 0),
     stock: { ...(save.pouch?.stock ?? EMPTY_BOOSTER_STOCK) },
-    wardrobe: { owned, equipped: { ...save.wardrobe.equipped }, bowTieOwned: owned.includes('red-bow-tie'),
-      bowTieEquipped: save.wardrobe.equipped.neck === 'red-bow-tie' },
+    wardrobe: { owned, equipped: { ...wardrobe.equipped }, unseen, bowTieOwned: owned.includes('red-bow-tie'),
+      bowTieEquipped: wardrobe.equipped.neck === 'red-bow-tie' },
     unlocks: { mainMenu: unlocked, catWardrobe: unlocked },
     nextLevel: clearedThrough === LAST_CAMPAIGN_LEVEL ? null : (clearedThrough + 1) as CampaignLevelId,
   };
@@ -399,8 +404,8 @@ function validateAchievementLedger(value: unknown, reached: number, activeLevel:
   return ledger;
 }
 
-function decodeWardrobe(value: unknown, version: number): SavedWardrobe {
-  if (version === 1) return { purchases: [], equipped: {} };
+function decodeWardrobe(value: unknown, version: number, clearedThrough: number): SavedWardrobe {
+  if (version === 1) return { purchases: [], equipped: {}, seenThrough: clearedThrough };
   if (!isRecord(value)) corrupt();
   if (version < 5) {
     if (typeof value.bowTieOwned !== 'boolean' || typeof value.bowTieEquipped !== 'boolean' ||
@@ -408,8 +413,11 @@ function decodeWardrobe(value: unknown, version: number): SavedWardrobe {
     return {
       purchases: value.bowTieOwned ? [{ id: 'red-bow-tie', paid: RED_BOW_TIE.prices[0] }] : [],
       equipped: value.bowTieEquipped ? { neck: 'red-bow-tie' } : {},
+      seenThrough: clearedThrough,
     };
   }
+  const seenThrough = version === 5 ? clearedThrough : value.seenThrough;
+  if (!isInteger(seenThrough, 0, clearedThrough)) corrupt();
   if (!Array.isArray(value.purchases) || value.purchases.length > WARDROBE_CATALOG.length || !isRecord(value.equipped)) corrupt();
   const owned = new Set<WardrobeItemId>();
   for (const purchase of value.purchases) {
@@ -422,7 +430,7 @@ function decodeWardrobe(value: unknown, version: number): SavedWardrobe {
     const item = wardrobeItem(id);
     if (!item || item.slot !== slot || !owned.has(item.id)) corrupt();
   }
-  return value as unknown as SavedWardrobe;
+  return { ...value, seenThrough } as unknown as SavedWardrobe;
 }
 
 /** Validate the original wallet before awarding any historical level milestones. */
@@ -438,11 +446,13 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
     throw new CampaignSaveError('unsupported', 'This campaign save uses an unsupported level definition version.');
   }
   if (!isInteger(value.revision, 1) || !isInteger(value.clearedThrough, 0, LAST_CAMPAIGN_LEVEL)) corrupt();
-  const wardrobe = decodeWardrobe(value.wardrobe, value.version);
+  const wardrobe = decodeWardrobe(value.wardrobe, value.version, value.clearedThrough);
   const attemptCosmeticWrites = legacy ? 0 : value.attemptCosmeticWrites;
+  const hasWardrobeActivity = wardrobe.purchases.length > 0 ||
+    (value.version >= 6 && wardrobe.seenThrough >= WARDROBE_UNLOCK_LEVEL);
   if ((wardrobe.purchases.length > 0 && value.clearedThrough < WARDROBE_UNLOCK_LEVEL) ||
       !isInteger(attemptCosmeticWrites, 0, value.revision - 1) ||
-      (attemptCosmeticWrites > 0 && wardrobe.purchases.length === 0)) corrupt();
+      (attemptCosmeticWrites > 0 && !hasWardrobeActivity)) corrupt();
 
   const { bonusCoins } = value;
   if (bonusCoins !== undefined && (legacy || !isInteger(bonusCoins, 0, value.clearedThrough * MAX_BONUS_COINS_PER_CLEAR))) corrupt();

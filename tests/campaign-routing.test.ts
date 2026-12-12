@@ -16,7 +16,8 @@ const column = (index: number, offset: number): Shift => ({ axis: 'column', inde
 const legacySaveDefaults = { version: 2, levelDefinitionVersion: 1, attemptCosmeticWrites: 0,
   wardrobe: { bowTieOwned: false, bowTieEquipped: false } };
 const wornBowSave = { purchases: [{ id: 'red-bow-tie', paid: 100 }], equipped: { neck: 'red-bow-tie' } };
-const wornBowSnapshot = { owned: ['red-bow-tie'], equipped: { neck: 'red-bow-tie' }, bowTieOwned: true, bowTieEquipped: true };
+const wornBowSnapshot = { owned: ['red-bow-tie'], equipped: { neck: 'red-bow-tie' }, unseen: [],
+  bowTieOwned: true, bowTieEquipped: true };
 
 function fixture(initial = emptyCampaignSave()) {
   let saved = initial;
@@ -54,6 +55,45 @@ function swipe(view: ReturnType<ReturnType<typeof fixture>['board']>, shift: Shi
   view.playback.move(1, x + (shift.axis === 'row' ? shift.offset : 0), y + (shift.axis === 'column' ? shift.offset : 0));
   view.playback.end(1);
 }
+
+test('keeps new offers through menu and pause, then restores the exact active attempt from either Wardrobe entry', async () => {
+  const state = createCampaignAttempt(8);
+  const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: 7, revision: 100,
+    levelDefinitionVersion: campaignAttemptRevision(state), attempt: { id: 100, state, shifts: [] } }));
+  await f.boot.run();
+  const [progress, resume] = f.shell.campaignMenu.mock.lastCall!;
+  expect(progress.wardrobe.unseen).toContain('paper-party-crown');
+  resume();
+  const board = f.board();
+  board.selectBooster('bomb');
+  board.wardrobe();
+  expect(f.shell.campaignWardrobe).not.toHaveBeenCalled();
+  board.cancelBooster();
+  board.pause();
+  const [, , , pauseEntry] = f.shell.campaignPause.mock.lastCall!;
+  expect(pauseEntry?.hasNew).toBe(true);
+  expect(f.store.commit).not.toHaveBeenCalled();
+  pauseEntry!.open();
+  const [session, back, pending] = f.shell.campaignWardrobe.mock.lastCall!;
+  const before = session.snapshot;
+  pending!(true);
+  back();
+  expect(f.shell.campaignPause).toHaveBeenCalledTimes(1);
+  expect(board.playback.begin(1, .5, .5)).toBe(false);
+  expect(await session.acknowledgeWardrobeUnlocks()).toMatchObject({ status: 'saved' });
+  pending!(false);
+  back();
+  expect(f.shell.campaignPause.mock.lastCall![3]?.hasNew).toBe(false);
+  expect(f.shell.campaignBoard).toHaveBeenCalledTimes(1);
+  f.shell.campaignPause.mock.lastCall![0]();
+  expect(f.board().controls()).toMatchObject({ wardrobeNew: false, coinBalance: before.progress.coinBalance });
+  expect(f.board().playback.state).toEqual(state);
+  f.board().wardrobe();
+  f.shell.campaignWardrobe.mock.lastCall![1]();
+  expect(f.board().playback.state).toEqual(state);
+  expect(session.snapshot.resume).toEqual(before.resume);
+  expect(f.store.commit).toHaveBeenCalledTimes(1);
+});
 
 test('only the newly committed attempt receives the objective cue after recovery, retry and advance', async () => {
   const f = fixture();
@@ -306,7 +346,7 @@ test('launches directly on the authored board and gates Wardrobe, pause and retr
   view.retryAttempt();
   expect(f.store.commit).toHaveBeenCalledOnce();
   view.pause();
-  expect(f.shell.campaignPause).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), undefined);
+  expect(f.shell.campaignPause).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), undefined, undefined);
   expect(view.playback.begin(1, .5, .5)).toBe(false);
   f.shell.campaignPause.mock.lastCall![0]();
   expect(f.board().playback).toBe(view.playback);

@@ -6,29 +6,22 @@ import { BaubleCampaignResult } from '../src/presentation/BaubleCampaignResult';
 import { CampaignWinRibbon } from '../src/presentation/CampaignWinRibbon';
 import { CaughtLightsWin } from '../src/presentation/CaughtLightsWin';
 
-const art = { expression: Texture.WHITE, halo: Texture.WHITE, topper: Texture.WHITE };
+const art = { halo: Texture.WHITE, topper: Texture.WHITE };
 
-test('the live gesture owns the face while the lights travel, then hands off to the smile', () => {
+test('the tree celebration leaves the entire face to the registered portrait', () => {
   const win = new CaughtLightsWin(art, false);
-  const face = win.root.getChildByLabel('campaign-win-expression')!;
-  win.update(530, false, true);
-  expect(face.visible).toBe(false);
+  win.update(530, false);
+  expect(win.root.getChildByLabel('campaign-win-expression')).toBeNull();
   expect(win.root.getChildByLabel('campaign-win-topper')!.alpha).toBe(1);
-  win.update(835, false, false);
-  expect(face.visible).toBe(true);
-  expect(face.alpha).toBe(1);
   win.root.destroy({children:true});
 });
 
 test.each([false, true])('lights the topper after the cord and clears before results (milestone %s)', milestone => {
   const win = new CaughtLightsWin(art, milestone);
   const topper = win.root.getChildByLabel('campaign-win-topper')!;
-  const face = win.root.getChildByLabel('campaign-win-expression')!;
   win.update(170, false);
   expect(topper.alpha).toBe(0);
-  expect(face.alpha).toBe(0);
   win.update(350, false);
-  expect(face.alpha).toBe(1);
   expect(topper.alpha).toBe(0);
   win.update(485, false);
   expect(topper.alpha).toBe(1);
@@ -41,7 +34,7 @@ test('reduced motion warms the stationary lamps together and holds one pleased e
   const win = new CaughtLightsWin(art, true);
   for (const ms of [0, 220, 500, 1780]) {
     win.update(ms, true);
-    expect(win.root.getChildByLabel('campaign-win-expression')!.alpha).toBe(1);
+    expect(win.root.getChildByLabel('campaign-win-expression')).toBeNull();
     expect(win.root.getChildByLabel('campaign-win-cord')!.visible).toBe(false);
     const lamps = win.root.children.filter(n => n.label === 'campaign-win-lamp');
     expect(new Set(lamps.map(n => n.alpha)).size).toBe(1);

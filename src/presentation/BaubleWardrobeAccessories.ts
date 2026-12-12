@@ -2,7 +2,7 @@ import { Assets, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { WardrobeItemId, WardrobeSlot } from '../application/CampaignWardrobeCatalog';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import { LIGHTS_SCALE } from './BaubleCampaignEvergreen';
-import { portraitTailInfluence } from './CatPortrait';
+import { portraitTailInfluence, winAttachmentOffset } from './CatPortrait';
 
 export type WardrobeAccessorySlot = WardrobeSlot;
 export type WardrobePortraitView = 'campaign' | 'menu' | 'win' | 'loss';
@@ -112,6 +112,7 @@ const FIT: Record<WardrobePortraitView, PortraitFit> = {
 };
 
 type AttachmentPose = {
+  pride?: number;
   headX: number; headY: number; neckX: number; neckY: number; tailX: number; tailY: number;
 };
 const REST: AttachmentPose = { headX: 0, headY: 0, neckX: 0, neckY: 0, tailX: 0, tailY: 0 };
@@ -189,6 +190,11 @@ export class WardrobeAttachments {
       item.root.position.set(x+dx, y+dy);
       item.root.scale.set(scale);
       item.root.rotation = angle;
+      if (p.pride && slot !== 'tail') {
+        const turn = winAttachmentOffset(x, y, p.pride);
+        item.root.position.set(x+dx+turn.x, y+dy+turn.y);
+        item.root.rotation += turn.angle;
+      }
       if (item.id === 'peppermint-tail-cuff') item.root.scale.x *= .62;
       if (item.id === 'stolen-star') {
         item.root.position.x -= 9*scale;

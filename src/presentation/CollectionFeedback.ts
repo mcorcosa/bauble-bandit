@@ -59,7 +59,7 @@ type Burst = Mote & { dx: number; dy: number; size: number; heading: number; spi
 type Impact = { core: Graphics; wave: Graphics; born: number; scale: number };
 type Flight = Mote & { slot: number; bend: number };
 type Arrival = { time: number; slot: number; amount: number };
-type SlotViews = { icon?: Container; count: Container; check: Graphics; fieldWidth?: number };
+type SlotViews = { icon?: Container; count: Container; check: Graphics };
 
 function createPool<T extends Mote>(root: Container, cap: number, extra: () => Omit<T, keyof Mote>, context: GraphicsContext): T[] {
   return Array.from({ length: cap }, () => {
@@ -341,8 +341,8 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   }
 
   private slotPosition(slot: number, out: Point): void {
-    const { icon, count, fieldWidth = 0 } = this.slots[slot];
-    this.yoke.set(icon ? 0 : -fieldWidth / 2, 0);
+    const { icon, count } = this.slots[slot];
+    this.yoke.set(0, 0);
     this.hudFx.toLocal(this.yoke, icon ?? count, out);
   }
 

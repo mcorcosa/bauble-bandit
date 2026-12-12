@@ -33,7 +33,7 @@ export const CAT_GESTURE_CLIPS = {
     reducedFrame: 6,
   },
   'innocent': {
-    durations: [25, 50, 160, 60, 150, 65, 180, 65, 70, 70, 70, 90],
+    durations: [80, 90, 90, 90, 90, 80, 670, 150, 120, 110, 200, 230],
     reducedFrame: 6,
   },
 } as const;

@@ -12,15 +12,17 @@ const all=(parent:Container):Container[]=>parent.children.flatMap(c=>[c,...all(c
 beforeEach(() => { vi.spyOn(DOMAdapter.get(), 'createCanvas').mockReturnValue({ getContext: () => null } as unknown as HTMLCanvasElement); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-it('loads both shipped RGBA logos with matching source dimensions and transparent-padding frames',async()=>{
+it('loads both approved WebP logos with alpha and matching source dimensions',async()=>{
   const urls:string[]=[];
   const brand=await loadBrandArt(async url=>{
-    urls.push(url);const png=readFileSync('public/'+url.replace(/^\//,''));
-    expect(png.subarray(1,4).toString()).toBe('PNG');expect(png[25]).toBe(6);
-    return new Texture({source:new TextureSource({width:png.readUInt32BE(16),height:png.readUInt32BE(20)})});
+    urls.push(url);
+    const webp=readFileSync('public/'+url.replace(/^\//,''));
+    expect(webp.toString('ascii',8,16)).toBe('WEBPVP8X');
+    expect(webp[20] & 0x10).toBe(0x10);
+    return new Texture({source:new TextureSource({width:1+webp.readUIntLE(24,3),height:1+webp.readUIntLE(27,3)})});
   });
   expect(urls).toHaveLength(2);
-  for(const variant of ['stacked','horizontal'] as const){
+  for(const variant of ['square','horizontal'] as const){
     const texture=brand.textures[variant];expect(texture.width).toBe(BRAND_IMAGES[variant].frame.width);
     expect(texture.height).toBe(BRAND_IMAGES[variant].frame.height);
   }
@@ -43,10 +45,10 @@ it.each(['penguins','bubbles','soft-penguins'] as const)('uses the selected logo
   expect(nodes.some(c=>c instanceof Text&&c.text===PUBLIC_TITLE)).toBe(false);
   const input=nodes.find(c=>c.label==='board-input')!;expect([input.x,input.y]).toEqual([15,skin==='soft-penguins'?280:235]);
   expect(input.hitArea?.contains(359,359)).toBe(true);
-  shell.paused(()=>{});expect(all(stage).some(c=>c.label==='public-logo:stacked')).toBe(true);
+  shell.paused(()=>{});expect(all(stage).some(c=>c.label==='public-logo:horizontal')).toBe(true);
   expect(brand.textures.horizontal.destroyed).toBe(false);board();
   nodes=all(stage);expect(nodes.filter(c=>c.label==='public-logo:horizontal')).toHaveLength(1);
-  shell.destroy();session.destroy();expect(brand.textures.stacked.destroyed).toBe(true);
+  shell.destroy();session.destroy();expect(brand.textures.square.destroyed).toBe(true);
 });
 
 function deferred<T>() {

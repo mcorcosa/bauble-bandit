@@ -127,17 +127,5 @@ def bake():
         atlas.paste(canvas.crop((132,128,260,220)),((i%4)*128,(i//4)*92))
     atlas.save(ASSETS/"gesture-lids.webp",lossless=True,method=6)
 
-    # Keep the stage cat's face and jaw. Register only the mouth of the selected
-    # win expression to its original muzzle, with a soft tissue boundary.
-    ref = Image.open(Path(__file__).with_name("win-mouth-source.webp")).convert("RGBA")
-    mouth = np.array(ref)
-    y,x = np.mgrid[:mouth.shape[0],:mouth.shape[1]]
-    # The chosen smile originally ended in a horizontal crop below the chin.
-    # Feather to neutral long before that boundary and keep its cream muzzle.
-    radius=np.sqrt(((x-130)/24)**2+((y-124)/24)**2)
-    soft=np.clip((1.12-radius)/.38,0,1)
-    mouth[:,:,3]=np.uint8(mouth[:,:,3]*soft)
-    Image.fromarray(mouth).save(ASSETS/"win-expression.webp",lossless=True,method=6)
-
 if __name__=="__main__":
     bake()

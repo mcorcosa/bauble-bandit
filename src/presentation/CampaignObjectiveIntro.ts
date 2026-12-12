@@ -3,7 +3,7 @@ import { BANDIT_FONT } from './BaubleBanditHud';
 import type { BaubleCampaignHud } from './BaubleCampaignHud';
 import { LOGICAL_SCREEN } from './layout';
 
-const HOLD = 510, FLIGHT = 520, STAGGER = 70;
+const HOLD = 800, FLIGHT = 520, STAGGER = 70;
 const centerX = LOGICAL_SCREEN.width / 2, centerY = LOGICAL_SCREEN.height / 2;
 const unit = (value: number) => Math.max(0, Math.min(1, value));
 const mix = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -35,13 +35,13 @@ export class CampaignObjectiveIntro {
     this.plate.addChild(new Text({ text: 'Level ' + level + (slots.length === 1 ? ' goal' : ' goals'), anchor: .5,
       x: centerX, y: top + 25, style: { fontFamily: BANDIT_FONT, fontSize: 18, fontWeight: '600', fill: 0xfff6df } }));
 
-    for (const { count, pointsLabel, icon } of slots) {
-      for (const node of [count, pointsLabel, icon]) {
-        if (node) this.borrowed.push({ node, index: hud.root.getChildIndex(node) });
+    for (const { count, icon } of slots) {
+      for (const node of [count, icon]) {
+        this.borrowed.push({ node, index: hud.root.getChildIndex(node) });
       }
     }
     this.borrowed.sort((a, b) => a.index - b.index);
-    this.goals = slots.map(({ count, pointsLabel, icon }, i) => {
+    this.goals = slots.map(({ count, icon }, i) => {
       const row = this.root.addChild(new Container({ label: 'campaign-intro-goal' }));
       const chip = row.addChild(new Graphics());
       const fromY = top + 45 + 59 * (i + .5);
@@ -53,12 +53,11 @@ export class CampaignObjectiveIntro {
         holder.pivot.set(b.x + b.width / 2, b.y + b.height / 2);
         items.push({ holder, fromX, fromY: y, zoom });
       };
-      const zoom = Math.min(33 / Number(count.style.fontSize), (icon ? 115 : 164) / count.width);
+      const zoom = Math.min(33 / Number(count.style.fontSize), 112 / count.width);
       const numberWidth = count.width * zoom;
-      const width = icon ? 45 + 8 + numberWidth : numberWidth;
-      if (icon) fly(icon, centerX - width / 2 + 22.5, fromY, 45 / icon.width);
-      if (pointsLabel) fly(pointsLabel, centerX, fromY - 15, 15 / Number(pointsLabel.style.fontSize));
-      fly(count, centerX + (icon ? 26.5 : 0), fromY + (pointsLabel ? 8 : 0), zoom);
+      const width = 45 + 8 + numberWidth;
+      fly(icon, centerX - width / 2 + 22.5, fromY, 45 / icon.width);
+      fly(count, centerX + 26.5, fromY, zoom);
       chip.roundRect(-width / 2 - 7, -25, width + 14, 50, 13).fill(0xfff5e1).stroke({color: 0xddbc83, width: 1});
       const toX = items.reduce((x, item) => x + item.holder.pivot.x, 0) / items.length;
       const toY = items.reduce((y, item) => y + item.holder.pivot.y, 0) / items.length;

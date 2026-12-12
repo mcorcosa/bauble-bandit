@@ -21,6 +21,7 @@ const pointsFormat = new Intl.NumberFormat('en');
 const COMPLETE_GREEN = 0x286b38;
 const GOAL_BAR = { x: 26, y: 166, width: 338, height: 41 } as const;
 const GOAL_START = 84, GOAL_END = 306;
+const GOAL_ICON_Y = 176.5, GOAL_COUNT_Y = 195, GOAL_FONT = 19, GOAL_GUTTER = 10;
 const levelRibbon = new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
   colorStops: [{ offset: 0, color: 0x29716b }, { offset: 1, color: 0x18574f }] });
 const movesRibbon = new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
@@ -38,6 +39,15 @@ function caption(value: string, x: number, y: number, fontSize: number, fill = B
   text.anchor.set(.5);
   text.position.set(x, y);
   return text;
+}
+
+function pointsBadge(): Container {
+  const badge = new Container({ label: 'campaign-points-badge', eventMode: 'none' });
+  badge.addChild(new Graphics()
+    .roundRect(-15, -9, 30, 18, 4).fill(0x205d56).stroke({ color: 0xd7b475, width: 1.15 })
+    .moveTo(-10.5, -6.5).lineTo(10.5, -6.5).stroke({ color: 0xa2c2a8, width: .65 }),
+  caption('PTS', 0, .4, 10.5, BANDIT_CREAM));
+  return badge;
 }
 
 export class BaubleCampaignHud {
@@ -58,8 +68,7 @@ export class BaubleCampaignHud {
   readonly gestures?: CampaignCatGestures;
   private win?: CaughtLightsWin;
   private readonly goalViews: {
-    count: Text; check: Graphics; icon?: Container; pointsLabel?: Text;
-    completePlate: Graphics; fieldWidth: number;
+    count: Text; check: Graphics; icon: Container; completePlate: Graphics; name: string;
   }[];
 
   constructor(attempt: CampaignAttempt, art: PolarArt, brand?: BrandArt, private readonly mascot?: CampaignCatLayer, equipped: WardrobeLoadout = {}) {
@@ -86,6 +95,8 @@ export class BaubleCampaignHud {
         }
       }
       this.root.addChild(worn.root);
+      this.title = brand?.logo('horizontal', 112, 72, 157, 67) ?? caption(PUBLIC_TITLE.replace(' ', '\n'), 112, 72, 26);
+      this.root.addChild(this.title);
     } else {
       const vignette = banditVignette(art);
       const cat = vignette.root;
@@ -104,7 +115,7 @@ export class BaubleCampaignHud {
       }
       cat.scale.set(.74);
       cat.position.set(79, 3);
-      this.title = brand?.logo('stacked', 101, 57, 159, 78) ?? caption(PUBLIC_TITLE.replace(' ', '\n'), 101, 57, 28);
+      this.title = brand?.logo('horizontal', 101, 57, 159, 78) ?? caption(PUBLIC_TITLE.replace(' ', '\n'), 101, 57, 28);
       this.root.addChild(cat, this.title);
     }
 
@@ -121,75 +132,66 @@ export class BaubleCampaignHud {
     this.drawRibbon(this.moveBadge, 309, this.stage ? movesRibbon : 0xf6d499, 0xc49b63, 0xffebbe);
     const starArt = attempt.goals.some(goal => goal.kind === 'stars') ? new CollectibleStarArt() : undefined;
     if (starArt) this.root.once('destroyed', () => starArt.destroy());
-    const stacked = attempt.goals.length === 3;
-    const units = attempt.goals.map(({ kind }) => stacked && kind === 'points' ? 2 : 1);
-    const unitWidth = (GOAL_END - GOAL_START) / units.reduce((sum, unit) => sum + unit, 0);
-    let commonSize = 19;
-    const fields = attempt.goals.map(({ color, kind, target }, index) => {
-      const slotWidth = units[index] * unitWidth;
-      const count = caption('', 0, kind === 'points' || stacked ? 195 : 187, kind === 'points' ? 16 : 19);
+    const fields = attempt.goals.map(({ color, kind, target }) => {
+      const count = caption('', 0, GOAL_COUNT_Y, GOAL_FONT);
       const key = color ?? kind;
+      const name = color ? color.charAt(0).toUpperCase() + color.slice(1) + ' baubles' : kind === 'stars' ? 'Stars' : 'Points';
       count.label = 'campaign-goal:' + key;
+      count.accessible = true;
+      count.accessibleType = 'section';
+      count.accessiblePointerEvents = 'none';
+      count.tabIndex = -1;
       const completePlate = this.root.addChild(new Graphics({ label: 'campaign-complete-plate:' + key }));
       const check = new Graphics().circle(0, 0, 6.5).fill(COMPLETE_GREEN).stroke({ color: 0xfff9e9, width: 1 })
         .moveTo(-3.2, 0).lineTo(-.9, 2.4).lineTo(3.7, -2.7).stroke({ color: 0xffffff, width: 1.8, cap: 'round', join: 'round' });
       check.label = 'campaign-complete:' + key;
-      let icon: Container | undefined, pointsLabel: Text | undefined;
-      if (kind === 'points') {
-        pointsLabel = this.root.addChild(caption('Points', 0, 174.5, 12.5));
-      } else {
-        const texture = color && baubleGoalTexture(art, color);
+      let icon: Container;
+      if (color) {
+        const texture = baubleGoalTexture(art, color);
         if (texture) {
           const sprite = new Sprite({ texture, anchor: .5, label: PENGUIN_TEXTURES[color], eventMode: 'none' });
           sprite.width = sprite.height = 33;
           this.root.once('destroyed', () => texture.destroy());
           icon = sprite;
         } else {
-          icon = color ? art.sprite(PENGUIN_TEXTURES[color], 33) : starArt!.create(13);
+          icon = art.sprite(PENGUIN_TEXTURES[color], 33);
         }
-        const scale = stacked ? .62 : .84;
-        icon.scale.set(icon.scale.x * scale, icon.scale.y * scale);
-        icon.y = stacked ? 177 : 187;
-        this.root.addChild(icon);
+        icon.scale.set(icon.scale.x * .62, icon.scale.y * .62);
+      } else if (kind === 'stars') {
+        icon = starArt!.create(10);
+        icon.label = 'campaign-star-badge';
+      } else {
+        icon = pointsBadge();
       }
-      this.root.addChild(count, check);
+      icon.y = GOAL_ICON_Y;
+      this.root.addChild(icon, count, check);
       // Reserve the widest possible numeral in every numerator column, including grouped points.
       const digits = '0123456789'.split('');
       const widest = digits.reduce((a, b) => CanvasTextMetrics.measureText(a, count.style).width >=
         CanvasTextMetrics.measureText(b, count.style).width ? a : b);
       const denominator = kind === 'points' ? pointsFormat.format(target) : String(target);
       count.text = denominator.replace(/\d/g, widest) + '/' + denominator;
-      const measured = count.width;
-      const iconSpace = icon && !stacked ? icon.width + 4 : 0;
-      const nominal = Number(count.style.fontSize);
-      const fitted = Math.min(nominal, nominal * (slotWidth - 8 - iconSpace) / measured);
-      if (icon) commonSize = Math.min(commonSize, fitted);
-      return { count, check, pointsLabel, icon, completePlate, measured, fitted, nominal, slotWidth, iconSpace };
+      return { count, check, icon, completePlate, name, measured: count.bounds.width };
     });
+    const width = GOAL_END - GOAL_START;
+    const equalWidth = width / fields.length;
+    const weights = fields.map(({ measured, icon }) => Math.max(measured, icon.width + 14));
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const equal = Math.max(...weights) + GOAL_GUTTER <= equalWidth;
+    const fit = Math.min(1, (width - fields.length * GOAL_GUTTER) / total);
+    const spare = (width - total * fit) / fields.length;
     let left = GOAL_START;
-    this.goalViews = fields.map(({ count, check, pointsLabel, icon, completePlate, measured, fitted, nominal, slotWidth, iconSpace }) => {
+    this.goalViews = fields.map(({ count, check, icon, completePlate, name, measured }, index) => {
+      const slotWidth = equal ? equalWidth : weights[index] * fit + spare;
       const center = left + slotWidth / 2;
       left += slotWidth;
-      const size = icon ? commonSize : fitted;
-      const fieldWidth = measured * size / nominal;
-      count.style.fontSize = size;
-      count.anchor.x = 1; // Keep the slash and denominator in place as the numerator gains digits.
-      count.x = center + (fieldWidth + iconSpace) / 2;
-      let plateWidth = fieldWidth + iconSpace + 9;
-      if (icon) {
-        icon.x = stacked ? center : count.x - fieldWidth - 4 - icon.width / 2;
-        check.position.set(icon.x + icon.width * .35, icon.y - 4);
-      }
-      if (pointsLabel) {
-        pointsLabel.x = center;
-        check.position.set(center + pointsLabel.width / 2 + 7, pointsLabel.y);
-        plateWidth = Math.max(plateWidth, pointsLabel.width + 30);
-      }
-      plateWidth = Math.min(slotWidth - 2, plateWidth);
-      const tall = stacked || !!pointsLabel;
-      completePlate.roundRect(center - plateWidth / 2, tall ? 165.5 : 172, plateWidth, tall ? 40 : 30, 8)
+      count.style.fontSize = GOAL_FONT * fit;
+      count.x = icon.x = center;
+      check.position.set(icon.x + icon.width / 2 + 1.5, icon.y - 4);
+      const plateWidth = Math.min(slotWidth - 2, Math.max(measured * fit + 9, icon.width + 19));
+      completePlate.roundRect(center - plateWidth / 2, 165.5, plateWidth, 40, 8)
         .fill(0xe3f0d7).stroke({ color: 0x84a777, width: 1 });
-      return { count, check, icon, pointsLabel, completePlate, fieldWidth };
+      return { count, check, icon, completePlate, name };
     });
     this.drawPanel();
     this.update(attempt);
@@ -212,12 +214,12 @@ export class BaubleCampaignHud {
       const art = caughtLightsWinArt();
       if (!art) return;
       this.win = new CaughtLightsWin(art, level % 10 === 0);
-      // The expression belongs behind accessories and HUD controls.
+      // The tree lights stay behind accessories and HUD controls.
       const foreground = this.root.getChildByLabel('wardrobe-attachments') ?? this.meters;
       this.root.addChildAt(this.win.root, this.root.getChildIndex(foreground));
     }
     if (this.cat3D) this.cat3D.visible = false;
-    this.win.update(age, reduced, this.gestures?.sprite.visible, this.gestures?.winSmile);
+    this.win.update(age, reduced);
   }
 
   get checklistSlots() { return this.goalViews; }
@@ -255,10 +257,15 @@ export class BaubleCampaignHud {
       this.remaining = remaining;
     }
     attempt.goals.forEach(({ collected, target, kind }, index) => {
-      const { count, check, completePlate } = this.goalViews[index];
+      const { count, check, completePlate, name } = this.goalViews[index];
       const numerator = Math.min(collected, target);
       const complete = collected >= target;
       count.text = kind === 'points' ? pointsFormat.format(numerator) + '/' + pointsFormat.format(target) : numerator + '/' + target;
+      const description = name + ', ' + pointsFormat.format(numerator) + ' of ' + pointsFormat.format(target) + (complete ? ', complete' : '');
+      if (count.accessibleHint !== description) {
+        count.accessibleHint = description;
+        count._accessibleDiv?.setAttribute('aria-label', description);
+      }
       count.style.fill = complete ? COMPLETE_GREEN : BANDIT_INK;
       check.visible = complete;
       completePlate.visible = complete;

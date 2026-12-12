@@ -49,7 +49,6 @@ export class CampaignCatGestures {
   private accessories?: WardrobeAttachments;
   private settleAge = 0;
   private settling = false;
-  winSmile = 0;
 
   constructor(art: PortraitArt, bow?: Sprite, stageScale = { x: 1, y: 1 }) {
     this.portrait = new CatPortrait(art, bow, stageScale);
@@ -90,13 +89,16 @@ export class CampaignCatGestures {
     if (winAge !== undefined) {
       if (!this.winning) this.start('innocent', true);
       this.winning = true;
-      this.winSmile = Math.min(1, Math.max(0, (winAge - 790) / 190));
-      if (!reduced && this.play('innocent', winAge, false)) return;
-      this.rest();
+      const clip = CAT_GESTURE_CLIPS.innocent;
+      const frame = reduced ? clip.reducedFrame : frameAt(clip.durations, winAge) ?? clip.durations.length-1;
+      const target = clipPose('innocent', winAge, reduced);
+      const blend = reduced ? 1 : Math.min(1, winAge/HANDOFF_MS);
+      this.draw(blend === 1 ? target : mixPose(this.startPose, target, blend*blend*(3-2*blend)),
+        `campaign-cat-innocent-${frame}`);
       return;
     }
+    if (this.winning) this.rest();
     this.winning = false;
-    this.winSmile = 0;
     const cancelIdle = !this.active?.reaction && (activity !== 'quiet' || reduced);
     if (this.recovering !== undefined || activity === 'interrupted' || cancelIdle) {
       this.release(delta, reduced);

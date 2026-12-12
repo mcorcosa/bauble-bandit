@@ -63,7 +63,7 @@ export class BaubleBanditHud {
     const { root, cat } = banditVignette(art);
     this.cat = cat;
     this.root.addChild(root);
-    const title = brand?.logo('stacked', 98, 60, 164, 80) ?? text(PUBLIC_TITLE.replace(' ', '\n'), 97, 60, 34);
+    const title = brand?.logo('horizontal', 98, 60, 164, 80) ?? text(PUBLIC_TITLE.replace(' ', '\n'), 97, 60, 34);
     this.root.addChild(title);
 
     const { score, level, progress } = BANDIT_LAYOUT;

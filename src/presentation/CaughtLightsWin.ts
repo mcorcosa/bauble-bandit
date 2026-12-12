@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { winExitOpacity } from './campaignWinTiming';
 import { LIGHTS_SCALE } from './BaubleCampaignEvergreen';
 
-export interface TreeLightArt { expression: Texture; halo: Texture; topper: Texture }
+export interface TreeLightArt { halo: Texture; topper: Texture }
 
 const ramp = (age: number, start: number, duration: number) => Math.min(1, Math.max(0, (age - start) / duration));
 
@@ -26,15 +26,12 @@ export class CaughtLightsWin {
   readonly root = new Container({ label: 'campaign-tree-win', eventMode: 'none', visible: false });
   private cordComplete = false;
   private readonly cord = new Graphics({ label: 'campaign-win-cord' });
-  private readonly face: Sprite;
   private readonly topper: Sprite;
   private readonly lamps: Sprite[];
 
   constructor(art: TreeLightArt, private readonly milestone: boolean) {
     this.root.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
-    this.face = new Sprite({ texture: art.expression, label: 'campaign-win-expression' });
-    this.face.position.set(481, 135);
-    this.root.addChild(this.face, this.cord);
+    this.root.addChild(this.cord);
     this.lamps = LAMPS.map(([x, y]) => {
       const bulb = new Sprite({ texture: art.halo, anchor: .5, label: 'campaign-win-lamp' });
       bulb.position.set(x, y);
@@ -45,12 +42,10 @@ export class CaughtLightsWin {
     this.root.addChild(this.topper);
   }
 
-  update(age: number, reduced: boolean, gestureOwnsFace = false, smile = 0): void {
+  update(age: number, reduced: boolean): void {
     this.root.alpha = winExitOpacity(age);
     this.root.visible = age >= 0 && this.root.alpha > 0;
     if (!this.root.visible) return;
-    this.face.visible = !gestureOwnsFace || smile > 0;
-    this.face.alpha = gestureOwnsFace ? smile : reduced ? 1 : ramp(age, 265, 60);
     this.cord.visible = !reduced;
     const ignitionAge = age * 1.55;
     if (!reduced && !this.cordComplete) {

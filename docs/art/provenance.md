@@ -4,7 +4,7 @@ The [Art Director handoff](../handoff/art.md) records the approved direction, re
 
 - **Visual references.** [Approved cream-board soft 3D mockup](references/approved-cream-board.png) · [Approved tone-on-tone baubles](references/approved-tonal-baubles.png) · [Early Bauble Bandit theme](concepts/theme-bauble-bandit.png)
 - **Transparent masters.** [Original coral cat](sources/cat-original.png) · [Original teal tree](sources/tree-original.png) · [Local tonal edit to the cat’s spare ornament](sources/cat-tonal-ornament-edit.png)
-- **Runtime rasters.** `public/assets/bauble-bandit/cat.webp`, `tree.webp`, `stacked.png`, `horizontal.png`, and `favicon.png` under that directory. The runtime cat carries the tonal ornament edit. The original cat and tree PNGs are the source masters. The raster wordmarks used Bookman Old Style Bold. Bundled Fredoka accompanies its OFL license under `public/assets/fonts/`.
+- **Runtime rasters.** `public/assets/bauble-bandit/` contains the current logos `north-pole-horizontal.webp` and `north-pole-square.webp`. The normal campaign board uses the horizontal mark alongside the interactive cat. The square logo supplies `favicon.png` for the browser and Apple touch icon. The historical `stacked.png` and `horizontal.png` wordmarks used Bookman Old Style Bold. The runtime `cat.webp` carries the tonal ornament edit, and the original cat and tree PNGs are the masters for `cat.webp` and `tree.webp`. Bundled Fredoka accompanies its OFL license under `public/assets/fonts/`.
 - **Procedural art.** `src/presentation/BaubleBanditArt.ts` paints the nine baubles, fitted frost locks, and tile shadows. `BrandArt.ts` supplies brand loading. `BaubleWardrobe.ts` paints and positions the bow tie at runtime.
 
 The tonal edit was composited into the original sprite. The alpha was identical and pixels outside the ornament region were preserved. The approved runtime fingerprints are:
@@ -14,6 +14,20 @@ The tonal edit was composited into the original sprite. The alpha was identical 
 - `BaubleBanditArt.ts` · `276f5d3ad49870bce9641f68c341a7747a455c8d94701152d4e5efbb9a9ed166`
 
 [Original generation and implementation evidence](../handoff/evidence/visual-implementation/verification.json) · [Tonal edit evidence](../handoff/evidence/tonal-baubles/cat-edit.json)
+
+## Approved North Pole ribbon logos — 12 December 2026
+
+The owner approved both North Pole ribbon logos for Bauble Bandit branding. Both use the approved Busted tabby with its paw on the bauble, a cream **Bauble Bandit** title, and a folded teal ribbon.
+
+- **Horizontal, 1800 × 768 (75:32).** The title runs on two lines on the folded ribbon. Use this master for wide covers and banners. [Horizontal master](../../art/brand/north-pole-ribbon/horizontal.png)
+- **Square, 1200 × 1200 (1:1).** The title runs on one line on the ribbon below the paw. Use this master for icons and other square brand assets. [Square master](../../art/brand/north-pole-ribbon/square.png)
+
+Preserve the title, approved colors, and chosen master’s aspect ratio when scaling either variant for future brand assets.
+
+Each full-resolution master matched its approved source PNG byte for byte. The SHA-256 fingerprints are recorded below.
+
+- `scratch/bauble-3d/logo-concepts/north-pole-ribbon/bauble-bandit-horizontal.png` · `daf246125b92c627d03750d45b8c0e34bbb350e9059b090794feece8ba1e5e40`
+- `scratch/bauble-3d/logo-concepts/busted-christmas-lettering/ribbon-square.png` · `b9a33f9264ccb3be41853bdaeb611105f75676ca0bb270a61baf648f59bcdb21`
 
 ## Recorded ImageGen prompts
 

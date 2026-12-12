@@ -288,8 +288,7 @@ function active(session: CampaignSession) {
 }
 
 test('all catalog purchases settle once, with independent equipped slots and atomic replacement', async () => {
-  const storage = stockedFixture(6);
-  storage.save = decodeCampaignSave({ ...storage.save, bonusCoins: 1465 });
+  const storage = stockedFixture(101);
   const session = await CampaignSession.open(storage.connect());
   const opening = active(session);
   for (const { id, cost } of WARDROBE_CATALOG) {
@@ -299,11 +298,11 @@ test('all catalog purchases settle once, with independent equipped slots and ato
     expect(await session.buyWardrobeItem(id)).toEqual({ status: 'not-applicable' });
   }
   const owned = WARDROBE_CATALOG.map(item => item.id);
-  expect(session.snapshot.progress).toMatchObject({ coinBalance: 0, wardrobe: { owned, equipped: {} } });
+  expect(session.snapshot.progress).toMatchObject({ coinBalance: 435, wardrobe: { owned, equipped: {} } });
   expect(storage.save.wardrobe.purchases).toEqual(WARDROBE_CATALOG.map(({ id, cost }) => ({ id, paid: cost })));
   const equipped = { head: 'stocking-cap', neck: 'red-bow-tie', glasses: 'frost-frames', tail: 'stolen-star' } as const;
   for (const id of Object.values(equipped)) expect(await session.setWardrobeItemEquipped(id, true)).toMatchObject({ status: 'saved' });
-  expect(session.snapshot.progress.wardrobe).toEqual({ owned, equipped, bowTieOwned: true, bowTieEquipped: true });
+  expect(session.snapshot.progress.wardrobe).toEqual({ owned, equipped, unseen: [], bowTieOwned: true, bowTieEquipped: true });
   const reloaded = await CampaignSession.open(storage.connect());
   expect(reloaded.snapshot).toEqual(session.snapshot);
   expect(await reloaded.setWardrobeItemEquipped('jingle-collar', true)).toMatchObject({ status: 'saved' });
@@ -312,7 +311,7 @@ test('all catalog purchases settle once, with independent equipped slots and ato
   expect(storage.save.attemptCosmeticWrites).toBe(19);
   expect(storage.writes).toHaveLength(19);
   expect(active(reloaded)).toEqual(opening);
-  expect((await CampaignSession.open(storage.connect())).snapshot.progress).toMatchObject({ coinBalance: 0,
+  expect((await CampaignSession.open(storage.connect())).snapshot.progress).toMatchObject({ coinBalance: 435,
     wardrobe: { owned, equipped: { head: 'stocking-cap', neck: 'jingle-collar', glasses: 'frost-frames' }, bowTieEquipped: false } });
   expect(storage.save.wardrobe.equipped.tail).toBeUndefined();
   expect(() => decodeCampaignSave({ ...storage.save, attemptCosmeticWrites: 18 })).toThrow();
@@ -320,20 +319,20 @@ test('all catalog purchases settle once, with independent equipped slots and ato
 
 test('a wardrobe purchase can spend only a claimed award and records the exact shared-wallet boundary', async () => {
   const storage = stockedFixture(10);
-  const stock = { bomb: 4, crossburst: 0, 'color-sweep': 0 };
+  const stock = { bomb: 5, crossburst: 0, 'color-sweep': 0 };
   storage.save = decodeCampaignSave({ ...storage.save, bonusCoins: 15, pouch: { stock, bought: stock } });
   const session = await CampaignSession.open(storage.connect());
-  expect(session.snapshot.progress.coinBalance).toBe(115);
-  expect(await session.buyWardrobeItem('evergreen-scarf')).toEqual({ status: 'insufficient-coins' });
-  expect(await session.setWardrobeItemEquipped('evergreen-scarf', true)).toEqual({ status: 'wardrobe-unowned' });
+  expect(session.snapshot.progress.coinBalance).toBe(95);
+  expect(await session.buyWardrobeItem('red-bow-tie')).toEqual({ status: 'insufficient-coins' });
+  expect(await session.setWardrobeItemEquipped('red-bow-tie', true)).toEqual({ status: 'wardrobe-unowned' });
   expect(storage.writes).toHaveLength(0);
   expect(await session.claimAchievement('level-10')).toMatchObject({ status: 'saved' });
-  expect(session.snapshot.progress.coinBalance).toBe(120);
+  expect(session.snapshot.progress.coinBalance).toBe(100);
   const competing = await CampaignSession.open(storage.connect());
-  const race = await Promise.all([session.buyWardrobeItem('evergreen-scarf'), competing.buyBooster('bomb')]);
+  const race = await Promise.all([session.buyWardrobeItem('red-bow-tie'), competing.buyBooster('bomb')]);
   expect(race.map(action => action.status)).toEqual(['saved', 'stale']);
   expect(await competing.buyBooster('bomb')).toEqual({ status: 'insufficient-coins' });
-  expect(storage.save.wardrobe.purchases).toEqual([{ id: 'evergreen-scarf', paid: 120 }]);
+  expect(storage.save.wardrobe.purchases).toEqual([{ id: 'red-bow-tie', paid: 100 }]);
   expect(competing.snapshot.progress).toMatchObject({ coinBalance: 0, stock });
   const insufficient = { ...storage.save, bonusCoins: 14 };
   expect(() => decodeCampaignSave(insufficient)).toThrow(expect.objectContaining({ code: 'corrupt' }));
@@ -341,27 +340,27 @@ test('a wardrobe purchase can spend only a claimed award and records the exact s
 });
 
 test.each([false, true])('V4 bow migration preserves the paid debit and equipped=%s across reread and swap', async equipped => {
-  const storage = stockedFixture(6);
+  const storage = stockedFixture(19);
   const writes = equipped ? 2 : 1;
-  const raw = { ...storage.save, version: 4, revision: 100 + writes, attemptCosmeticWrites: writes, bonusCoins: 80,
+  const raw = { ...storage.save, version: 4, revision: 100 + writes, attemptCosmeticWrites: writes,
     wardrobe: { bowTieOwned: true, bowTieEquipped: equipped } };
   storage.save = decodeCampaignSave(raw);
   expect(storage.save).toEqual({ ...raw, version: CAMPAIGN_SAVE_VERSION,
-    wardrobe: { purchases: [{ id: 'red-bow-tie', paid: 100 }], equipped: equipped ? { neck: 'red-bow-tie' } : {} } });
+    wardrobe: { purchases: [{ id: 'red-bow-tie', paid: 100 }], equipped: equipped ? { neck: 'red-bow-tie' } : {}, seenThrough: 18 } });
   expect(decodeCampaignSave(structuredClone(storage.save))).toEqual(storage.save);
   const session = await CampaignSession.open(storage.connect());
-  expect(session.snapshot.progress.coinBalance).toBe(80);
+  expect(session.snapshot.progress.coinBalance).toBe(260);
   expect(await session.buyBowTie()).toEqual({ status: 'not-applicable' });
   expect(await session.buyWardrobeItem('midnight-bandana')).toMatchObject({ status: 'saved' });
   expect(session.snapshot.progress.wardrobe.bowTieEquipped).toBe(equipped);
   expect(await session.setWardrobeItemEquipped('midnight-bandana', true)).toMatchObject({ status: 'saved' });
   expect(await session.setBowTieEquipped(true)).toMatchObject({ status: 'saved' });
-  expect((await CampaignSession.open(storage.connect())).snapshot.progress).toMatchObject({ coinBalance: 0,
+  expect((await CampaignSession.open(storage.connect())).snapshot.progress).toMatchObject({ coinBalance: 180,
     wardrobe: { owned: ['red-bow-tie', 'midnight-bandana'], equipped: { neck: 'red-bow-tie' } } });
 });
 
 test.each([false, true])('an interrupted item purchase reuses its receipt (acknowledgement lost=%s)', async committed => {
-  const storage = stockedFixture(6), backing = storage.connect();
+  const storage = stockedFixture(11), backing = storage.connect();
   const ids: string[] = [];
   const buyer = await CampaignSession.open({
     read: backing.read,
@@ -385,7 +384,7 @@ test.each([false, true])('an interrupted item purchase reuses its receipt (ackno
   expect(await buyer.retryPendingSave()).toMatchObject({ status: committed ? 'superseded' : 'saved' });
   expect(ids).toEqual([ids[0], ids[0]]);
   expect(storage.save.wardrobe.purchases).toEqual([{ id: 'crooked-monocle', paid: 85 }]);
-  expect(buyer.snapshot.progress.coinBalance).toBe(15);
+  expect(buyer.snapshot.progress.coinBalance).toBe(115);
   expect(buyer.snapshot.resume).toEqual(opening.resume);
   expect(buyer.snapshot.progress.wardrobe.equipped).toEqual(committed ? { glasses: 'crooked-monocle' } : {});
   expect((await CampaignSession.open(backing)).snapshot).toEqual(buyer.snapshot);
@@ -397,16 +396,138 @@ test('rejects unknown, duplicate, unaffordable or incorrectly priced items and i
   const purchase = { id: 'paper-party-crown', paid: 75 };
   for (const purchases of [[purchase, purchase], [{ ...purchase, id: 'unknown' }], [{ ...purchase, paid: 74 }],
     [{ ...purchase, paid: 75.5 }], [{ ...purchase, paid: 76 }], [purchase, { id: 'midnight-bandana', paid: 80 }]]) {
-    expect(() => decodeCampaignSave({ ...storage.save, wardrobe: { purchases, equipped: {} } })).toThrow();
+    expect(() => decodeCampaignSave({ ...storage.save, wardrobe: { ...storage.save.wardrobe, purchases } })).toThrow();
   }
   for (const equipped of [{ head: 'unknown' }, { head: 'stocking-cap' }, { neck: purchase.id }, { belt: purchase.id },
     { head: null }, { head: undefined }]) {
-    expect(() => decodeCampaignSave({ ...storage.save, wardrobe: { purchases: [purchase], equipped } })).toThrow();
+    expect(() => decodeCampaignSave({ ...storage.save, wardrobe: { ...storage.save.wardrobe, purchases: [purchase], equipped } })).toThrow();
   }
   expect(await session.buyWardrobeItem('unknown' as WardrobeItemId)).toEqual({ status: 'not-applicable' });
   const locked = await CampaignSession.open(stockedFixture(5).connect());
   expect(await locked.buyWardrobeItem('paper-party-crown')).toEqual({ status: 'wardrobe-locked' });
   expect(await locked.setWardrobeItemEquipped('paper-party-crown', true)).toEqual({ status: 'wardrobe-locked' });
+});
+
+test('real Level 5 and 7 first clears leave unowned offers unseen until a Wardrobe visit', async () => {
+  const storage = stockedFixture(5);
+  const stock = { bomb: 4, crossburst: 0, 'color-sweep': 0 };
+  storage.save = decodeCampaignSave({ ...storage.save, pouch: { stock, bought: stock } });
+  let session = await CampaignSession.open(storage.connect());
+  expect(session.snapshot.progress.wardrobe.unseen).toEqual([]);
+  expect(await session.acknowledgeWardrobeUnlocks()).toEqual({ status: 'not-applicable' });
+  await play(session, solutions[4]);
+  expect(session.snapshot.progress.wardrobe.unseen).toEqual(['red-bow-tie']);
+  expect(await session.buyBowTie()).toEqual({ status: 'insufficient-coins' });
+  expect(await session.advance()).toMatchObject({ status: 'saved' });
+  session = await CampaignSession.open(storage.connect());
+  expect(active(session).state.level).toBe(6);
+  expect(session.snapshot.progress.wardrobe.unseen).toEqual(['red-bow-tie']);
+  const opening = active(session);
+  const revision = session.snapshot.revision;
+  expect(await session.acknowledgeWardrobeUnlocks()).toMatchObject({ status: 'saved' });
+  expect(active(session)).toEqual(opening);
+  expect(storage.save).toMatchObject({ revision: revision + 1, attemptCosmeticWrites: 1, wardrobe: { seenThrough: 5 } });
+  expect(await session.acknowledgeWardrobeUnlocks()).toEqual({ status: 'not-applicable' });
+  session = await CampaignSession.open(storage.connect());
+  expect(session.snapshot.progress.wardrobe.unseen).toEqual([]);
+  await play(session, solutions[5]);
+  expect(session.snapshot.progress.wardrobe.unseen).toEqual([]);
+  expect(await session.advance()).toMatchObject({ status: 'saved' });
+  await play(session, solutions[6]);
+  expect(session.snapshot.progress.wardrobe.unseen).toEqual(['paper-party-crown']);
+  expect(await session.acknowledgeWardrobeUnlocks()).toMatchObject({ status: 'saved' });
+  expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  await play(session, solutions[6]);
+  expect((await CampaignSession.open(storage.connect())).snapshot.progress.wardrobe.unseen).toEqual([]);
+});
+
+test('the Wardrobe catalog has one offer at each approved first-clear milestone', () => {
+  expect([...WARDROBE_CATALOG].sort((a, b) => a.unlockAfter - b.unlockAfter)
+    .map(({ unlockAfter, id }) => [unlockAfter, id])).toEqual([
+    [5, 'red-bow-tie'], [7, 'paper-party-crown'], [10, 'crooked-monocle'], [14, 'peppermint-tail-cuff'],
+    [18, 'midnight-bandana'], [24, 'stocking-cap'], [30, 'lookout-specs'], [38, 'gift-ribbon-tail-bow'],
+    [48, 'evergreen-scarf'], [60, 'frost-frames'], [75, 'jingle-collar'], [90, 'stolen-star'], [100, 'bauble-crown'],
+  ]);
+});
+
+test('an entry racing the next first clear cannot acknowledge offers it has yet to see', async () => {
+  const storage = stockedFixture(7);
+  storage.save = decodeCampaignSave({ ...storage.save, wardrobe: { ...storage.save.wardrobe, seenThrough: 4 } });
+  const entrant = await CampaignSession.open(storage.connect());
+  expect(entrant.snapshot.progress.wardrobe.unseen).toEqual(['red-bow-tie']);
+  const entryClearance = entrant.snapshot.progress.clearedThrough;
+  const playing = await CampaignSession.open(storage.connect());
+  await play(playing, solutions[6]);
+  const result = await entrant.acknowledgeWardrobeUnlocks(entryClearance);
+  expect(result).toMatchObject({ status: 'stale' });
+  expect(entrant.snapshot.progress.wardrobe.unseen).toEqual(expect.arrayContaining(['red-bow-tie', 'paper-party-crown']));
+  expect(storage.save.wardrobe.seenThrough).toBe(4);
+  expect(await entrant.acknowledgeWardrobeUnlocks(entryClearance)).toMatchObject({ status: 'saved' });
+  expect(entrant.snapshot.progress.wardrobe.unseen).toEqual(['paper-party-crown']);
+  expect(await entrant.acknowledgeWardrobeUnlocks(entryClearance)).toEqual({ status: 'not-applicable' });
+  expect(storage.save.wardrobe.seenThrough).toBe(6);
+});
+
+test('a lost Wardrobe acknowledgement keeps its exact revision and leaves the next milestone unseen', async () => {
+  const storage = stockedFixture(7), backing = storage.connect();
+  storage.save = decodeCampaignSave({ ...storage.save, wardrobe: { ...storage.save.wardrobe, seenThrough: 4 } });
+  let loseAcknowledgement = true;
+  const operations: string[] = [];
+  const entrant = await CampaignSession.open({ read: backing.read, commit: async (...args) => {
+    operations.push(args[1]);
+    const result = await backing.commit(...args);
+    if (!loseAcknowledgement) return result;
+    loseAcknowledgement = false;
+    throw new Error('Wardrobe acknowledgement lost');
+  } });
+  expect(await entrant.acknowledgeWardrobeUnlocks()).toMatchObject({ status: 'save-failed' });
+  expect(entrant.snapshot.progress.wardrobe.unseen).toEqual(['red-bow-tie']);
+  expect(await entrant.acknowledgeWardrobeUnlocks()).toEqual({ status: 'save-pending' });
+  const playing = await CampaignSession.open(backing);
+  expect(playing.snapshot.progress.wardrobe.unseen).toEqual([]);
+  await play(playing, solutions[6]);
+  expect(await entrant.retryPendingSave()).toMatchObject({ status: 'superseded' });
+  expect(operations).toEqual([operations[0], operations[0]]);
+  expect(entrant.snapshot).toEqual(playing.snapshot);
+  expect(entrant.snapshot.progress.wardrobe.unseen).toEqual(['paper-party-crown']);
+  expect(storage.save.attemptCosmeticWrites).toBe(1);
+  expect(storage.save.wardrobe.seenThrough).toBe(6);
+});
+
+test('V5 keeps grandfathered equipment usable before its milestone and sends no notice when it arrives', async () => {
+  const storage = stockedFixture(7);
+  const initial = storage.save;
+  const oldWardrobe = { purchases: [{ id: 'paper-party-crown', paid: 75 }], equipped: { head: 'paper-party-crown' } };
+  storage.save = decodeCampaignSave({ ...initial, version: 5, bonusCoins: 100, wardrobe: oldWardrobe });
+  const session = await CampaignSession.open(storage.connect());
+  expect(storage.save.wardrobe).toEqual({ ...oldWardrobe, seenThrough: 6 });
+  expect(session.snapshot.progress).toMatchObject({ coinBalance: 145,
+    wardrobe: { owned: ['paper-party-crown'], equipped: oldWardrobe.equipped, unseen: [] } });
+  expect(await session.buyWardrobeItem('crooked-monocle')).toEqual({ status: 'wardrobe-item-locked' });
+  expect(await session.buyWardrobeItem('paper-party-crown')).toEqual({ status: 'not-applicable' });
+  expect(await session.acknowledgeWardrobeUnlocks()).toEqual({ status: 'not-applicable' });
+  expect(storage.writes).toHaveLength(0);
+  expect(await session.setWardrobeItemEquipped('paper-party-crown', false)).toMatchObject({ status: 'saved' });
+  expect(await session.setWardrobeItemEquipped('paper-party-crown', true)).toMatchObject({ status: 'saved' });
+  await play(session, solutions[6]);
+  expect(session.snapshot.progress.wardrobe.unseen).toEqual([]);
+  expect(storage.save.wardrobe.purchases).toEqual(oldWardrobe.purchases);
+});
+
+test('V5 late migration acknowledges current clearance without changing the saved campaign', async () => {
+  const storage = stockedFixture(91);
+  const { seenThrough: _seenThrough, ...wardrobe } = storage.save.wardrobe;
+  const old = { ...storage.save, version: 5, wardrobe };
+  storage.save = decodeCampaignSave(old);
+  expect(storage.save).toEqual({ ...old, version: CAMPAIGN_SAVE_VERSION, wardrobe: { ...wardrobe, seenThrough: 90 } });
+  const session = await CampaignSession.open(storage.connect());
+  expect(session.snapshot.progress.wardrobe.unseen).toEqual([]);
+  expect(await session.acknowledgeWardrobeUnlocks()).toEqual({ status: 'not-applicable' });
+  expect(storage.writes).toHaveLength(0);
+  for (const seenThrough of [undefined, -1, 0.5, 91]) {
+    expect(() => decodeCampaignSave({ ...storage.save, wardrobe: { ...storage.save.wardrobe, seenThrough } }))
+      .toThrow(expect.objectContaining({ code: 'corrupt' }));
+  }
 });
 
 test('a manually claimed level reward funds a purchase exactly once across two sessions', async () => {
@@ -455,7 +576,7 @@ test('V3 migration preserves already-spent auto-awards, unread notices, stock an
   // 480 from clears + 5 bonus + 15 auto-paid, all spent on the bow tie and boosters.
   storage.save = decodeCampaignSave(v3);
   expect(storage.save).toEqual({ ...v3, version: CAMPAIGN_SAVE_VERSION, achievements: { ...v3.achievements, pending: [] },
-    wardrobe: { purchases: [{ id: 'red-bow-tie', paid: 100 }], equipped: { neck: 'red-bow-tie' } } });
+    wardrobe: { purchases: [{ id: 'red-bow-tie', paid: 100 }], equipped: { neck: 'red-bow-tie' }, seenThrough: 24 } });
   const session = await CampaignSession.open(storage.connect());
   expect(session.snapshot.progress).toMatchObject({ coinBalance: 0, stock: v3.pouch.stock });
   expect(session.achievementBook.filter(entry => entry.claimed).map(entry => entry.id)).toEqual(['level-10', 'level-25']);
@@ -582,7 +703,7 @@ test('opens a fresh profile without a write and materializes Level 1 on start', 
     resume: { kind: 'level', level: 1 },
     progress: {
       clearedThrough: 0, coinBalance: 0, nextLevel: 1, stock: { bomb: 0, crossburst: 0, 'color-sweep': 0 },
-      wardrobe: { owned: [], equipped: {}, bowTieOwned: false, bowTieEquipped: false },
+      wardrobe: { owned: [], equipped: {}, unseen: [], bowTieOwned: false, bowTieEquipped: false },
       unlocks: { mainMenu: false, catWardrobe: false },
     },
   });
@@ -665,7 +786,7 @@ test('clears Levels 1–5 with persistent rewards and simultaneous Level 5 unloc
       await play(session, moves.slice(0, -1));
       expect((await CampaignSession.open(storage.connect())).snapshot.progress).toEqual({
         clearedThrough: 4, coinBalance: balances[3], nextLevel: 5, stock: { bomb: 0, crossburst: 0, 'color-sweep': 0 },
-        wardrobe: { owned: [], equipped: {}, bowTieOwned: false, bowTieEquipped: false },
+        wardrobe: { owned: [], equipped: {}, unseen: [], bowTieOwned: false, bowTieEquipped: false },
         unlocks: { mainMenu: false, catWardrobe: false },
       });
       await play(session, moves.slice(-1));
@@ -676,7 +797,7 @@ test('clears Levels 1–5 with persistent rewards and simultaneous Level 5 unloc
     session = await CampaignSession.open(storage.connect());
     const progress = {
       clearedThrough: level, coinBalance: balances[index], nextLevel: level + 1, stock: { bomb: 0, crossburst: 0, 'color-sweep': 0 },
-      wardrobe: { owned: [], equipped: {}, bowTieOwned: false, bowTieEquipped: false },
+      wardrobe: { owned: [], equipped: {}, unseen: level === 5 ? ['red-bow-tie'] : [], bowTieOwned: false, bowTieEquipped: false },
       unlocks: { mainMenu: level === 5, catWardrobe: level === 5 },
     };
     expect(session.snapshot.progress).toEqual(progress);
@@ -1231,7 +1352,7 @@ test.each(archivedMixed)('L$level revision 2 retains its archived mid-level, nex
   expect(hashAttempt(active(session).state)).toBe(snapshots.opening);
   await play(session, route.slice(0, 1));
   expect(hashAttempt(active(session).state)).toBe(snapshots.first);
-  expect(session.snapshot.progress.wardrobe).toEqual({ owned: ['red-bow-tie'], equipped: {}, bowTieOwned: true, bowTieEquipped: false });
+  expect(session.snapshot.progress.wardrobe).toEqual({ owned: ['red-bow-tie'], equipped: {}, unseen: [], bowTieOwned: true, bowTieEquipped: false });
 
   storage.save = historicalSave(id, route);
   session = await CampaignSession.open(storage.connect());
@@ -1279,7 +1400,7 @@ test.each([...archivedScores, ...archivedDebuts])('L$level revision $sourceRevis
   expect(hashAttempt(active(session).state)).toBe(snapshots.opening);
   await play(session, route.slice(0, 1));
   expect(hashAttempt(active(session).state)).toBe(snapshots.first);
-  expect(session.snapshot.progress.wardrobe).toEqual({ owned: ['red-bow-tie'], equipped: { neck: 'red-bow-tie' }, bowTieOwned: true, bowTieEquipped: true });
+  expect(session.snapshot.progress.wardrobe).toEqual({ owned: ['red-bow-tie'], equipped: { neck: 'red-bow-tie' }, unseen: [], bowTieOwned: true, bowTieEquipped: true });
 
   storage.save = historicalSave(id, route, revision);
   session = await CampaignSession.open(storage.connect());
@@ -1484,7 +1605,7 @@ test('both published finale definitions can park a completed Level 200 save', ()
   for (const levelDefinitionVersion of [CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STAR_QUOTA_REVISION]) {
     const completed = { ...parked, levelDefinitionVersion };
     expect(decodeCampaignSave(completed)).toMatchObject({ ...completed, version: CAMPAIGN_SAVE_VERSION,
-      wardrobe: { purchases: [], equipped: {} }, achievements: { earned: expect.arrayContaining(['level-200']) } });
+      wardrobe: { purchases: [], equipped: {}, seenThrough: 200 }, achievements: { earned: expect.arrayContaining(['level-200']) } });
   }
 });
 

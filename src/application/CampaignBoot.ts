@@ -12,6 +12,7 @@ export interface CampaignBoardControls {
   readonly error?: string;
   readonly notice?: string;
   readonly unlocked: boolean;
+  readonly wardrobeNew?: boolean;
   readonly coinBalance: number;
   readonly stock: CampaignProgress['stock'];
   readonly shop?: BoosterKind;
@@ -39,7 +40,8 @@ export interface CampaignShell {
   loading(message: string): void;
   error(message: string, retry: () => void): void;
   campaignBoard(view: CampaignBoardView): void;
-  campaignPause(resume: () => void, retry: () => void, menu?: () => void): void;
+  campaignPause(resume: () => void, retry: () => void, menu?: () => void,
+    wardrobe?: { open: () => void; hasNew: boolean }): void;
   campaignMenu(progress: CampaignProgress, resume: () => void, wardrobe: () => void): void;
   campaignWardrobe(session: CampaignSession, back: () => void, onSaveState?: (pending: boolean) => void): void;
   campaignEnd(back: () => void): void;
@@ -60,6 +62,7 @@ interface Command {
 }
 
 type CampaignScreen = 'startup' | 'board' | 'pause' | 'menu' | 'wardrobe' | 'end';
+type WardrobeReturn = 'menu' | 'board' | 'pause';
 
 const BOOSTER_NOTICES: Readonly<Record<BoosterKind, string>> = {
   bomb: 'Match the Bomb to blast nearby baubles.',
@@ -81,7 +84,7 @@ export class CampaignBoot {
   private shop?: BoosterKind;
   private achievementView?: CampaignAchievementView;
   private wardrobeSavePending = false;
-  private wardrobeReturnTo: 'menu' | 'board' = 'menu';
+  private wardrobeReturnTo: WardrobeReturn = 'menu';
   private badgeCount = 0;
   private toastClock?: { id: string; elapsed: number };
   private readonly seenBoosters = new Set<BoosterKind>();
@@ -119,7 +122,8 @@ export class CampaignBoot {
     } else this.checkAchievements();
   }
 
-  private async showResume(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement'> = {}): Promise<void> {
+  private async showResume(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement'> = {},
+    paused = false): Promise<void> {
     this.shop = undefined;
     const session = this.session!;
     const { resume, progress } = session.snapshot;
@@ -143,7 +147,8 @@ export class CampaignBoot {
         () => { if (this.playback === playback) this.checkAchievements(); },
       );
       this.playback = playback;
-      this.showBoard(cues);
+      if (paused && playback.state.outcome.status === 'playing') this.showPause();
+      else this.showBoard(cues);
     }
   }
 
@@ -162,6 +167,7 @@ export class CampaignBoot {
         error: this.pending?.error,
         notice: this.notice,
         unlocked: !playback.replaying && this.progress!.unlocks.mainMenu,
+        wardrobeNew: this.progress!.wardrobe.unseen.length > 0,
         coinBalance: this.progress!.coinBalance,
         stock: this.progress!.stock, shop: this.shop,
         clearReward: playback.state.outcome.status === 'won' ? this.clearReward : undefined,
@@ -206,7 +212,10 @@ export class CampaignBoot {
         }
       },
       wardrobe: () => {
-        if (canAct() && playback.state.outcome.status === 'won') this.showWardrobe('board');
+        if (!canAct() || this.shop || playback.state.outcome.status === 'retry') return;
+        if (!session.snapshot.progress.unlocks.catWardrobe) return;
+        playback.cancel();
+        this.showWardrobe('board');
       },
     });
     this.mountAchievements();
@@ -231,6 +240,7 @@ export class CampaignBoot {
   }
 
   private showPause(): void {
+    const progress = this.progress!;
     this.screen = 'pause';
     this.shell.campaignPause(
       () => { if (this.canAct('pause')) this.showBoard(); },
@@ -239,12 +249,16 @@ export class CampaignBoot {
         this.showBoard();
         void this.execute({ action: () => this.session!.retryAttempt(), startsAttempt: true });
       },
-      this.progress!.unlocks.mainMenu ? () => { if (this.canAct('pause')) this.showMenu(); } : undefined,
+      progress.unlocks.mainMenu ? () => { if (this.canAct('pause')) this.showMenu(); } : undefined,
+      progress.unlocks.catWardrobe ? {
+        open: () => { if (this.canAct('pause')) this.showWardrobe('pause'); },
+        hasNew: progress.wardrobe.unseen.length > 0,
+      } : undefined,
     );
     this.mountAchievements();
   }
 
-  private showWardrobe(returnTo: 'board' | 'menu'): void {
+  private showWardrobe(returnTo: WardrobeReturn): void {
     const session = this.session!;
     if (!session.snapshot.progress.unlocks.catWardrobe) return;
     this.screen = 'wardrobe';
@@ -252,12 +266,8 @@ export class CampaignBoot {
     this.wardrobeSavePending = false;
     this.shell.campaignWardrobe(session, () => {
       if (!this.canAct('wardrobe')) return;
-      const resume = session.snapshot.resume;
-      if (returnTo === 'board' && resume.kind === 'attempt' && resume.attempt.state.outcome.status === 'won') {
-        void this.showResume();
-      } else {
-        this.showMenu();
-      }
+      if (returnTo === 'menu') this.showMenu();
+      else void this.showResume({}, returnTo === 'pause');
     }, pending => {
       this.wardrobeSavePending = pending;
       if (!pending) this.checkAchievements();

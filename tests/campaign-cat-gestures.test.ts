@@ -101,7 +101,7 @@ test.each([[0, 'pounce-left'], [3, 'pounce'], [5, 'pounce-right']] as const)('tr
   }
 });
 
-test('the last objective interrupts a reaction and hands off at the end of the authored win clip', () => {
+test('the last objective interrupts a reaction and holds a registered pose through the result', () => {
   const bow = new Sprite({ texture: Texture.WHITE, x: 90, y: 80, rotation: .2 });
   const { cat } = fixture(bow);
   cat.react('clamp');
@@ -115,12 +115,17 @@ test('the last objective interrupts a reaction and hands off at the end of the a
     age += duration;
   }
   cat.update(0, false, 'interrupted', age);
-  expect(cat.sprite.visible).toBe(false);
-  expect([bow.x, bow.y, bow.rotation]).toEqual([90, 80, .2]);
+  expect(cat.sprite.visible).toBe(true);
+  const settled = Float32Array.from(cat.sprite.geometry.getBuffer('aPosition').data);
+  expect(bow.rotation).toBeLessThan(.2);
   cat.update(0, true, 'interrupted', 0);
-  expect(cat.sprite.visible).toBe(false);
+  expect(cat.sprite.visible).toBe(true);
+  expect(cat.sprite.geometry.getBuffer('aPosition').data).toEqual(settled);
+  cat.update(100, true, 'interrupted', 1300);
+  expect(cat.sprite.geometry.getBuffer('aPosition').data).toEqual(settled);
   cat.update(0, false, 'quiet');
   expect(cat.sprite.visible).toBe(false);
+  expect([bow.x, bow.y, bow.rotation]).toEqual([90, 80, .2]);
 });
 
 test('a missing portrait layer leaves the original idle available', async () => {
@@ -129,6 +134,34 @@ test('a missing portrait layer leaves the original idle available', async () => 
     expect(await loadCatGestureArt()).toBeUndefined();
   } finally {
     request.mockRestore();
+  }
+});
+
+test('the proud lift moves the muzzle rigidly and pins the planted toes and ornament', () => {
+  const { cat } = fixture();
+  const vertices = cat.sprite.geometry.getBuffer('aPosition').data;
+  const rest = Float32Array.from(vertices);
+  const toes: number[] = [], ornament: number[] = [], muzzle: number[] = [];
+  for (let i=0; i<rest.length; i+=2) {
+    const x = rest[i]+26, y = rest[i+1]+31;
+    if (((x-96)/36)**2 + ((y-237)/17)**2 < 1) toes.push(i);
+    if (((x-96)/54)**2 + ((y-295)/43)**2 < 1) ornament.push(i);
+    if (x>190 && x<225 && y>194 && y<225) muzzle.push(i);
+  }
+  expect(toes.length).toBeGreaterThan(30);
+  expect(ornament.length).toBeGreaterThan(100);
+  for (const age of [170, 520, 1750]) {
+    cat.update(0, false, 'interrupted', age);
+    for (const i of [...toes,...ornament]) {
+      expect(vertices[i]).toBe(rest[i]);
+      expect(vertices[i+1]).toBe(rest[i+1]);
+    }
+    const anchor = muzzle[0];
+    for (const i of muzzle.slice(1)) {
+      const length = Math.hypot(rest[i]-rest[anchor], rest[i+1]-rest[anchor+1]);
+      expect(Math.hypot(vertices[i]-vertices[anchor], vertices[i+1]-vertices[anchor+1])).toBeCloseTo(length,3);
+    }
+    expect(Math.abs(vertices[anchor+1]-rest[anchor+1])).toBeGreaterThan(5);
   }
 });
 

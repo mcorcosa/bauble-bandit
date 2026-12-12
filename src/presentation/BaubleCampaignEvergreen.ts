@@ -68,15 +68,15 @@ export function caughtLightsBackground(texture: Texture): Container {
 
 export async function loadCampaignEvergreen(): Promise<() => Container> {
   const load = (file: string) => Assets.load<Texture>(BAUBLE_ASSETS + 'caught-lights/' + file);
-  const [texture, expression, halo, topper, gestures, paper, trim] = await Promise.all([
-    load('viewport/header.webp'), load('win-expression.webp'), load('win-halo.png'), load('win-topper.webp'),
+  const [texture, halo, topper, gestures, paper, trim] = await Promise.all([
+    load('viewport/header.webp'), load('win-halo.png'), load('win-topper.webp'),
     loadCatGestureArt(), load('viewport/paper.webp'), load('viewport/trim.webp'),
   ]);
   const piece = (x: number, y: number, width: number, height: number) =>
     new Texture({ source: trim.source, frame: new Rectangle(x, y, width, height) });
   perimeter ??= { paper, top: piece(0, 0, 568, 275),
     end: piece(348, 280, 72, 40), left: piece(155, 280, 181, 132), right: piece(0, 430, 266, 172) };
-  winArt = { expression, halo, topper };
+  winArt = { halo, topper };
   gestureArt = gestures;
   stage = texture;
   return () => caughtLightsBackground(texture);

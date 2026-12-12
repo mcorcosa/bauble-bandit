@@ -80,6 +80,10 @@ describe('baked campaign collection presentation', () => {
       { kind: 'points', target: 400, collected: 0 },
     ] };
     const { feedback, board: view, slots } = fixture(false, attempt);
+    slots[0].icon.position.set(32, 24);
+    slots[1].icon.position.set(94, 24);
+    slots[0].count.position.set(32, 42);
+    slots[1].count.position.set(94, 42);
     const committed = settled(attempt, [3, 1, 400]);
     const { board, event } = clearWave('hit', ['red', 'red', 'red'], 400);
     const first = { piece: event.removed[0], cell: { row: 0, column: 0 }, atMs: 100, source: 'crossburst', dx: 1, dy: 0 } as const;
@@ -113,6 +117,10 @@ describe('baked campaign collection presentation', () => {
     feedback.draw(view);
     expect(goals()).toEqual([0, 0, 400]);
     expect(counterScales()).toEqual([1, 1, 1]);
+    const flights = feedback.hudFx.children.filter(n => n.label === 'collection-particle' && n.visible);
+    for (const { icon } of slots.slice(0, 2)) {
+      expect(flights.some(mote => Math.hypot(mote.x - icon.x, mote.y - icon.y) < 1)).toBe(true);
+    }
     feedback.advance(1);
     feedback.draw(view);
     expect(goals()).toEqual([1, 1, 400]);

@@ -23,7 +23,11 @@ The PM verified initial prompt receipt in the local Bauble Bandit project (`b0d8
 
 The owner-requested Sound Manager handles audio design proposals, starting with one ambience and a prioritized effects inventory. Audio decisions require the owner’s approval. [Bauble Bandit — Sound Manager](codex://threads/01a26631-a95a-7163-9267-4d0bd928fecc)
 
-The chat is bound to the local Bauble Bandit project (`b0d8ce8e-92f2-48c2-b153-845dfcc1902f`, host `local`) and shares `C:/FB Instant Games/3d-pop-party` on `main` at `4ba0e57` with unrelated work in flight. The PM confirmed the Codex configuration shows GPT-6.2 Astra with high reasoning. Creation inherited the owner’s default model and requested high reasoning.
+The chat is bound to the local Bauble Bandit project (`b0d8ce8e-92f2-48c2-b153-845dfcc1902f`, host `local`) and shares `C:/FB Instant Games/3d-pop-party` on `main` at `4ba0e57` with unrelated work in flight. On 11 December, the PM confirmed the Codex configuration showed GPT-6.2 Astra with high reasoning. Creation inherited the owner’s default model and requested high reasoning.
+
+## Current manager configuration · 12 December 2026
+
+Codex metadata confirms GPT-6.1 Sol with high reasoning for the Art Director and Sound Manager after both received the owner-approved override. The PM and Gameplay Manager remain configured for GPT-6.2 Sol with high reasoning. These are the current chat configurations. Per-turn runtime settings remain unverified. [Assignment and acceptance](../ai-setup.md#assignment-and-acceptance)
 
 ## Accepted baseline
 

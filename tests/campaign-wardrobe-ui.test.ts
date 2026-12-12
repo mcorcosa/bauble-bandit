@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { decodeCampaignSave } from '../src/application/CampaignProgress';
 import { CampaignSession } from '../src/application/CampaignSession';
 import { WARDROBE_CATALOG, type WardrobeItemId } from '../src/application/CampaignWardrobeCatalog';
+import { createCampaignAttempt, type CampaignLevelId } from '../src/domain';
+import { campaignAttemptRevision } from '../src/domain/campaignDifficulty';
 import type { CampaignStore } from '../src/platform/CampaignSave';
 import { BaubleWardrobe } from '../src/presentation/BaubleWardrobe';
 import { PolarArt } from '../src/presentation/PolarArt';
@@ -19,8 +21,11 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function fixture(clearedThrough: number, loseAcknowledgement = false) {
-  let saved = decodeCampaignSave({ version: 2, levelDefinitionVersion: 1, revision: 320, clearedThrough, attempt: null,
+  const state = createCampaignAttempt((clearedThrough + 1) as CampaignLevelId);
+  const migrated = decodeCampaignSave({ version: 2, levelDefinitionVersion: campaignAttemptRevision(state),
+    revision: 320, clearedThrough, attempt: { id: 320, state, shifts: [] },
     wardrobe: { bowTieOwned: true, bowTieEquipped: true }, attemptCosmeticWrites: 0 });
+  let saved = { ...migrated, wardrobe: { ...migrated.wardrobe, seenThrough: 5 } };
   let receipt = '';
   const store: CampaignStore = {
     read: async () => structuredClone(saved),
@@ -48,7 +53,7 @@ async function fixture(clearedThrough: number, loseAcknowledgement = false) {
   return { session, store, view, widget, text, tap, commit, accessoryIds };
 }
 
-test('browses every tab and previews an unaffordable swap without changing the saved look or wallet', async () => {
+test('browses every tab and previews a locked item without changing the saved look or wallet', async () => {
   const f = await fixture(5);
   try {
     const before = f.session.snapshot;
@@ -60,7 +65,7 @@ test('browses every tab and previews an unaffordable swap without changing the s
     }
     f.tap('tab:neck');
     f.tap('item:evergreen-scarf');
-    expect(f.widget('item:evergreen-scarf').accessibleTitle).toContain('Need 120');
+    expect(f.widget('item:evergreen-scarf').accessibleTitle).toContain('Clear Level 48');
     f.tap('preview');
     expect(f.accessoryIds()).toEqual(['evergreen-scarf']);
     f.tap('preview');
@@ -71,7 +76,7 @@ test('browses every tab and previews an unaffordable swap without changing the s
 });
 
 test('recovers the purchase receipt, then equips, swaps, and reloads a four-slot outfit', async () => {
-  const f = await fixture(50, true);
+  const f = await fixture(100, true);
   try {
     f.tap('tab:head');
     f.tap('item:stocking-cap');
@@ -83,7 +88,7 @@ test('recovers the purchase receipt, then equips, swaps, and reloads a four-slot
     expect(f.widget('retry').accessibleHint).toBe('Retry save');
     f.tap('retry');
     await vi.waitFor(() => expect(f.text('save-status')).toBe('Purchased Stocking Cap.'));
-    expect(f.text('coin-balance')).toBe('775 coins');
+    expect(f.text('coin-balance')).toBe('1,775 coins');
     expect(f.accessoryIds()).toEqual(['red-bow-tie']);
     await f.commit();
     const picks = ['lookout-specs', 'stolen-star', 'evergreen-scarf'] as const satisfies readonly WardrobeItemId[];
@@ -98,9 +103,39 @@ test('recovers the purchase receipt, then equips, swaps, and reloads a four-slot
     const equipped = { head: 'stocking-cap', neck: 'evergreen-scarf', glasses: 'lookout-specs', tail: 'stolen-star' };
     expect(f.accessoryIds()).toEqual(Object.values(equipped).sort());
     const reopened = await CampaignSession.open(f.store);
-    expect(reopened.snapshot.progress).toMatchObject({ coinBalance: 370, wardrobe: { equipped } });
+    expect(reopened.snapshot.progress).toMatchObject({ coinBalance: 1370, wardrobe: { equipped } });
     await f.commit();
     expect(f.text('save-status')).toBe('Unequipped Evergreen Scarf.');
-    expect(f.text('coin-balance')).toBe('370 coins');
+    expect(f.text('coin-balance')).toBe('1,370 coins');
+  } finally { f.view.root.destroy({ children: true }); }
+});
+
+test('retries an unconfirmed visit once and keeps its badges while blocking an affordable locked purchase', async () => {
+  const f = await fixture(18, true);
+  try {
+    const before = f.session.snapshot;
+    const acknowledge = vi.spyOn(f.session, 'acknowledgeWardrobeUnlocks');
+    const paperBadge = f.widget('item:paper-party-crown').getChildByLabel('wardrobe-new');
+    expect(paperBadge).toBeTruthy();
+    f.view.acknowledgeVisit();
+    expect(f.view.savePending).toBe(true);
+    f.view.acknowledgeVisit();
+    await vi.waitFor(() => expect(f.widget('retry').visible).toBe(true));
+    expect(f.widget('tab:head').eventMode).toBe('none');
+    expect(f.session.snapshot).toEqual(before);
+    f.tap('retry');
+    await vi.waitFor(() => expect(f.view.savePending).toBe(false));
+    expect(acknowledge.mock.calls).toEqual([[18]]);
+    expect(f.store.commit).toHaveBeenCalledTimes(2);
+    expect(f.widget('item:paper-party-crown').getChildByLabel('wardrobe-new')).toBe(paperBadge);
+    const after = await CampaignSession.open(f.store);
+    expect(after.snapshot.progress.wardrobe.unseen).toEqual([]);
+    expect(after.snapshot.progress.coinBalance).toBe(before.progress.coinBalance);
+    f.tap('tab:neck');
+    f.tap('item:evergreen-scarf');
+    expect(before.progress.coinBalance).toBeGreaterThan(120);
+    expect((f.widget('primary').getChildByLabel('caption') as Text).text).toBe('Clear Level 48');
+    f.tap('primary');
+    expect(f.store.commit).toHaveBeenCalledTimes(2);
   } finally { f.view.root.destroy({ children: true }); }
 });

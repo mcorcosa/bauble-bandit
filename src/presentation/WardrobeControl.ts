@@ -18,6 +18,8 @@ interface ControlState {
   enabled?: boolean;
   primary?: boolean;
   hint?: string;
+  captionOffset?: number;
+  detailInset?: number;
 }
 
 /** Persistent hit target so wallet and selection updates preserve keyboard focus. */
@@ -53,7 +55,7 @@ export class WardrobeControl extends Container {
     this.on('mouseout', () => { this.ring.visible = false; });
   }
 
-  update({ caption, detail, selected, enabled = true, primary, hint }: ControlState): void {
+  update({ caption, detail, selected, enabled = true, primary, hint, captionOffset = 0, detailInset = 0 }: ControlState): void {
     this.accessible = enabled && this.visible;
     this.eventMode = enabled ? 'static' : 'none';
     this.cursor = enabled ? 'pointer' : 'default';
@@ -66,13 +68,16 @@ export class WardrobeControl extends Container {
     this.caption.text = caption;
     this.caption.style.fill = strong ? PAPER : enabled ? INK : 0x60594c;
     this.caption.anchor.x = detail ? 0 : .5;
-    this.caption.position.set(this.thumbnail ? 44 : detail ? 9 : this.w / 2, detail ? 22 : this.h / 2);
+    this.caption.position.set(this.thumbnail ? 44 : detail ? 9 : this.w / 2 + captionOffset, detail ? 22 : this.h / 2);
     this.caption.scale.set(1);
     const maxWidth = this.w - (this.thumbnail ? 51 : 18);
     if (this.caption.width > maxWidth) this.caption.scale.set(maxWidth / this.caption.width);
     this.detail.text = detail ?? '';
     this.detail.visible = !!detail;
     this.detail.style.fill = selected ? TEAL : 0x674a32;
+    this.detail.scale.set(1);
+    const detailWidth = this.w - 20 - detailInset;
+    if (detail && this.detail.width > detailWidth) this.detail.scale.set(detailWidth / this.detail.width, 1);
     this.accessibleTitle = this.accessibleHint = hint ?? [caption, detail, selected ? 'Selected' : ''].filter(Boolean).join(', ');
     // Pixi 8 assigns names when it creates the accessibility button. Update an
     // already focused button in place when its action changes from Buy to Equip.

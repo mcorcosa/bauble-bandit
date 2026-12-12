@@ -8,6 +8,10 @@ The owner selected **Bauble Bandit** from several Christmas-cat themes. Loose sl
 
 The original signed candidate had muted satin baubles with prominent ivory patterns. [Painted clay](../art/concepts/superseded-painted-clay.png) and [two-tone clay](../art/concepts/alternate-two-tone-clay.png) informed the later [approved tonal treatment](../art/references/approved-tonal-baubles.png). The later approved update matched the loose ornament under the cat’s paw to the red board piece. The owner explicitly declined the [hand-inked Christmas storybook exploration](../art/concepts/declined-hand-inked.png) and retained the soft 3D production look. [Runtime art and ImageGen provenance](../art/provenance.md)
 
+## Brand approval — 12 December 2026
+
+The owner approved both North Pole ribbon variants with the Busted tabby and bauble. Use the horizontal master with the two-line cream title on folded teal for wide covers and banners, and the square master with the one-line ribbon below the paw for icons. Keep the approved title, colors, and aspect ratios for future brand assets. [Logo masters and provenance](../art/provenance.md#approved-north-pole-ribbon-logos--12-december-2026)
+
 ## Acceptance evidence
 
 - **Original production sign-off.** A repeat Vite 8.2.2 build yielded the same 78-file manifest. The Art Director reviewed desktop 1440×900, portrait 390×680, and touch-emulated 320×568, including both drag axes, Menu → Resume, and Sound. Typecheck and 60 targeted tests passed. The PM independently checked all 78 bundle files and the 162 source entries before gameplay dispatch.

@@ -2,10 +2,10 @@ import { Assets, Rectangle, Sprite, Texture } from 'pixi.js';
 import { PUBLIC_TITLE } from '../branding';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 
-/** Cropped wordmark artwork for the compact header and in-game dialogs. */
+/** North Pole ribbon logos for the campaign header, loading screen and dialogs. */
 export const BRAND_IMAGES = {
-  stacked: { file: 'stacked.png', width: 467, height: 227, frame: { x: 0, y: 0, width: 467, height: 227 } },
-  horizontal: { file: 'horizontal.png', width: 969, height: 114, frame: { x: 0, y: 0, width: 969, height: 114 } },
+  square: { file: 'north-pole-square.webp', width: 512, height: 512, frame: { x: 0, y: 0, width: 512, height: 512 } },
+  horizontal: { file: 'north-pole-horizontal.webp', width: 750, height: 320, frame: { x: 0, y: 0, width: 750, height: 320 } },
 } as const;
 export type BrandVariant = keyof typeof BRAND_IMAGES;
 
@@ -15,6 +15,8 @@ export class BrandArt {
     for(const variant of Object.keys(BRAND_IMAGES) as BrandVariant[]) {
       const spec=BRAND_IMAGES[variant],image=images[variant];
       if(image.width!==spec.width||image.height!==spec.height)throw new Error('Logo artwork dimensions do not match: '+variant);
+      image.source.autoGenerateMipmaps = true;
+      image.source.mipmapFilter = 'linear';
     }
     this.textures = Object.fromEntries((Object.keys(BRAND_IMAGES) as BrandVariant[]).map(variant => {
       const spec = BRAND_IMAGES[variant], image = images[variant];
@@ -34,6 +36,6 @@ export class BrandArt {
   }
 }
 export async function loadBrandArt(load: (url: string) => Promise<Texture> = url => Assets.load<Texture>(url)): Promise<BrandArt> {
-  const [stacked, horizontal] = await Promise.all([load(BAUBLE_ASSETS + BRAND_IMAGES.stacked.file), load(BAUBLE_ASSETS + BRAND_IMAGES.horizontal.file)]);
-  return new BrandArt({ stacked, horizontal });
+  const [square, horizontal] = await Promise.all([load(BAUBLE_ASSETS + BRAND_IMAGES.square.file), load(BAUBLE_ASSETS + BRAND_IMAGES.horizontal.file)]);
+  return new BrandArt({ square, horizontal });
 }
