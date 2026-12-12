@@ -7,6 +7,7 @@ import type { BoardProjection } from './BaubleBoardPerspective';
 import { BOARD_CELL } from './layout';
 import { bakedCampaignMaterial } from './BaubleBanditArt';
 import { SwirlLanternEffects } from './SwirlLanternEffects';
+import { comet, contactSparks, sparkDust } from './BoosterSparkArt';
 
 type ScreenPoint = PointData & { scale: number };
 type Cue =
@@ -54,6 +55,8 @@ export class BoosterEffects {
   private lastProjection?: BoardProjection;
   private cues: Cue[] = [];
   private strikeCues: { cue: Cue; targets: readonly ScreenPoint[] }[] = [];
+  private lastContactStrike?: BoosterStrikeFrame['strike'];
+  private contacts: { cell: Cell; atMs: number }[] = [];
 
   update(frame: PlayFrame, reduced: boolean, projection?: BoardProjection): void {
     this.lantern.hide();
@@ -89,13 +92,14 @@ export class BoosterEffects {
     const { strike, age } = strikeFrame;
     this.root.visible = true;
     this.root.clear();
+    this.drawContacts(frame, strikeFrame, projection);
     const index = strike.beats.findIndex(beat => age >= beat.startMs && age < beat.endMs);
     const beat = index < 0 ? strike.beats.at(-1)! : strike.beats[index];
     if (index >= 0 && beat.blast.kind === 'color-sweep') {
       const { row, column } = beat.blast.origin;
       const id = frame.board.cells[row * SIZE + column];
       this.lantern.draw(beat, age - beat.startMs, strike.reduced, id ? frame.board.pieces[id].color : '',
-        cell => screenCell(cell, projection));
+        cell => screenCell(cell, projection), this.root);
       return;
     }
     if (strike.reduced) {
@@ -127,16 +131,40 @@ export class BoosterEffects {
     }
   }
 
+  private drawContacts(frame: PlayFrame, { strike, age }: BoosterStrikeFrame, projection?: BoardProjection): void {
+    if (strike !== this.lastContactStrike) {
+      this.lastContactStrike = strike;
+      const byPiece = new Map(strike.hits.filter(hit => hit.dx || hit.dy).map(hit => [hit.piece.id, hit]));
+      for (const beat of strike.beats) {
+        if (beat.blast.kind !== 'bomb') continue;
+        for (const { cell, flightMs } of beat.targets) {
+          const id = frame.board.cells[cell.row * SIZE + cell.column];
+          const atMs = beat.startMs + beat.windupMs + flightMs;
+          if (id && atMs < (byPiece.get(id)?.atMs ?? Infinity)) {
+            const piece = frame.board.pieces[id];
+            byPiece.set(id, { piece, cell, atMs, source: 'bomb', dx: 0, dy: 0 });
+          }
+        }
+      }
+      this.contacts = [...byPiece.values()];
+    }
+    for (const { cell, atMs } of this.contacts) {
+      const elapsed = age - atMs;
+      if (elapsed < 0 || elapsed >= 88) continue;
+      const p = screenCell(cell, projection);
+      contactSparks(this.root, p, elapsed * 1.62, cell.row * SIZE + cell.column, strike.reduced, p.scale);
+    }
+  }
+
   private key({ blast, arms }: StrikeBeat, age: number, projection?: BoardProjection): void {
     for (const { cell, flightMs } of arms) {
       if (age >= flightMs) continue;
-      const head = keyPoint(blast.origin, cell, age / flightMs, projection);
-      const tail = keyPoint(blast.origin, cell, Math.max(0, age - KEY_CELL_MS) / flightMs, projection);
-      const streak = () => this.root.beginPath().moveTo(tail.x, tail.y).lineTo(head.x, head.y);
-      streak().stroke({ color: 0x684d94, width: 7.4 * head.scale, alpha: .8, cap: 'round' });
-      streak().stroke({ color: 0xd4b9ff, width: 4.1 * head.scale, cap: 'round' });
-      streak().stroke({ color: 0xf1e3ff, width: 1.6 * head.scale, cap: 'round' });
-      this.root.beginPath().circle(head.x, head.y, 3.25 * head.scale).fill(LIGHT);
+      const trail = Array.from({ length: 5 }, (_, i) =>
+        keyPoint(blast.origin, cell, Math.max(0, age - i * KEY_CELL_MS / 8) / flightMs, projection));
+      comet(this.root, trail, 4.55 * trail[0].scale, {
+        x: Math.sign(cell.column - blast.origin.column), y: Math.sign(cell.row - blast.origin.row),
+      });
+      if (age > 8) sparkDust(this.root, [trail[2], trail[4]], age, cell.row + cell.column);
     }
   }
 
@@ -167,7 +195,7 @@ export class BoosterEffects {
     const head = 1 - (1 - t) ** 1.6;
     const tail = Math.max(0, head - .17);
     const y = origin.y + 14 * origin.scale;
-    const targetY = end.y + 4 * end.scale;
+    const targetY = end.y;
     const x = lerp(origin.x, end.x, head), headY = lerp(y, targetY, head);
     const path = () => this.root.beginPath().moveTo(lerp(origin.x, end.x, tail), lerp(y, targetY, tail)).lineTo(x, headY);
     path().stroke({ color: AMBER, width: 7, alpha: .62, cap: 'round' });

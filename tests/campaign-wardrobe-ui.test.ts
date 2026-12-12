@@ -1,13 +1,15 @@
-import { Assets, CanvasTextMetrics, Text, Texture, TextureSource } from 'pixi.js';
+import { Assets, CanvasTextMetrics, Container, FillGradient, Rectangle, Text, Texture, TextureSource } from 'pixi.js';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { decodeCampaignSave } from '../src/application/CampaignProgress';
 import { CampaignSession } from '../src/application/CampaignSession';
-import { WARDROBE_CATALOG, type WardrobeItemId } from '../src/application/CampaignWardrobeCatalog';
+import { WARDROBE_CATALOG, type WardrobeItemId, type WardrobeSlot } from '../src/application/CampaignWardrobeCatalog';
 import { createCampaignAttempt, type CampaignLevelId } from '../src/domain';
 import { campaignAttemptRevision } from '../src/domain/campaignDifficulty';
 import type { CampaignStore } from '../src/platform/CampaignSave';
 import { BaubleWardrobe } from '../src/presentation/BaubleWardrobe';
 import { PolarArt } from '../src/presentation/PolarArt';
+import { campaignTopControls } from '../src/presentation/BaubleBoosterTray';
+import { BaublePopupScroll } from '../src/presentation/BaublePopupScroll';
 
 const art = new PolarArt({ version: 1, nominalDensity: 2, assets: [
   { id: 'companion_bandit', file: '', width: 680, height: 554, anchor: [.5, .5] },
@@ -40,9 +42,14 @@ async function fixture(clearedThrough: number, loseAcknowledgement = false) {
   };
   const session = await CampaignSession.open(store);
   const view = new BaubleWardrobe(session, art);
-  const widget = (id: string) => view.root.getChildByLabel(id)!;
+  const widget = (id: string) => view.root.getChildByLabel(id, true)!;
   const text = (id: string) => (widget(id) as Text).text;
   const tap = (id: string) => widget(id).emit('pointertap', {} as never);
+  const category = () => text('wardrobe-category').toLowerCase();
+  function openCategory(slot: WardrobeSlot) {
+    for (let i = 0; i < 4 && category() !== slot; i++) tap('category-next');
+    expect(category()).toBe(slot);
+  }
   async function commit() {
     tap('primary');
     await vi.waitFor(() => expect(view.savePending).toBe(false));
@@ -50,63 +57,87 @@ async function fixture(clearedThrough: number, loseAcknowledgement = false) {
   function accessoryIds() {
     return widget('wardrobe-attachments').children.map(child => child.label.replace('wardrobe-accessory-', '')).sort();
   }
-  return { session, store, view, widget, text, tap, commit, accessoryIds };
+  return { session, store, view, widget, text, tap, commit, accessoryIds, category, openCategory };
 }
 
-test('browses every tab and previews a locked item without changing the saved look or wallet', async () => {
+test('wraps the category selector and keeps the actual outfit while browsing a locked card', async () => {
   const f = await fixture(5);
   try {
     const before = f.session.snapshot;
+    f.openCategory('head');
+    f.tap('category-previous');
+    expect(f.category()).toBe('tail');
+    f.tap('category-next');
+    expect(f.category()).toBe('head');
     for (const entry of WARDROBE_CATALOG) {
-      f.tap('tab:' + entry.slot);
-      f.tap('item:' + entry.id);
-      expect(f.widget('item:' + entry.id).accessibleTitle).toContain(entry.label);
-      expect(f.widget('primary').accessible).toBe(entry.id === 'red-bow-tie');
+      f.openCategory(entry.slot);
+      const card = f.widget('item:' + entry.id);
+      expect(card.accessibleTitle).toContain(entry.label);
+      expect(card.accessibleTitle).toContain(entry.id === 'red-bow-tie' ? 'Equipped' : 'Locked');
+      expect(card.getChildByLabel('coin-amount')?.visible).toBe(false);
     }
-    f.tap('tab:neck');
+    f.openCategory('neck');
     f.tap('item:evergreen-scarf');
-    expect(f.widget('item:evergreen-scarf').accessibleTitle).toContain('Clear Level 48');
-    f.tap('preview');
-    expect(f.accessoryIds()).toEqual(['evergreen-scarf']);
-    f.tap('preview');
+    const locked = f.widget('item:evergreen-scarf');
+    expect(locked.accessibleTitle).toContain('Evergreen Scarf, Locked');
+    expect(locked.accessibleTitle).not.toContain('48');
+    expect(locked.getChildByLabel('wardrobe-padlock')?.visible).toBe(true);
+    expect(locked.getChildByLabel('item-state')?.visible).toBe(false);
+    expect(locked.getChildByLabel('equip-tick')?.visible).toBe(false);
+    const action = f.widget('primary');
+    expect(action.accessibleTitle).toBe('Evergreen Scarf, Locked');
+    expect(action.eventMode).toBe('none');
+    expect(action.getChildByLabel('wardrobe-padlock')?.visible).toBe(true);
+    expect((action.getChildByLabel('caption') as Text).text).toBe('');
+    expect(f.view.root.getChildByLabel('preview')).toBeNull();
     expect(f.accessoryIds()).toEqual(['red-bow-tie']);
     expect(f.session.snapshot).toEqual(before);
     expect(f.store.commit).not.toHaveBeenCalled();
   } finally { f.view.root.destroy({ children: true }); }
 });
 
-test('recovers the purchase receipt, then equips, swaps, and reloads a four-slot outfit', async () => {
+test('recovers the buy-and-equip receipt, then swaps and reloads a four-slot outfit', async () => {
   const f = await fixture(100, true);
   try {
-    f.tap('tab:head');
+    f.openCategory('head');
     f.tap('item:stocking-cap');
-    f.tap('preview');
-    expect(f.accessoryIds()).toEqual(['red-bow-tie', 'stocking-cap']);
+    expect(f.accessoryIds()).toEqual(['red-bow-tie']);
+    const newCap = f.widget('item:stocking-cap');
+    expect(newCap.accessibleTitle).toContain('Unlocked, 125 coins');
+    expect(newCap.getChildByLabel('wallet-coin')?.visible).toBe(true);
     f.tap('primary');
     await vi.waitFor(() => expect(f.widget('retry').visible).toBe(true));
     expect(f.view.savePending).toBe(true);
     expect(f.widget('retry').accessibleHint).toBe('Retry save');
     f.tap('retry');
-    await vi.waitFor(() => expect(f.text('save-status')).toBe('Purchased Stocking Cap.'));
-    expect(f.text('coin-balance')).toBe('1,775 coins');
-    expect(f.accessoryIds()).toEqual(['red-bow-tie']);
-    await f.commit();
+    await vi.waitFor(() => expect(f.text('save-status')).toBe('125 spent · Equipped Stocking Cap.'));
+    expect(f.text('coin-balance')).toBe('1,775');
+    expect(f.accessoryIds()).toEqual(['red-bow-tie', 'stocking-cap']);
+    expect(newCap.getChildByLabel('wallet-coin')?.visible).toBe(false);
     const picks = ['lookout-specs', 'stolen-star', 'evergreen-scarf'] as const satisfies readonly WardrobeItemId[];
     for (const id of picks) {
       const item = WARDROBE_CATALOG.find(entry => entry.id === id)!;
-      f.tap('tab:' + item.slot);
+      f.openCategory(item.slot);
       f.tap('item:' + item.id);
       await f.commit();
-      if (item.slot === 'neck') expect(f.widget('primary').accessibleHint).toBe('Swap Red Bow Tie for Evergreen Scarf');
-      await f.commit();
+      expect(f.widget('primary').visible).toBe(false);
+      expect(f.widget('item:' + id).accessibleTitle).toContain('Activate to unequip');
     }
+    const bow = f.widget('item:red-bow-tie');
+    expect(bow.accessibleTitle).toContain('Bought');
+    expect(bow.getChildByLabel('wallet-coin')?.visible).toBe(false);
     const equipped = { head: 'stocking-cap', neck: 'evergreen-scarf', glasses: 'lookout-specs', tail: 'stolen-star' };
     expect(f.accessoryIds()).toEqual(Object.values(equipped).sort());
     const reopened = await CampaignSession.open(f.store);
     expect(reopened.snapshot.progress).toMatchObject({ coinBalance: 1370, wardrobe: { equipped } });
-    await f.commit();
+    const revision = reopened.snapshot.revision;
+    f.tap('item:evergreen-scarf');
+    await vi.waitFor(() => expect(f.view.savePending).toBe(false));
     expect(f.text('save-status')).toBe('Unequipped Evergreen Scarf.');
-    expect(f.text('coin-balance')).toBe('1,370 coins');
+    expect(f.text('coin-balance')).toBe('1,370');
+    expect(f.session.snapshot.revision).toBe(revision + 1);
+    expect(f.session.snapshot.progress.wardrobe.equipped).toEqual({ head: 'stocking-cap', glasses: 'lookout-specs', tail: 'stolen-star' });
+    expect((await CampaignSession.open(f.store)).snapshot).toEqual(f.session.snapshot);
   } finally { f.view.root.destroy({ children: true }); }
 });
 
@@ -121,7 +152,7 @@ test('retries an unconfirmed visit once and keeps its badges while blocking an a
     expect(f.view.savePending).toBe(true);
     f.view.acknowledgeVisit();
     await vi.waitFor(() => expect(f.widget('retry').visible).toBe(true));
-    expect(f.widget('tab:head').eventMode).toBe('none');
+    expect(f.widget('category-next').eventMode).toBe('none');
     expect(f.session.snapshot).toEqual(before);
     f.tap('retry');
     await vi.waitFor(() => expect(f.view.savePending).toBe(false));
@@ -131,11 +162,82 @@ test('retries an unconfirmed visit once and keeps its badges while blocking an a
     const after = await CampaignSession.open(f.store);
     expect(after.snapshot.progress.wardrobe.unseen).toEqual([]);
     expect(after.snapshot.progress.coinBalance).toBe(before.progress.coinBalance);
-    f.tap('tab:neck');
+    f.openCategory('neck');
     f.tap('item:evergreen-scarf');
     expect(before.progress.coinBalance).toBeGreaterThan(120);
-    expect((f.widget('primary').getChildByLabel('caption') as Text).text).toBe('Clear Level 48');
+    expect(f.widget('primary').getChildByLabel('wardrobe-padlock')?.visible).toBe(true);
     f.tap('primary');
     expect(f.store.commit).toHaveBeenCalledTimes(2);
   } finally { f.view.root.destroy({ children: true }); }
+});
+
+test('scrolls the Wardrobe with row snapping and a drag never unequips the item under the finger', async () => {
+  const f = await fixture(48);
+  try {
+    f.openCategory('neck');
+    const viewport = f.widget('wardrobe-scroll');
+    const cards = viewport.children[0];
+    const last = f.widget('item:jingle-collar');
+    expect(last.accessible).toBe(false);
+    const touch = (type: 'pointerdowncapture' | 'globalpointermove' | 'pointerup', y: number, timeStamp: number) =>
+      viewport.emit(type, { type, pointerId: 1, timeStamp, global: viewport.toGlobal({ x: 70, y }) } as never);
+    touch('pointerdowncapture', 210, 0);
+    touch('globalpointermove', 150, 100);
+    expect(cards.y).toBe(-60);
+    touch('pointerup', 150, 110);
+    f.tap('item:red-bow-tie');
+    expect(f.store.commit).not.toHaveBeenCalled();
+    f.view.update(500);
+    expect(cards.y).toBe(-86);
+    expect(last.accessible).toBe(true);
+    touch('pointerdowncapture', 125, 800);
+    touch('pointerup', 125, 820);
+    f.tap('item:red-bow-tie');
+    await vi.waitFor(() => expect(f.session.snapshot.progress.wardrobe.equipped.neck).toBeUndefined());
+    expect(f.store.commit).toHaveBeenCalledOnce();
+    f.openCategory('head');
+    expect(cards.y).toBeCloseTo(0);
+    expect(f.widget('control:Close').y).toBeGreaterThan(viewport.y);
+    expect(f.widget('wardrobe-wallet').x).toBeGreaterThan(195);
+  } finally { f.view.root.destroy({ children: true }); }
+});
+
+test('normalizes pixel wheel deltas by popup scale and handles a detached viewport', () => {
+  const root = new Container();
+  root.scale.set(.5);
+  const scroll = new BaublePopupScroll(root, { label: 'test', x: 0, y: 0, width: 100, rowHeight: 86, visibleRows: 3 }, true);
+  scroll.setRows(5);
+  const viewport = root.getChildByLabel('test-scroll')!;
+  try {
+    viewport.emit('wheel', { deltaY: 18, deltaMode: 0 } as never);
+    expect(scroll.content.y).toBe(-36);
+    viewport.removeFromParent();
+    viewport.emit('wheel', { deltaY: 18, deltaMode: 0 } as never);
+    expect(scroll.content.y).toBe(-54);
+  } finally {
+    viewport.destroy({ children: true });
+    root.destroy({ children: true });
+  }
+});
+
+test('puts Wardrobe beside Pause and Sound with three independent phone-width targets', () => {
+  vi.spyOn(FillGradient.prototype, 'buildGradient').mockImplementation(function(this: FillGradient) {
+    this.texture ??= new Texture({ source: new TextureSource({ width: 256, height: 1 }) });
+  });
+  const root = new Container();
+  const pause = vi.fn(), toggle = vi.fn(), open = vi.fn();
+  try {
+    campaignTopControls(root, pause, () => true, toggle, true, { hasNew: true, open });
+    const utilities = root.getChildByLabel('campaign-utilities')!;
+    const buttons = ['Pause', 'Sound on', 'Wardrobe'].map(name => utilities.getChildByLabel('control:' + name)!);
+    const rects = buttons.map(button => {
+      button.emit('pointertap', {} as never);
+      const hit = button.hitArea as Rectangle;
+      return { x: button.x + hit.x, y: button.y + hit.y, width: hit.width, height: hit.height };
+    });
+    expect(rects).toEqual([213, 267, 321].map(x => ({ x, y: 0, width: 54, height: 54 })));
+    expect(54 * 320 / 390).toBeGreaterThan(44);
+    expect(buttons[2].getChildByLabel('wardrobe-new')).toBeTruthy();
+    for (const callback of [pause, toggle, open]) expect(callback).toHaveBeenCalledOnce();
+  } finally { root.destroy({ children: true }); }
 });

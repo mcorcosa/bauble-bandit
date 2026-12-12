@@ -1,4 +1,4 @@
-import { Assets, Sprite, Texture } from 'pixi.js';
+import { Assets, Mesh, Sprite, Texture } from 'pixi.js';
 import { expect, test, vi } from 'vitest';
 import { CampaignCatGestures, loadCatGestureArt } from '../src/presentation/CampaignCatGestures';
 import { CAT_GESTURE_CLIPS } from '../src/presentation/catGestureFrames';
@@ -8,7 +8,7 @@ function label(take: keyof typeof CAT_GESTURE_CLIPS, index: number) {
 }
 function fixture(bow?: Sprite) {
   const layer = Texture.WHITE;
-  return { cat: new CampaignCatGestures({ body: layer, eyes: layer, irises: layer, backing: layer, lids: layer }, bow) };
+  return { cat: new CampaignCatGestures({ body: layer, eyes: layer, irises: layer, backing: layer, lids: layer, parts: layer }, bow) };
 }
 
 test('all three private moments rotate through quiet play and an interaction clears the pose', () => {
@@ -137,32 +137,72 @@ test('a missing portrait layer leaves the original idle available', async () => 
   }
 });
 
-test('the proud lift moves the muzzle rigidly and pins the planted toes and ornament', () => {
+test('proud win keeps the planted paw and sphere fixed as the nose and upper muzzle lift together', () => {
   const { cat } = fixture();
+  const planted = ['campaign-cat-holding-paw', 'campaign-cat-bauble'].map(name =>
+    cat.root.getChildByLabel(name, true)!);
+  const transforms = () => planted.map(part => [part.x, part.y, part.rotation]);
+  const start = transforms();
   const vertices = cat.sprite.geometry.getBuffer('aPosition').data;
   const rest = Float32Array.from(vertices);
-  const toes: number[] = [], ornament: number[] = [], muzzle: number[] = [];
-  for (let i=0; i<rest.length; i+=2) {
-    const x = rest[i]+26, y = rest[i+1]+31;
-    if (((x-96)/36)**2 + ((y-237)/17)**2 < 1) toes.push(i);
-    if (((x-96)/54)**2 + ((y-295)/43)**2 < 1) ornament.push(i);
-    if (x>190 && x<225 && y>194 && y<225) muzzle.push(i);
+  const nose: number[] = [];
+  for (let i = 0; i < rest.length; i += 2) {
+    if (rest[i] > 176 && rest[i] < 198 && rest[i + 1] > 149 && rest[i + 1] < 164) nose.push(i);
   }
-  expect(toes.length).toBeGreaterThan(30);
-  expect(ornament.length).toBeGreaterThan(100);
+  expect(nose.length).toBeGreaterThan(10);
   for (const age of [170, 520, 1750]) {
     cat.update(0, false, 'interrupted', age);
-    for (const i of [...toes,...ornament]) {
-      expect(vertices[i]).toBe(rest[i]);
-      expect(vertices[i+1]).toBe(rest[i+1]);
+    expect(transforms()).toEqual(start);
+    const anchor = nose[0];
+    for (const i of nose.slice(1)) {
+      const length = Math.hypot(rest[i] - rest[anchor], rest[i + 1] - rest[anchor + 1]);
+      expect(Math.hypot(vertices[i] - vertices[anchor], vertices[i + 1] - vertices[anchor + 1])).toBeCloseTo(length, 3);
     }
-    const anchor = muzzle[0];
-    for (const i of muzzle.slice(1)) {
-      const length = Math.hypot(rest[i]-rest[anchor], rest[i+1]-rest[anchor+1]);
-      expect(Math.hypot(vertices[i]-vertices[anchor], vertices[i+1]-vertices[anchor+1])).toBeCloseTo(length,3);
-    }
-    expect(Math.abs(vertices[anchor+1]-rest[anchor+1])).toBeGreaterThan(5);
+    expect(Math.abs(vertices[anchor + 1] - rest[anchor + 1])).toBeGreaterThan(4);
   }
+});
+
+test('pocket draws the rigid sphere and holding toes toward the belly and returns both', () => {
+  const { cat } = fixture();
+  const ball = cat.root.getChildByLabel('campaign-cat-bauble', true)!;
+  const paw = cat.root.getChildByLabel('campaign-cat-holding-paw', true)!;
+  const start = [ball.x, paw.x];
+  cat.restart('pocket');
+  cat.update(100, false, 'quiet');
+  expect([ball.x, paw.x]).toEqual(start);
+  for (let i = 0; i < 7; i++) cat.update(100, false, 'quiet');
+  expect([ball.x - start[0], paw.x - start[1]]).toEqual([52, 52]);
+  expect(ball.scale.x).toBe(1);
+  expect(ball.scale.y).toBe(1);
+  cat.interruptIdle(false);
+  cat.update(100, false, 'quiet');
+  cat.update(50, false, 'quiet');
+  expect([ball.x, paw.x]).toEqual(start);
+  expect(cat.root.visible).toBe(true);
+});
+
+test('all three placements reach distinct targets above the resting paw on a fixed stage', () => {
+  const { cat } = fixture();
+  const arm = cat.root.getChildByLabel('campaign-cat-reaching-arm', true) as Mesh;
+  const vertices = arm.geometry.getBuffer('aPosition').data;
+  const backing = cat.root.getChildAt(0);
+  const rest = Float32Array.from(vertices);
+  let nearest = 0;
+  for (let i = 0; i < rest.length; i += 2) {
+    if (Math.hypot(rest[i] - 155, rest[i + 1] - 290) <
+        Math.hypot(rest[nearest] - 155, rest[nearest + 1] - 290)) nearest = i;
+  }
+  const wrist = (column: number) => {
+    cat.react('pounce', column);
+    cat.update(0, true, 'resolving');
+    expect(cat.root.visible && backing.visible).toBe(true);
+    expect([backing.x, backing.y, backing.rotation]).toEqual([0, 0, 0]);
+    expect(vertices[nearest + 1]).toBeLessThan(rest[nearest + 1] - 24);
+    return vertices[nearest];
+  };
+  expect(wrist(0)).toBeLessThan(rest[nearest] - 35);
+  expect(Math.abs(wrist(3) - rest[nearest])).toBeLessThan(9);
+  expect(wrist(5)).toBeGreaterThan(rest[nearest] + 52);
 });
 
 test('overlapping reactions preserve the displayed pose at the handoff', () => {
@@ -196,5 +236,6 @@ test('the natural blink covers both eyes without changing the facial geometry', 
   expect(cat.sprite.geometry.getBuffer('aPosition').data).toEqual(rest);
   cat.update(100, false, 'quiet');
   cat.update(100, false, 'quiet');
-  expect(cat.root.visible).toBe(false);
+  expect(cat.sprite.visible).toBe(false);
+  expect(cat.root.visible).toBe(true);
 });

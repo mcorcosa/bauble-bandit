@@ -26,7 +26,7 @@ test.each([
   { level: 77, route: [row(3, 1)], count: 8 },
   { level: 3, route: [column(2, 2)], count: 5 },
   { level: 19, route: [row(4, 3), row(5, 3)], count: 3 },
-] as const)('L$level sends sparks to exactly its $count occupied neighbors without landing paint', ({ level, route, count }) => {
+] as const)('L$level sends sparks and local contact particles to exactly its $count occupied neighbors', ({ level, route, count }) => {
     const { board, event } = playBell(level, route);
     const strike = planBoosterStrike(board, event, false)!;
     const [beat] = strike.beats;
@@ -54,7 +54,14 @@ test.each([
     effects.update({ board, boosterStrike: { strike, age: strike.revealMs + 16 } }, false);
     expect(lines).not.toHaveBeenCalled();
     expect(arcs).not.toHaveBeenCalled();
-    expect(circles).not.toHaveBeenCalled();
+    expect(circles).toHaveBeenCalledTimes(count * 7);
+    for (const [index, target] of beat.targets.entries()) {
+      const particles = circles.mock.calls.slice(index * 7, index * 7 + 7);
+      const centroid = (axis: 0 | 1) => particles.reduce((total, dot) => total + dot[axis], 0) / particles.length;
+      expect(centroid(0)).toBeCloseTo((target.cell.column + .5) * 60, 0);
+      expect(centroid(1)).toBeCloseTo((target.cell.row + .5) * 60, 0);
+    }
+    effects.update({ board, boosterStrike: { strike, age: strike.revealMs + 89 } }, false);
     expect(effects.root.context.instructions).toHaveLength(0);
     effects.root.destroy();
   },
@@ -152,7 +159,7 @@ test('reduced motion holds only the native-color Bell at a stationary enlarged p
   expect(hold.every(tile => tile.rotation === 0)).toBe(true);
   expect(lines).not.toHaveBeenCalled();
   expect(arcs).not.toHaveBeenCalled();
-  expect(effects.root.context.instructions).toHaveLength(0);
+  expect(effects.root.context.instructions).toHaveLength(8 * 4);
   effects.root.destroy();
 });
 
@@ -165,7 +172,7 @@ test('a Bell hands off to the struck Cross Key and draws its own four-arm cue be
   const effects = new BoosterEffects();
   const lines = vi.spyOn(effects.root, 'lineTo');
   effects.update({ board, boosterStrike: { strike, age: next.startMs + next.windupMs + 24 } }, false);
-  expect(lines).toHaveBeenCalledTimes(4 * 3);
+  expect(lines).toHaveBeenCalledTimes(4 * 4);
   expect(effects.root.visible).toBe(true);
   effects.update({ board, transition: { event, after: applyEvent(board, event), progress: 0, boosterStrikeImpact: true } }, false);
   expect(effects.root.visible).toBe(false);

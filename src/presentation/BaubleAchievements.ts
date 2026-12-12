@@ -1,14 +1,18 @@
-import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent, type FederatedWheelEvent } from 'pixi.js';
+import { coinAmount, describeAmount, spokenCoins, walletCoin } from './BaubleCurrency';
+import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
 import type { CampaignAchievementView } from '../application/CampaignBoot';
 import type { CampaignAchievementBookEntry } from '../application/CampaignProgress';
 import { baubleAchievementIcon } from './BaubleAchievementIcon';
+import { RewardCoinSparks } from './BaubleCampaignResult';
 import { BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
 import { LOGICAL_SCREEN } from './layout';
+import { BaublePopup } from './BaublePopup';
+import { BaublePopupScroll } from './BaublePopupScroll';
 
 const PAPER = 0xfff8e9, EDGE = 0xd8bc90, GOLD = 0x86551b;
-const LIST_TOP = 158, LIST_HEIGHT = 499;
 const COLUMNS = 2, COLUMN_STEP = 176, ROW_STEP = 166, CARD_WIDTH = 169;
+const LIST_TOP = 112, VISIBLE_ROWS = 3, LIST_HEIGHT = ROW_STEP * VISIBLE_ROWS;
 const COMPLETE_EDGE = 0x80a888, COMPLETE_PAPER = 0xe9f3df, CHECK_GREEN = 0x247449;
 const rank = (entry: CampaignAchievementBookEntry) => entry.claimed ? 1 : entry.earned ? 0 : 2;
 function compareEntries(a: CampaignAchievementBookEntry, b: CampaignAchievementBookEntry): number {
@@ -18,15 +22,8 @@ const number = new Intl.NumberFormat('en');
 type ClaimOrigin = { id: string; coins: number; x: number; y: number };
 type FlyingCoin = { glyph: Container; shine: Graphics; x: number; y: number; bend: number; elapsed: number; value: number };
 
-function walletCoin(): Graphics {
-  return new Graphics({ label: 'wallet-coin', eventMode: 'none' })
-    .circle(0, .6, 8).fill(0xc38331)
-    .circle(0, -.5, 7.6).fill(0xffdb7d).stroke({ color: 0xbb7a2c, width: 1 })
-    .circle(0, -.5, 5.5).stroke({ color: 0xd89538, width: .9 })
-    .poly([0,-4.5, 1.4,-1.7, 4,-.5, 1.4,.8, 0,3.5, -1.4,.8, -4,-.5, -1.4,-1.7]).fill(0xb77b2d);
-}
-
-function appendWalletCoin(caption: Text): void {
+function appendWalletCoin(caption: Text, description?: string): void {
+  if (description) describeAmount(caption, description);
   const coin = walletCoin();
   const gap = 5;
   caption.x -= (16 + gap) * caption.anchor.x;
@@ -47,25 +44,22 @@ function medal(x: number, y: number, size: number): Graphics {
   return art;
 }
 
-/** A sibling of the current route, so the board and any shop or Wardrobe preview remain mounted. */
+/** The current campaign route remains mounted beneath the book. */
 export class BaubleAchievements {
   readonly root = new Container({ label: 'campaign-achievements' });
 
-  private viewport!: Container;
-  private cards!: Container;
-  private thumb!: Graphics;
+  private popup?: BaublePopup;
+  private scroll?: BaublePopupScroll;
+  private unclaimed!: Text;
+  private category!: Text;
   private rows: readonly CampaignAchievementBookEntry[] = [];
   private filter = 'All';
-  private scrollY = 0;
   private firstVisible = -1;
-  private drag?: { pointer: number; x: number; y: number; offset: number };
-  private dragged = false;
   private book?: Extract<CampaignAchievementView, { kind: 'book' }>;
   private claimOrigin?: ClaimOrigin;
   private collectionLayer!: Container;
+  private readonly collectionSparks?: RewardCoinSparks;
   private readonly flights: FlyingCoin[] = [];
-  private wallet!: Container;
-  private balanceText!: Text;
   private bounceLeft = 0;
   private toast?: { root: Container; tick: Graphics; finished: () => void; clock: { elapsed: number } };
 
@@ -95,12 +89,20 @@ export class BaubleAchievements {
         this.unlockToast(view.toast, x, y);
       }
     } else {
-      this.root.eventMode = 'static';
-      this.root.hitArea = new Rectangle(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height);
-      this.viewport = new Container({ label: 'achievement-scroll', eventMode: 'static' });
-      this.cards = new Container();
-      this.thumb = new Graphics({ eventMode: 'none' });
-      this.collectionLayer = new Container({ label: 'achievement-coin-flight', eventMode: 'none' });
+      this.popup = new BaublePopup(this.root, 'Achievements', this.resolution(), 'achievement-balance', () => this.book?.close());
+      this.unclaimed = this.text(this.root, '', 24, 43, 12, GOLD);
+      this.root.addChild(new Graphics().roundRect(24, 58, 339, 50, 16).fill(0xf5dfb9));
+      const previous = this.button(this.root, '‹', 24, 58, 54, 50, () => this.turnFilter(-1));
+      const next = this.button(this.root, '›', 309, 58, 54, 50, () => this.turnFilter(1));
+      previous.accessibleTitle = 'Previous category';
+      next.accessibleTitle = 'Next category';
+      this.category = this.text(this.root, '', 194, 83, 19, BANDIT_INK, 219, true, true);
+      this.category.anchor.set(.5);
+      this.scroll = new BaublePopupScroll(this.root, {
+        label: 'achievement', x: 20, y: LIST_TOP, width: 350, rowHeight: ROW_STEP, visibleRows: VISIBLE_ROWS,
+      }, this.reducedMotion, first => this.showRows(first));
+      if (!this.reducedMotion) this.collectionSparks = this.root.addChild(new RewardCoinSparks());
+      this.collectionLayer = this.root.addChild(new Container({ label: 'achievement-coin-flight', eventMode: 'none' }));
       this.updateBook(view);
       globalThis.addEventListener?.('keydown', this.keyDown);
       this.root.once('destroyed', () => globalThis.removeEventListener?.('keydown', this.keyDown));
@@ -117,7 +119,7 @@ export class BaubleAchievements {
     return parent.addChild(text);
   }
 
-  private button(parent: Container, title: string, x: number, y: number, width: number, height: number, act?: () => void,
+  private button(parent: Container, title: string, x: number, y: number, width: number, height: number, act?: (event: FederatedPointerEvent) => void,
     primary = false, size = 17, radius = 14): Container {
     const button = parent.addChild(new Container({ label: 'control:' + title, eventMode: act ? 'static' : 'none' }));
     button.position.set(x, y);
@@ -159,6 +161,8 @@ export class BaubleAchievements {
   }
 
   update(ms: number): void {
+    this.scroll?.update(ms);
+    this.collectionSparks?.advance(ms);
     if (this.flights.length || this.bounceLeft > 0) this.advanceCollection(ms);
     const toast = this.toast;
     if (!toast) return;
@@ -192,16 +196,20 @@ export class BaubleAchievements {
   }
 
   private advanceCollection(ms: number): void {
+    const wallet = this.popup!.wallet;
     this.bounceLeft = Math.max(0, this.bounceLeft - ms);
     let arrived = false;
     for (let i = this.flights.length - 1; i >= 0; i--) {
       const flight = this.flights[i];
+      const before = flight.elapsed;
       flight.elapsed += ms;
       if (flight.elapsed < 0) continue;
       if (flight.elapsed >= 510) {
         this.flights.splice(i, 1);
         flight.glyph.destroy({children:true});
         this.bounceLeft = Math.max(this.bounceLeft, 165 - (flight.elapsed - 510));
+        if (flight.elapsed < 610) this.collectionSparks?.contact(wallet.x, wallet.y,
+          wallet.x - flight.x - 4 * flight.bend, wallet.y - flight.y + 112);
         arrived = true;
         continue;
       }
@@ -209,131 +217,79 @@ export class BaubleAchievements {
       const t = progress * (.55 + .45 * progress);
       const arc = 4 * t * (1 - t);
       flight.glyph.visible = true;
-      flight.glyph.position.set(flight.x + (this.wallet.x - flight.x) * t + flight.bend * arc,
-        flight.y + (this.wallet.y - flight.y) * t - 28 * arc);
+      flight.glyph.position.set(flight.x + (wallet.x - flight.x) * t + flight.bend * arc,
+        flight.y + (wallet.y - flight.y) * t - 28 * arc);
       flight.glyph.scale.set(1 + .26 * arc - .12 * t);
       flight.shine.alpha = .25 + .75 * arc;
+      this.collectionSparks?.shed(flight.glyph.x, flight.glyph.y, wallet.x - flight.x + 4 * (1 - 2 * t) * flight.bend,
+        wallet.y - flight.y - 112 * (1 - 2 * t), before, flight.elapsed);
     }
     if (arrived) this.refreshBalance();
-    this.wallet.scale.set(1 + .12 * Math.sin(Math.PI * this.bounceLeft / 165));
+    wallet.scale.set(1 + .12 * Math.sin(Math.PI * this.bounceLeft / 165));
   }
 
   private refreshBalance(): void {
     const travelling = this.flights.reduce((sum, flight) => sum + flight.value, 0);
-    this.balanceText.text = number.format(Math.max(0, this.book!.balance - travelling));
+    const displayed = Math.max(0, this.book!.balance - travelling);
+    this.popup!.setBalance(displayed);
   }
 
-  updateBook(book: Extract<CampaignAchievementView, {kind: 'book'}>): void {
-    this.collectionLayer.removeFromParent();
+  updateBook(book: Extract<CampaignAchievementView, {kind: 'book'}>, resetScroll = false): void {
     if (this.claimOrigin && book.collectedId === this.claimOrigin.id && !this.reducedMotion) {
       this.startCollection(this.claimOrigin);
     } else if (this.book && book.balance !== this.book.balance) {
       // Reconcile an external wallet change immediately, including any older flights.
       for (const flight of this.flights.splice(0)) flight.glyph.destroy({children:true});
+      this.collectionSparks?.clear();
       this.bounceLeft = 0;
     }
     if (!book.saving) this.claimOrigin = undefined;
     this.book = book;
-    this.viewport.removeFromParent();
-    this.cards.removeFromParent();
-    this.thumb.removeFromParent();
-    this.viewport.mask = null;
-    this.viewport.removeAllListeners();
-    for (const child of this.root.removeChildren()) child.destroy({children:true});
-    this.root.addChild(new Graphics().rect(0,0,390,680).fill({color:0x113c36,alpha:.78})
-      .roundRect(8,10,374,660,23).fill(0xffefd7).stroke({color:EDGE,width:1.5}));
-    this.text(this.root, 'Achievements', 23, 24, 27, BANDIT_INK, 242, false, true);
-    const count = book.entries.filter(entry => entry.earned && !entry.claimed).length;
-    const countLabel = this.text(this.root, `${count} unclaimed  ·`, 24, 61, 16, GOLD, 180);
-    this.wallet = this.root.addChild(new Container({ label:'achievement-balance', eventMode:'none' }));
-    this.balanceText = this.text(this.wallet, number.format(book.balance), -13, 0, 16, GOLD);
-    this.balanceText.anchor.set(1,.5);
-    this.wallet.position.set(countLabel.x + countLabel.width + 6 + this.balanceText.width + 13, countLabel.y + countLabel.height / 2);
-    this.wallet.addChild(walletCoin());
+    this.popup!.setCloseEnabled(!book.saving);
     this.refreshBalance();
-    this.button(this.root, 'Close', 282, 24, 79, 54, book.saving ? undefined : book.close);
-    this.root.addChild(new Graphics().roundRect(24,93,339,54,18).fill(0xf5dfb9));
-    const previous = this.button(this.root, '‹', 24, 93, 54, 54, () => this.turnFilter(-1));
-    const next = this.button(this.root, '›', 309, 93, 54, 54, () => this.turnFilter(1));
-    previous.accessibleTitle = 'Previous category';
-    next.accessibleTitle = 'Next category';
-    this.text(this.root, this.filter, 194, 120, 19, BANDIT_INK, 219, true, true).anchor.set(.5);
+    const count = book.entries.filter(entry => entry.earned && !entry.claimed).length;
+    this.unclaimed.text = count + ' unclaimed';
+    this.category.text = this.filter;
     this.rows = book.entries.filter(entry => this.filter === 'All' || entry.category === this.filter).sort(compareEntries);
-    this.viewport.position.set(20, LIST_TOP);
-    this.viewport.hitArea = new Rectangle(0, 0, 350, LIST_HEIGHT);
-    this.root.addChild(this.viewport);
-    this.viewport.addChild(this.cards);
-    const clip = this.root.addChild(new Graphics().rect(20,LIST_TOP,350,LIST_HEIGHT).fill(0xffffff));
-    this.viewport.mask = clip;
-    this.root.addChild(this.thumb);
-    this.root.addChild(this.collectionLayer);
-    this.viewport.on('wheel', (event: FederatedWheelEvent) => {
-      const units = event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? LIST_HEIGHT : 1 / this.root.scale.y;
-      this.scrollTo(this.scrollY + event.deltaY * units);
-    });
-    this.viewport.on('pointerdowncapture', (event: FederatedPointerEvent) => {
-      const p = this.viewport.toLocal(event.global);
-      this.dragged = false;
-      this.drag = {pointer:event.pointerId, x:p.x, y:p.y, offset:this.scrollY};
-    });
-    this.viewport.on('globalpointermove', (event: FederatedPointerEvent) => {
-      const drag = this.drag;
-      if (!drag || drag.pointer !== event.pointerId) return;
-      const p = this.viewport.toLocal(event.global);
-      if (Math.hypot(p.y - drag.y, p.x - drag.x) > 5) this.dragged = true;
-      if (this.dragged) this.scrollTo(drag.offset + drag.y - p.y);
-    });
-    const release = (event: FederatedPointerEvent) => { if (this.drag?.pointer === event.pointerId) this.drag = undefined; };
-    this.viewport.on('pointerup', release).on('pointerupoutside', release).on('pointercancel', release);
     this.firstVisible = -1;
-    this.scrollTo(this.scrollY);
+    for (const card of this.scroll!.content.removeChildren()) card.destroy({ children: true });
+    this.scroll!.setRows(Math.ceil(this.rows.length / COLUMNS), resetScroll);
   }
 
   private turnFilter(step: number): void {
     const filters = ['All', ...new Set(this.book!.entries.map(entry => entry.category))];
     this.filter = filters[(filters.indexOf(this.filter) + step + filters.length) % filters.length];
-    this.scrollY = 0;
-    this.updateBook(this.book!);
+    this.updateBook(this.book!, true);
   }
 
   private readonly keyDown = (event: KeyboardEvent): void => {
     if (event.ctrlKey || event.metaKey || event.altKey || !this.book) return;
-    switch (event.key) {
-      case 'ArrowDown': this.scrollTo(this.scrollY + 45); break;
-      case 'ArrowUp': this.scrollTo(this.scrollY - 45); break;
-      case 'PageDown': this.scrollTo(this.scrollY + LIST_HEIGHT - 30); break;
-      case 'PageUp': this.scrollTo(this.scrollY - LIST_HEIGHT + 30); break;
-      case 'Home': this.scrollTo(0); break;
-      case 'End': this.scrollTo(Infinity); break;
-      case 'ArrowLeft': this.turnFilter(-1); break;
-      case 'ArrowRight': this.turnFilter(1); break;
-      case 'Escape': this.book.close(); break;
-      default: return;
-    }
+    if (event.key === 'ArrowLeft') this.turnFilter(-1);
+    else if (event.key === 'ArrowRight') this.turnFilter(1);
+    else if (!this.scroll!.handleKey(event.key)) return;
     event.preventDefault();
   };
 
-  private scrollTo(offset: number): void {
-    const height = Math.max(LIST_HEIGHT, Math.ceil(this.rows.length / COLUMNS) * ROW_STEP - 8);
-    this.scrollY = Math.max(0, Math.min(height - LIST_HEIGHT, offset));
-    const first = Math.floor(this.scrollY / ROW_STEP) * COLUMNS;
-    this.cards.y = -this.scrollY;
+  private showRows(firstRow: number): void {
+    const first = firstRow * COLUMNS;
+    const cards = this.scroll!.content;
     if (first !== this.firstVisible) {
+      const previous = Math.max(0, this.firstVisible);
+      const previousEnd = previous + cards.children.length;
+      const end = Math.min(this.rows.length, first + (VISIBLE_ROWS + 1) * COLUMNS);
+      for (let i = previousEnd - 1; i >= previous; i--) {
+        if (i < first || i >= end) cards.children[i - previous].destroy({children:true});
+      }
+      for (let i = first; i < end; i++) {
+        if (i >= previous && i < previousEnd) continue;
+        this.card(this.rows[i], i % COLUMNS * COLUMN_STEP, Math.floor(i / COLUMNS) * ROW_STEP, i - first);
+      }
       this.firstVisible = first;
-      for (const child of this.cards.removeChildren()) child.destroy({children:true});
-      const end = Math.min(this.rows.length, first + (Math.ceil(LIST_HEIGHT / ROW_STEP) + 1) * COLUMNS);
-      for (let i = first; i < end; i++) this.card(this.rows[i], i % COLUMNS * COLUMN_STEP, Math.floor(i / COLUMNS) * ROW_STEP);
-    }
-    this.thumb.clear();
-    if (height > LIST_HEIGHT) {
-      const length = Math.max(24, LIST_HEIGHT * LIST_HEIGHT / height);
-      this.thumb.roundRect(372, LIST_TOP, 3, LIST_HEIGHT, 1.5).fill(0xe4ccaa)
-        .roundRect(372, LIST_TOP + (LIST_HEIGHT - length) * this.scrollY / (height - LIST_HEIGHT), 3, length, 1.5).fill(0x937956);
     }
   }
 
-  private card(entry: CampaignAchievementBookEntry, x: number, y: number): void {
-    const row = this.cards.addChild(new Container({ label: 'achievement:' + entry.id }));
+  private card(entry: CampaignAchievementBookEntry, x: number, y: number, index: number): void {
+    const row = this.scroll!.content.addChildAt(new Container({ label: 'achievement:' + entry.id }), index);
     row.position.set(x,y);
     row.addChild(new Graphics().roundRect(1,1,CARD_WIDTH,ROW_STEP-9,14)
       .fill(entry.earned ? COMPLETE_PAPER : PAPER).stroke({color:entry.earned ? COMPLETE_EDGE : EDGE,width:1.2}));
@@ -346,7 +302,7 @@ export class BaubleAchievements {
       const meter = row.addChild(new Graphics({label: 'achievement-progress'}).roundRect(11,119,148,5,2.5).fill(0xe1d6c6));
       if (ratio > 0) meter.roundRect(11,119,Math.max(4,148 * ratio),5,2.5).fill(BANDIT_TEAL);
       this.text(row, `${number.format(entry.progress)} / ${number.format(entry.target)}`, 11, 130, 14);
-      appendWalletCoin(this.text(row, number.format(entry.coins), 139, 129, 15, GOLD, 45, true, true));
+      appendWalletCoin(this.text(row, coinAmount(entry.coins), 139, 129, 15, GOLD, 45, true, true), `${entry.title} reward, ${spokenCoins(entry.coins)}`);
       return;
     }
 
@@ -355,7 +311,7 @@ export class BaubleAchievements {
       .moveTo(17,132).lineTo(21,136).lineTo(28,128).stroke({width:2.6,color:PAPER,cap:'round',join:'round'}));
     if (entry.claimed) {
       this.text(row, 'Claimed', 39, 121, 16, CHECK_GREEN, 69, false, true);
-      appendWalletCoin(this.text(row, number.format(entry.coins), 139, 121, 16, GOLD, 43, true, true));
+      appendWalletCoin(this.text(row, coinAmount(entry.coins), 139, 121, 16, GOLD, 43, true, true), `Claimed ${spokenCoins(entry.coins)} for ${entry.title}`);
       return;
     }
 
@@ -363,9 +319,9 @@ export class BaubleAchievements {
     const failed = book.failed === entry.id;
     const saving = book.saving === entry.id;
     const enabled = !book.saving && (!book.failed || failed);
-    const button = this.button(row, saving ? `Saving · ${entry.coins}` : failed ? 'Retry claim' : `Claim ${entry.coins}`,
-      40, 110, 120, 43, enabled ? () => {
-        if (this.dragged) return;
+    const button = this.button(row, saving ? `Saving · ${coinAmount(entry.coins)}` : failed ? 'Retry claim' : `Claim ${coinAmount(entry.coins)}`,
+      40, 110, 120, 43, enabled ? event => {
+        if (!this.scroll!.acceptsTap(event)) return;
         const coin = button.getChildByLabel('wallet-coin');
         const origin = coin ? this.root.toLocal({x:0,y:0}, coin) : this.root.toLocal({x:60,y:21.5}, button);
         this.claimOrigin = {id:entry.id, coins:entry.coins, x:origin.x, y:Math.max(LIST_TOP, Math.min(LIST_TOP + LIST_HEIGHT, origin.y))};
@@ -373,11 +329,15 @@ export class BaubleAchievements {
       } : undefined, true, 16);
     button.label = 'claim:' + entry.id;
     button.hitArea = new Rectangle(0, -6, 120, 54);
-    button.accessibleTitle = `${failed ? 'Retry' : 'Claim'} ${entry.coins} coins for ${entry.title}`;
+    const action = saving ? 'Saving' : failed ? 'Save failed. Retry claim of' : 'Claim';
+    const description = `${action} ${spokenCoins(entry.coins)} for ${entry.title}`;
+    if (!enabled) describeAmount(button, description);
+    else button.accessibleHint = description;
+    button.accessibleTitle = description;
     const caption = button.getChildByLabel('button-caption') as Text;
     if (failed) {
       caption.y = 12;
-      appendWalletCoin(this.text(button, `Save failed · ${entry.coins}`, 60, 23, 12, PAPER, 113, true));
+      appendWalletCoin(this.text(button, `Save failed · ${coinAmount(entry.coins)}`, 60, 23, 12, PAPER, 113, true));
     } else {
       appendWalletCoin(caption);
     }

@@ -18,7 +18,8 @@ export const BANDIT_LAYOUT = {
 } as const;
 
 export const BANDIT_CAMPAIGN_LAYOUT = {
-  board: { ...BANDIT_LAYOUT.board, y: 210 },
-  statusY: 574,
-  controlsY: 608,
+  board: { x: 2, y: 204, width: 386, height: 386 },
+  cueY: 584,
+  statusY: 590,
+  controlsY: 626,
 } as const;

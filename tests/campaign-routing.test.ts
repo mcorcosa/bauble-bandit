@@ -13,6 +13,40 @@ import preExtension from './domain/campaign-pre-extension-level-100.json';
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
 
+test('locked booster callbacks leave the board usable without notices or writes', async () => {
+  const f = fixture();
+  await f.boot.run();
+  const view = f.board();
+  const controls = view.controls();
+  const state = view.playback.state;
+  f.store.commit.mockClear();
+  for (const kind of ['bomb', 'crossburst', 'color-sweep'] as const) view.selectBooster(kind);
+  expect(view.controls()).toEqual(controls);
+  expect(view.playback.state).toBe(state);
+  expect(f.store.commit).not.toHaveBeenCalled();
+  await swipe(view, replays[0].moves[0] as Shift);
+  await vi.waitFor(() => expect(f.store.commit).toHaveBeenCalledOnce());
+});
+
+test.each([
+  ['bomb', 3, 100], ['crossburst', 6, 150], ['color-sweep', 8, 200],
+] as const)('%s buys once at its first unlocked level', async (kind, level, price) => {
+  const state = createCampaignAttempt(level);
+  const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: level - 1, revision: 100,
+    levelDefinitionVersion: campaignAttemptRevision(state), bonusCoins: 1000,
+    attempt: { id: 100, state, shifts: [] } }));
+  await f.boot.run();
+  if (f.shell.campaignMenu.mock.lastCall) f.shell.campaignMenu.mock.lastCall[1]();
+  const view = f.board();
+  const balance = view.controls().coinBalance;
+  view.selectBooster(kind);
+  view.selectBooster(kind);
+  await vi.waitFor(() => expect(f.board().arrivingPlacement?.kind).toBe(kind));
+  expect(f.board().controls().coinBalance).toBe(balance - price);
+  expect(f.board().playback.state.movesRemaining).toBe(state.movesRemaining);
+  expect(f.store.commit).toHaveBeenCalledOnce();
+});
+
 const legacySaveDefaults = { version: 2, levelDefinitionVersion: 1, attemptCosmeticWrites: 0,
   wardrobe: { bowTieOwned: false, bowTieEquipped: false } };
 const wornBowSave = { purchases: [{ id: 'red-bow-tie', paid: 100 }], equipped: { neck: 'red-bow-tie' } };
@@ -461,7 +495,7 @@ test('opens the awarded Wardrobe from the settled L5 clear and preserves menu, c
   const [wardrobeSession, back] = f.shell.campaignWardrobe.mock.lastCall!;
   const wonAttempt = (await f.store.read()).attempt;
   expect((await wardrobeSession.buyBowTie()).status).toBe('saved');
-  expect((await wardrobeSession.setBowTieEquipped(true)).status).toBe('saved');
+  expect(wardrobeSession.snapshot.progress.wardrobe.equipped.neck).toBe('red-bow-tie');
   back();
   expect(f.board().playback.state).toEqual(wonAttempt?.state);
   expect(f.board().controls().clearReward).toEqual({ coins: 41, fresh: false });

@@ -17,15 +17,15 @@ export const CAT_GESTURE_CLIPS = {
     reducedFrame: 6,
   },
   'pounce-left': {
-    durations: [18, 30, 42, 34, 260, 45, 80, 45, 45, 45, 42, 25],
+    durations: [55, 50, 70, 95, 220, 85, 90, 90, 55, 55, 40, 35],
     reducedFrame: 4,
   },
   'pounce': {
-    durations: [18, 30, 42, 34, 260, 45, 80, 45, 45, 45, 42, 25],
+    durations: [55, 50, 70, 95, 220, 85, 90, 90, 55, 55, 40, 35],
     reducedFrame: 4,
   },
   'pounce-right': {
-    durations: [18, 30, 42, 34, 260, 45, 80, 45, 45, 45, 42, 25],
+    durations: [55, 50, 70, 95, 220, 85, 90, 90, 55, 55, 40, 35],
     reducedFrame: 4,
   },
   'clamp': {

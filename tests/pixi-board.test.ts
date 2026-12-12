@@ -5,6 +5,7 @@ import { PlaySession } from '../src/application/PlaySession';
 import { PixiBoard } from '../src/presentation/PixiBoard';
 import { PENGUIN_TEXTURES } from '../src/presentation/PolarArt';
 import { DEFAULT_COLORS } from '../src/domain';
+import { BANDIT_CAMPAIGN_LAYOUT } from '../src/presentation/BaubleBanditLayout';
 
 it('maps all nine semantic IDs explicitly to distinct penguin textures without a color fallback', () => {
   expect(PENGUIN_TEXTURES).toEqual({
@@ -59,6 +60,28 @@ it('removes the exact ticker callback and all pointer listeners when leaving a b
   expect(parent.children).toHaveLength(1);
   expect(parent.children[0].listenerCount('pointerdown')).toBe(1);
   next.destroy();
+});
+
+it('keeps enlarged campaign input and wrapped copies in the same board coordinates', () => {
+  const ticker = { add: vi.fn(), remove: vi.fn() };
+  const parent = new Container();
+  parent.scale.set(320 / 390);
+  const session = new PlaySession();
+  const board = new PixiBoard({ ticker } as unknown as Application, parent, session,
+    undefined, undefined, undefined, BANDIT_CAMPAIGN_LAYOUT.board);
+  const root = parent.getChildByLabel('board-input')!;
+  expect(root.scale.x).toBeCloseTo(386 / 360);
+  const event = (x: number, y: number) => ({ pointerId: 7, global: root.toGlobal({ x, y }) } as FederatedPointerEvent);
+  root.emit('pointerdown', event(330, 330));
+  root.emit('globalpointermove', event(330, 390));
+  expect(session.frame.preview?.shift).toEqual({ axis: 'column', index: 5, offset: 1 });
+  expect(session.frame.preview?.offset).toBeCloseTo(1);
+  const tick = ticker.add.mock.calls[0][0] as (t: Ticker) => void;
+  tick({ deltaMS: 16 } as Ticker);
+  const copies = root.getChildByLabel('tile-pool')!.children.filter(c => c.visible && c.label === session.state.board.cells[35]);
+  expect(copies).toHaveLength(2);
+  expect(Math.abs(copies[0].y - copies[1].y)).toBe(360);
+  board.destroy();
 });
 
 it('assigns a distinct stencil graphic to every simultaneous board clipping pass', () => {

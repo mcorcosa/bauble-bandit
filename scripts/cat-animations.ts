@@ -4,29 +4,45 @@ import { CampaignCatGestures } from '../src/presentation/CampaignCatGestures';
 import { BaubleCampaignResultCat, loadCampaignResultPortraits, RESULT_CAT_DURATION } from '../src/presentation/BaubleCampaignResultCat';
 import { CaughtLightsWin, type TreeLightArt } from '../src/presentation/CaughtLightsWin';
 import { CAMPAIGN_WIN_HOLD_MS } from '../src/presentation/campaignWinTiming';
-import { CAT_GESTURE_ART } from '../src/presentation/catGestureFrames';
+import { CAT_GESTURE_ART, CAT_GESTURE_CLIPS } from '../src/presentation/catGestureFrames';
 import type { CatTake, PortraitArt } from '../src/presentation/CatPortrait';
+import { createWardrobeAttachments, loadWardrobeAccessoryArt } from '../src/presentation/BaubleWardrobeAccessories';
+import { WARDROBE_CATALOG, WARDROBE_SLOTS, wardrobeItem, type WardrobeLoadout } from '../src/application/CampaignWardrobeCatalog';
 
-type Selection = CatTake | 'blink' | 'win' | 'loss';
+type Selection = CatTake | 'blink' | 'win' | 'loss' | 'milestone';
 const groups = {
   'Quiet moments': { blink: 'Blink', pocket: 'Pocket the bauble', bulb: 'Watch the tail bulb', doze: 'Doze off' },
   'Board reactions': { 'pounce-left': 'Pounce left', pounce: 'Pounce center', 'pounce-right': 'Pounce right',
-    clamp: 'Clamp the bauble', innocent: 'Proud board win' },
+    clamp: 'Clamp the bauble', innocent: 'Proud board win', milestone: 'Milestone board win' },
   'Result portraits': { win: 'Win portrait', loss: 'Loss portrait' },
 } as const;
 const labels = { ...groups['Quiet moments'], ...groups['Board reactions'], ...groups['Result portraits'] } satisfies Record<Selection, string>;
 const width = 528, height = 390;
+
+function durationOf(take: Selection, reduced: boolean) {
+  if (take === 'win' || take === 'loss') return reduced ? 0 : RESULT_CAT_DURATION[take];
+  if (take === 'innocent' || take === 'milestone') return CAMPAIGN_WIN_HOLD_MS;
+  // The natural blink and reduced reaction hold are timed inside CampaignCatGestures.
+  if (reduced) return take in groups['Quiet moments'] ? 0 : 420;
+  if (take === 'blink') return 310;
+  return CAT_GESTURE_CLIPS[take].durations.reduce((sum, duration) => sum + duration, 0);
+}
 
 /** A close-up of the production stage. The camera moves, the portrait registration stays fixed. */
 export class CatAnimationPreview {
   readonly root = new Container();
   private readonly board = this.root.addChild(new Container());
   private readonly gestures: CampaignCatGestures;
+  private readonly worn = createWardrobeAttachments('campaign', {});
+  private equipped: WardrobeLoadout = {};
   private tree?: CaughtLightsWin;
   private portrait?: BaubleCampaignResultCat;
   private take: Selection = 'blink';
   private reduced = false;
   private age = 0;
+  private settleAt = Infinity;
+  get time() { return this.age; }
+  get duration() { return durationOf(this.take, this.reduced); }
 
   constructor(background: Container, art: PortraitArt, private readonly lights: TreeLightArt,
     private readonly results: Record<'win' | 'loss', Texture>) {
@@ -36,48 +52,71 @@ export class CatAnimationPreview {
     this.gestures = new CampaignCatGestures(art, undefined, LIGHTS_SCALE);
     this.gestures.root.position.set(CAT_GESTURE_ART.x * LIGHTS_SCALE.x, CAT_GESTURE_ART.y * LIGHTS_SCALE.y);
     this.gestures.root.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
-    this.board.addChild(this.gestures.root);
+    this.gestures.wardrobe = this.worn;
+    this.board.addChild(this.gestures.root, this.worn.root);
   }
 
-  restart(take: Selection, reduced: boolean) {
+  restart(take: Selection, reduced: boolean, equipped = this.equipped) {
     this.take = take;
     this.reduced = reduced;
     this.age = 0;
+    this.equipped = equipped;
+    this.worn.setEquipped(equipped);
+    this.settleAt = Infinity;
     this.tree?.root.destroy({ children: true });
     this.portrait?.root.destroy({ children: true });
     this.tree = this.portrait = undefined;
     this.board.visible = take !== 'win' && take !== 'loss';
     if (take === 'win' || take === 'loss') {
-      const cat = this.portrait = new BaubleCampaignResultCat(take, width / 2, height / 2,
-        take === 'win' ? 140 : 132, reduced, Promise.resolve(this.results[take]));
+      const hatOnLoss = take === 'loss' && !!equipped.head;
+      const size = take === 'win' ? 140 : hatOnLoss ? 120 : 132;
+      const cat = this.portrait = new BaubleCampaignResultCat(take, width / 2, height / 2 + (hatOnLoss ? 12 : 0),
+        size, reduced, Promise.resolve(this.results[take]), equipped);
       // Magnify the whole result-card pose, including its entrance travel.
       cat.root.scale.set(2);
       this.root.addChild(cat.root);
     } else {
-      this.gestures.restart(take);
-      if (take === 'innocent') {
-        this.tree = new CaughtLightsWin(this.lights, false);
-        this.board.addChild(this.tree.root);
+      this.gestures.restart(take === 'milestone' ? 'innocent' : take);
+      if (take === 'innocent' || take === 'milestone') {
+        this.tree = new CaughtLightsWin(this.lights, take === 'milestone');
+        this.board.addChildAt(this.tree.root, this.board.getChildIndex(this.worn.root));
+      } else if (take !== 'blink' && !reduced) {
+        const clip = CAT_GESTURE_CLIPS[take];
+        this.settleAt = clip.durations.slice(0, clip.reducedFrame + 1).reduce((a, b) => a + b, 0);
       }
     }
-    this.advance(0);
+    this.update(0);
   }
 
-  /** Returns true while the selected production take still needs another frame. */
+  seek(time: number) {
+    const target = Math.min(this.duration, Math.max(0, time));
+    if (target < this.age) this.restart(this.take, this.reduced);
+    // The production renderer caps a tick at 100 ms. Hit the settle cue exactly
+    // so accessory motion at a given timestamp is independent of scrub direction.
+    while (this.age < target) {
+      const next = Math.min(target, this.age + 100, this.age < this.settleAt ? this.settleAt : Infinity);
+      const delta = next - this.age;
+      this.age = next;
+      this.update(delta);
+    }
+  }
+
   advance(delta: number): boolean {
-    this.age += delta;
+    this.seek(this.age + delta);
+    return this.age < this.duration;
+  }
+
+  private update(delta: number) {
     const { take, reduced, age } = this;
     if (take === 'win' || take === 'loss') {
       this.portrait!.update(delta, reduced);
-      return !reduced && age < RESULT_CAT_DURATION[take];
+      return;
     }
-    const winAge = take === 'innocent' ? Math.min(age, CAMPAIGN_WIN_HOLD_MS) : undefined;
+    const winAge = this.tree ? age : undefined;
     this.gestures.update(delta, reduced, 'quiet', winAge);
     if (winAge !== undefined) {
       this.tree!.update(winAge, reduced);
-      return age < CAMPAIGN_WIN_HOLD_MS;
     }
-    return this.gestures.sprite.visible || (take === 'blink' && !reduced && age === 0);
   }
 }
 
@@ -85,37 +124,64 @@ async function openPreview(status: HTMLElement) {
   const canvas = document.querySelector<HTMLCanvasElement>('#preview')!;
   const reduced = document.querySelector<HTMLInputElement>('#reduced')!;
   const replay = document.querySelector<HTMLButtonElement>('#replay')!;
+  const pause = document.querySelector<HTMLButtonElement>('#pause')!;
+  const playhead = document.querySelector<HTMLInputElement>('#playhead')!;
+  const clock = document.querySelector<HTMLElement>('#clock')!;
   const heading = document.querySelector<HTMLElement>('#selection')!;
   const buttons = new Map<Selection, HTMLButtonElement>();
   const app = new Application();
   await app.init({ canvas, width, height, autoStart: false, background: 0xfff4e3, antialias: true,
     resolution: Math.min(2, window.devicePixelRatio || 1) });
   const portraits = loadCampaignResultPortraits();
-  const [background, win, loss] = await Promise.all([loadCampaignEvergreen(), portraits.win, portraits.loss]);
+  const [background, win, loss] = await Promise.all([loadCampaignEvergreen(), portraits.win, portraits.loss, loadWardrobeAccessoryArt()]);
   const art = caughtLightsGestureArt(), lights = caughtLightsWinArt();
   if (!art || !lights || !win || !loss) throw new Error('Campaign cat artwork is unavailable.');
   const scene = new CatAnimationPreview(background(), art, lights, { win, loss });
   app.stage.addChild(scene.root);
   let selected: Selection = 'blink';
   let frame = 0;
+  let playing = false;
+  let last: number | undefined;
+  let equipped: WardrobeLoadout = {};
+
+  function refresh() {
+    const time = Math.round(scene.time);
+    playhead.max = String(scene.duration);
+    playhead.value = String(time);
+    playhead.disabled = scene.duration === 0;
+    playhead.setAttribute('aria-valuetext', time + ' milliseconds');
+    clock.textContent = time + ' / ' + scene.duration + ' ms';
+    pause.textContent = playing ? 'Pause' : 'Resume';
+    pause.disabled = scene.time >= scene.duration;
+    const state = scene.duration === 0 ? 'Still in reduced motion'
+      : playing ? 'Playing' : scene.time === scene.duration ? 'Finished' : 'Paused';
+    if (status.textContent !== state) status.textContent = state;
+    app.render();
+  }
+
+  function tick(now: number) {
+    if (!playing) return;
+    playing = scene.advance(last === undefined ? 0 : Math.min(100, Math.max(0, now - last)));
+    last = now;
+    refresh();
+    if (playing) frame = requestAnimationFrame(tick);
+  }
+
+  function setPlaying(run: boolean) {
+    cancelAnimationFrame(frame);
+    playing = run && scene.time < scene.duration;
+    last = undefined;
+    // The production result portrait installs its cached texture in a microtask.
+    queueMicrotask(refresh);
+    if (playing) frame = requestAnimationFrame(tick);
+  }
 
   function play(take: Selection) {
-    cancelAnimationFrame(frame);
     selected = take;
-    scene.restart(take, reduced.checked);
+    scene.restart(take, reduced.checked, equipped);
     for (const [id, button] of buttons) button.setAttribute('aria-pressed', String(id === take));
     heading.textContent = labels[take];
-    const suppressed = reduced.checked && take in groups['Quiet moments'];
-    status.textContent = suppressed ? 'Quiet moments stay still in reduced motion.' : 'Playing';
-    let last: number | undefined;
-    const tick = (now: number) => {
-      const playing = scene.advance(last === undefined ? 0 : Math.min(100, Math.max(0, now - last)));
-      last = now;
-      app.render();
-      if (playing) frame = requestAnimationFrame(tick);
-      else if (!suppressed) status.textContent = 'Finished';
-    };
-    frame = requestAnimationFrame(tick);
+    setPlaying(true);
   }
 
   for (const [name, takes] of Object.entries(groups)) {
@@ -136,6 +202,28 @@ async function openPreview(status: HTMLElement) {
     }
   }
   reduced.checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wardrobe = document.querySelector<HTMLElement>('#slots')!;
+  for (const slot of WARDROBE_SLOTS) {
+    const label = document.createElement('label');
+    label.textContent = slot[0].toUpperCase() + slot.slice(1);
+    const select = document.createElement('select');
+    select.add(new Option('None', ''));
+    for (const item of WARDROBE_CATALOG.filter(item => item.slot === slot)) select.add(new Option(item.label, item.id));
+    select.onchange = () => {
+      equipped = { ...equipped, [slot]: wardrobeItem(select.value)?.id };
+      const time = scene.time;
+      scene.restart(selected, reduced.checked, equipped);
+      scene.seek(time);
+      setPlaying(playing);
+    };
+    label.append(select);
+    wardrobe.append(label);
+  }
+  pause.onclick = () => setPlaying(!playing);
+  playhead.oninput = () => {
+    scene.seek(playhead.valueAsNumber);
+    setPlaying(false);
+  };
   reduced.disabled = replay.disabled = false;
   reduced.onchange = replay.onclick = () => play(selected);
   play(selected);

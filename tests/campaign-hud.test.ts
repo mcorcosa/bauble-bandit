@@ -301,3 +301,20 @@ test('labels the collected star and points badge with their current progress', (
   expect(points.count.accessibleHint).toBe('Points, 18,100 of 18,100, complete');
   hud.root.destroy({ children: true });
 });
+
+test.each([1, 40, 103, 172] as const)('insets every completed plate and its stroke on Level %i', level => {
+  const { opening, won } = play(level);
+  const hud = new BaubleCampaignHud(opening, art);
+  for (const projection of [undefined, BAUBLE_PERSPECTIVE]) {
+    hud.update(won, projection);
+    const plateBounds = hud.checklistSlots.map(({ completePlate }) => completePlate.getLocalBounds());
+    for (const [i, bounds] of plateBounds.entries()) {
+      expect(bounds.minY).toBeGreaterThanOrEqual(168);
+      expect(bounds.maxY).toBeLessThanOrEqual(205);
+      expect(bounds.minX).toBeGreaterThan(campaignUiX(projection, 26, bounds.minY));
+      expect(bounds.maxX).toBeLessThan(campaignUiX(projection, 364, bounds.minY));
+      if (i > 0) expect(bounds.minX).toBeGreaterThan(plateBounds[i - 1].maxX);
+    }
+  }
+  hud.root.destroy({ children: true });
+});

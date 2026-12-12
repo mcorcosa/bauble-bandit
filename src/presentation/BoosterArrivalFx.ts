@@ -8,6 +8,7 @@ import { BOARD_CELL } from './layout';
 import type { TileProjection } from './playProjection';
 import { boardPoint, screenPoint } from './BakedDepth';
 import type { PixiCampaignBoardLayer } from './CampaignBoardLayer';
+import { comet, contactSparks, sparkDust } from './BoosterSparkArt';
 
 type Point = { x: number; y: number };
 type Booster = { id: string; kind: BoosterKind };
@@ -68,6 +69,13 @@ function flight(g: Graphics, from: Point, to: Point, t: number, purchased: boole
   });
   const start = Math.max(0,t-(purchased ? .54 : .4));
   const alpha = Math.min(1, (1-t)*9) * (bright ? 1 : .65);
+  if (purchased) {
+    const span = Math.min(.25, 30 / Math.max(1, Math.hypot(dx, dy)));
+    const samples = Array.from({ length: 7 }, (_, index) => point(Math.max(0, t - span * index / 6)));
+    comet(g, samples, 4.9);
+    sparkDust(g, samples.filter((_, index) => index > 1 && index % 2 === 0), t * 200);
+    return;
+  }
   for (const [width,color,opacity] of [[8,GOLD,.22],[4.3,GOLD,.83],[1.7,CORE,1]]) {
     const p = point(start);
     g.moveTo(p.x,p.y);
@@ -104,9 +112,10 @@ function makeFan() {
 export class BoosterArrivalFx {
   readonly root = new Container({ label: 'booster-arrival-event', eventMode: 'none' });
   private readonly ink = new Graphics({ label: 'booster-arrival-glint', eventMode: 'none' });
+  private readonly impact = new Graphics({ label: 'booster-arrival-contact', eventMode: 'none' });
   private readonly fan = makeFan();
   private readonly hero = new Sprite({ anchor: .5, label: 'arrival-hero', eventMode: 'none' });
-  private readonly star = new Sprite({ anchor: .5, eventMode: 'none' });
+  private readonly star = new Sprite({ anchor: .5, label: 'arrival-star', eventMode: 'none' });
   private readonly queue: Arrival[] = [];
   private current?: Arrival;
   private art?: ReturnType<PixiCampaignBoardLayer['arrivalArt']>;
@@ -120,9 +129,10 @@ export class BoosterArrivalFx {
     private readonly onTrayFlight?: (column: number) => void,
     private readonly onLand?: (id: string, kind: BoosterKind, current: () => boolean) => void) {
     this.current = placement;
-    this.root.addChild(this.ink,this.fan,this.hero,this.star);
+    this.root.addChild(this.ink,this.fan,this.hero,this.star,this.impact);
     this.root.visible = false;
     this.ink.context.batchMode = 'no-batch';
+    this.impact.context.batchMode = 'no-batch';
   }
 
   cancel() {
@@ -180,16 +190,21 @@ export class BoosterArrivalFx {
     this.root.visible = true;
     this.emphasis = pose.light;
     this.ink.clear();
+    this.impact.clear();
     board.updateLocalTransform();
     const project = (x: number,y: number) => board.localTransform.apply(projection.project((x+.5)*BOARD_CELL,(y+.5)*BOARD_CELL));
     const p = project(tile.x,tile.y);
     const stamp = screenPoint(boardPoint((tile.x+.5)*BOARD_CELL,(tile.y+.5)*BOARD_CELL,0));
-    const scale = stamp.scale;
+    const boardScale = Math.hypot(board.localTransform.a, board.localTransform.b);
+    const scale = stamp.scale * boardScale;
     // In the outer lanes, lift toward the inside of the board so the crest clears the HUD and controls.
-    const inset = 72*scale;
-    const peakX = Math.max(board.x+inset,Math.min(board.x+SIZE*BOARD_CELL-inset,p.x));
-    const peakY = Math.max(board.y+inset,Math.min(board.y+SIZE*BOARD_CELL-inset,p.y-22*scale));
-    const x = p.x + (peakX-p.x)*pose.lift, y = p.y + (peakY-p.y)*pose.lift;
+    const inset = 72*stamp.scale;
+    const local = projection.project((tile.x+.5)*BOARD_CELL,(tile.y+.5)*BOARD_CELL);
+    const peak = board.localTransform.apply({
+      x: Math.max(inset,Math.min(SIZE*BOARD_CELL-inset,local.x)),
+      y: Math.max(inset,Math.min(SIZE*BOARD_CELL-inset,local.y-22*stamp.scale)),
+    });
+    const x = p.x + (peak.x-p.x)*pose.lift, y = p.y + (peak.y-p.y)*pose.lift;
 
     this.fan.visible = pose.light > 0;
     this.fan.position.set(x,y);
@@ -213,8 +228,10 @@ export class BoosterArrivalFx {
         const origin = boosterTrayCenter(arrival.kind);
         const lip = { x:origin.x+16, y:origin.y-24 };
         const launch = 1-clamp(age/160);
-        this.ink.circle(origin.x,origin.y,31).stroke({width:4,color:LIGHT,alpha:launch});
-        glint(this.ink,lip,10,launch);
+        if (launch > 0) {
+          this.ink.circle(origin.x,origin.y,31).stroke({width:4,color:LIGHT,alpha:launch});
+          glint(this.ink,lip,10,launch);
+        }
         const t = clamp((age-25)/200);
         if (t > 0 && t < 1) flight(this.ink,lip,p,t,true,true);
       }
@@ -223,6 +240,7 @@ export class BoosterArrivalFx {
       for (const side of [-1,1]) glint(this.ink,{x:p.x+side*(20+9*seat)*scale,y:ovalY-(5+10*seat)*scale},
         (4+2*seat)*scale,Math.sin(seat*Math.PI));
     }
+    if (!arrival.sources) contactSparks(this.impact, p, reduced ? age : age - 225, tile.y * SIZE + tile.x, reduced, 1.2);
 
     this.hero.visible = pose.alpha > 0;
     this.hero.texture = art.body;
@@ -232,7 +250,7 @@ export class BoosterArrivalFx {
     this.hero.alpha = tile.alpha*pose.alpha;
     this.star.visible = this.hero.visible && tile.starred;
     if (this.star.visible) {
-      const offset = 18*projection.project((tile.x+.5)*BOARD_CELL,(tile.y+.5)*BOARD_CELL).scale*pose.scale;
+      const offset = 18*projection.project((tile.x+.5)*BOARD_CELL,(tile.y+.5)*BOARD_CELL).scale*pose.scale*boardScale;
       this.star.texture = art.star;
       this.star.position.set(x+offset*(Math.cos(this.hero.rotation)+Math.sin(this.hero.rotation)),
         y+offset*(Math.sin(this.hero.rotation)-Math.cos(this.hero.rotation)));

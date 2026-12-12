@@ -4,6 +4,7 @@ import json
 import cv2
 import numpy as np
 from PIL import Image
+from gesture_parts import bake_parts
 
 ASSETS = Path(__file__).resolve().parents[3] / "public/assets/bauble-bandit/caught-lights"
 SILHOUETTE = [(40,301),(45,274),(56,258),(66,250),(62,236),(68,220),(84,214),
@@ -21,7 +22,7 @@ RAYS = [(273,71),(280,63),(286,67),(288,44),(295,43),(303,57),(307,66),
 
 def bake():
     # Coordinates are local to the reference detail (390,35); crop to the HUD.
-    base = np.asarray(Image.open(ASSETS/"stage.webp").convert("RGB").crop((390,35,808,386)))
+    base = np.asarray(Image.open(ASSETS/"viewport/header.webp").convert("RGB").crop((390,35,808,386)))
     mask = np.zeros(base.shape[:2], np.uint8)
     for outline in (SILHOUETTE, RAYS):
         cv2.fillPoly(mask,[np.int32(outline)],255)
@@ -31,18 +32,10 @@ def bake():
     trimap[cv2.erode(mask,kernel)>0] = cv2.GC_FGD
     cv2.setRNGSeed(7)
     cv2.grabCut(base.copy(),trimap,None,np.zeros((1,65)),np.zeros((1,65)),5,cv2.GC_INIT_WITH_MASK)
-    body = np.uint8(trimap%2)*255
-    # Carry every whisker and the soft cast contact at the feet. A two-pixel
-    # apron preserves the original antialiasing at the silhouette.
-    cv2.fillPoly(body,[np.int32([(249,180),(299,156),(298,180),(288,197),(251,195)])],255)
-    core = cv2.dilate(body,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
-    alpha = cv2.GaussianBlur(cv2.dilate(core,np.ones((3,3),np.uint8)),(0,0),.7)
-    # Only the strip exposed by a moving edge ever becomes visible.
-    backing = cv2.inpaint(base,np.uint8(alpha>0)*255,4,cv2.INPAINT_TELEA)
+    alpha = np.zeros(base.shape[:2], np.uint8)
     def save(name,rgb,a):
         layer=Image.fromarray(np.dstack((rgb,a))[31:351,26:418])
         layer.save(ASSETS/name,lossless=True,method=6)
-    save("gesture-backing.webp",backing,np.where(alpha>245,255,0).astype("uint8"))
     # The brown iris and its highlight travel together behind the original rim.
     # Fit the hidden ivory from neighbouring sclera to preserve its soft light.
     whites = base.copy()
@@ -78,7 +71,7 @@ def bake():
         eye_alpha=np.maximum(eye_alpha,eye)
     save("gesture-eyes.webp",whites,cv2.dilate(eye_alpha,np.ones((5,5),np.uint8)))
     save("gesture-irises.webp",base,iris_alpha)
-    save("gesture-body.webp",base,np.minimum(alpha,255-eye_alpha))
+    bake_parts(ASSETS,base,trimap,eye_alpha,save)
 
     # The approved blink already contains a sculpted cheek and a curved dark
     # upper lash. Reveal those surfaces over the aperture while the nose,

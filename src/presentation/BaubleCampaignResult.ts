@@ -1,3 +1,4 @@
+import { coinAmount, describeAmount, spokenCoins, walletCoin } from './BaubleCurrency';
 import { Container, FillGradient, Graphics, Rectangle, Text, type Texture } from 'pixi.js';
 import type { CampaignBoardControls, CampaignBoardView } from '../application/CampaignBoot';
 import { WARDROBE_UNLOCK_LEVEL } from '../application/CampaignProgress';
@@ -24,51 +25,18 @@ const COUNT_MS = 460;
 const CELEBRATION_MS = 660;
 const RIBBON_DOCK_MS = 340;
 const REDUCED_DISSOLVE_MS = 140;
-const numberFormat = new Intl.NumberFormat();
 const cardPaper = new FillGradient({
   start: { x: 0, y: 0 }, end: { x: 1, y: 1 }, textureSpace: 'local',
   colorStops: [{ offset: 0, color: 0xfbf0de }, { offset: .48, color: 0xfff8ec }, { offset: 1, color: 0xfcf1df }],
 });
-const goldRim = new FillGradient({
-  start: { x: .28, y: 0 }, end: { x: .72, y: 1 }, textureSpace: 'local',
-  colorStops: [
-    { offset: 0, color: 0xfff09d }, { offset: .36, color: 0xffcb45 },
-    { offset: .68, color: 0xffdb63 }, { offset: 1, color: 0xe9a31d },
-  ],
-});
-const goldFace = new FillGradient({
-  start: { x: .2, y: 0 }, end: { x: .8, y: 1 }, textureSpace: 'local',
-  colorStops: [{ offset: 0, color: 0xffe26e }, { offset: .65, color: 0xffc442 }, { offset: 1, color: 0xffe16f }],
-});
 
 type ResultButton = (label: string, action: () => void, bounds: LayoutRect, parent: Container, secondary: boolean) => Container;
 
-function flyingCoin(radius: number): Graphics {
-  return new Graphics().circle(0, 1, radius).fill(0xc38331)
-    .circle(0, -1, radius - 1).fill(0xffdb7d).stroke({ color: 0xbb7a2c, width: 1.5 })
-    .circle(0, -1, radius * .62).stroke({ color: 0xd89538, width: 1 });
-}
-
 function heroCoin(): Graphics {
-  const medal = new Graphics({ label: 'campaign-result-coin' })
-    .ellipse(1, 21, 28, 12).fill({ color: 0x9e661d, alpha: .09 })
-    .ellipse(1, 24, 24, 10).fill({ color: 0x9e661d, alpha: .13 })
-    .circle(0, 3, 31).fill(0xc78218).stroke({ color: 0xcd8c21, width: .9 })
-    .circle(0, 0, 30).fill(goldRim).stroke({ color: 0xf4b840, width: 1 })
-    .circle(0, 0, 28).stroke({ color: 0xffeea6, width: 1.15 })
-    .circle(0, 0, 22.5).fill(0xd38b16)
-    .circle(0, .6, 20.7).fill(goldFace).stroke({ color: 0xffe88f, width: 1.1 })
-    .moveTo(-22, -15).arc(0, 0, 27, -2.57, -1.17).stroke({ color: 0xfff5ba, width: 1.05, cap: 'round' })
-    .moveTo(0, -12).quadraticCurveTo(2.4, -12, 3.8, -6.5)
-    .quadraticCurveTo(5, -4, 10.1, -2.5).quadraticCurveTo(14, 0, 10.1, 2.5)
-    .quadraticCurveTo(5, 4, 3.8, 6.5).quadraticCurveTo(2.4, 12, 0, 12)
-    .quadraticCurveTo(-2.4, 12, -3.8, 6.5).quadraticCurveTo(-5, 4, -10.1, 2.5)
-    .quadraticCurveTo(-14, 0, -10.1, -2.5).quadraticCurveTo(-5, -4, -3.8, -6.5)
-    .quadraticCurveTo(-2.4, -12, 0, -12).closePath()
-    .fill(0xc88716).stroke({ color: 0xffe48a, width: 1.15 });
+  const medal = walletCoin();
+  medal.label = 'campaign-result-coin';
   medal.position.set(REWARD_X, HERO_COIN_Y);
-  medal.scale.set(.91);
-  medal.eventMode = 'none';
+  medal.scale.set(3.4);
   return medal;
 }
 
@@ -85,6 +53,67 @@ function coinGlints(): Graphics {
   return glints;
 }
 
+const MAX_COIN_SPARKS = 36;
+const SHED_INTERVAL_MS = 94;
+type CoinSpark = { glyph: Graphics; age: number; life: number; x: number; y: number; vx: number; vy: number; size: number; spin: number };
+
+/** Use the wallet mark at every scale. The effect owns no payout or destination state. */
+export class RewardCoinSparks extends Container {
+  private readonly pool: CoinSpark[] = [];
+
+  constructor() { super({ label: 'reward-coin-sparks', eventMode: 'none' }); }
+
+  shed(x: number, y: number, dx: number, dy: number, before: number, age: number, phase = 0): void {
+    if (age < 70 || Math.floor((before + phase) / SHED_INTERVAL_MS) === Math.floor((age + phase) / SHED_INTERVAL_MS)) return;
+    const back = Math.atan2(-dy, -dx);
+    this.spawnCoin(x, y, back - .28, 67, .77, 220);
+    this.spawnCoin(x, y, back + .46, 83, .45, 180);
+  }
+
+  contact(x: number, y: number, dx: number, dy: number): void {
+    const direction = Math.atan2(dy, dx);
+    for (const lane of [0, -1, 1, -2, 2]) {
+      const spread = Math.abs(lane);
+      this.spawnCoin(x, y, direction + lane * .56, 125 - 16 * spread, .78 - .19 * spread, 240 - 24 * spread);
+    }
+  }
+
+  advance(ms: number, reduced = false): void {
+    for (const spark of this.pool) {
+      if (!spark.glyph.visible) continue;
+      spark.age += ms;
+      const t = spark.age / spark.life;
+      if (reduced || t >= 1) { spark.glyph.visible = false; continue; }
+      const seconds = spark.age / 1000;
+      const travel = seconds * (1 - .33 * t);
+      spark.glyph.position.set(spark.x + spark.vx * travel, spark.y + spark.vy * travel + 65 * seconds ** 2);
+      spark.glyph.rotation = spark.spin * t;
+      spark.glyph.scale.set(spark.size * (1 - .48 * t));
+      spark.glyph.alpha = 1 - t ** 1.65;
+    }
+  }
+
+  clear(): void { for (const spark of this.pool) spark.glyph.visible = false; }
+
+  private spawnCoin(x: number, y: number, direction: number, speed: number, size: number, life: number): void {
+    let spark = this.pool.find(entry => !entry.glyph.visible);
+    if (!spark) {
+      if (this.pool.length >= MAX_COIN_SPARKS) return;
+      const glyph = this.addChild(walletCoin());
+      glyph.label = 'reward-coin-spark';
+      spark = { glyph, age: 0, life: 0, x: 0, y: 0, vx: 0, vy: 0, size: 0, spin: 0 };
+      this.pool.push(spark);
+    }
+    Object.assign(spark, { age: 0, life, x, y, vx: Math.cos(direction) * speed, vy: Math.sin(direction) * speed,
+      size, spin: Math.sin(direction) * 1.3 });
+    spark.glyph.position.set(x, y);
+    spark.glyph.rotation = 0;
+    spark.glyph.scale.set(size);
+    spark.glyph.alpha = 1;
+    spark.glyph.visible = true;
+  }
+}
+
 export class BaubleCampaignResult {
   readonly root = new Container({ label: 'campaign-result' });
   private readonly paper = new Container();
@@ -94,6 +123,7 @@ export class BaubleCampaignResult {
   private readonly details = new Container({ label: 'campaign-result-stats' });
   private readonly amount?: Text;
   private readonly particles: Graphics[] = [];
+  private readonly sparks?: RewardCoinSparks;
   private readonly cat: BaubleCampaignResultCat;
   private readonly loss: boolean;
   private readonly glint?: Graphics;
@@ -140,18 +170,19 @@ export class BaubleCampaignResult {
 
     if (reward) {
       this.paper.addChild(coinGlints(), heroCoin());
-      const amountSize = Math.min(56, Math.floor(215 / (numberFormat.format(reward.coins).length + 1)));
+      const amountSize = Math.min(56, Math.floor(215 / (coinAmount(reward.coins).length + 1)));
       this.amount = this.text('', REWARD_X, 335, amountSize, 700, GOLD_INK);
       this.amount.label = 'campaign-result-award';
-      this.text(reward.coins === 1 ? 'coin' : 'coins', REWARD_X, 367, 24, 700, GOLD_INK);
+      describeAmount(this.amount, `Level reward, ${spokenCoins(reward.coins)}`);
       if (reward.fresh && !reduced) {
         this.elapsed = 0;
+        this.sparks = this.paper.addChildAt(new RewardCoinSparks(), this.paper.getChildIndex(this.amount));
         this.glint = new Graphics({ label: 'campaign-result-rim-glint', eventMode: 'none' })
           .circle(0, 0, 5).fill({ color: 0xffe491, alpha: .58 })
           .poly([0,-12, 2.4,-2, 9.5,0, 2.4,1.8, 0,12, -1.9,2, -9.5,0, -2.4,-1.8]).fill(0xfffdef);
         this.glint.position.set(REWARD_X + 12, HERO_COIN_Y - 25);
         for (let i = 0; i < 8; i++) {
-          const particle = flyingCoin(i % 2 === 0 ? 6 : 4);
+          const particle = walletCoin();
           this.particles.push(particle);
           this.paper.addChild(particle);
         }
@@ -228,11 +259,13 @@ export class BaubleCampaignResult {
   update(milliseconds: number, reduced: boolean): void {
     this.cat.update(milliseconds, reduced);
     this.updateHandoff(milliseconds, reduced);
+    this.sparks?.advance(milliseconds, reduced);
     if (!this.amount || (milliseconds > 0 && this.elapsed === CELEBRATION_MS)) return;
+    const before = this.elapsed;
     const elapsed = this.elapsed = reduced ? CELEBRATION_MS : Math.min(this.elapsed + milliseconds, CELEBRATION_MS);
     const count = Math.min(1, Math.max(0, (elapsed - 50) / COUNT_MS));
     const amount = FIRST_CLEAR_BASE_COINS + Math.floor((this.coins - FIRST_CLEAR_BASE_COINS) * (1 - (1 - count) ** 2));
-    this.amount.text = `+${numberFormat.format(amount)}`;
+    this.amount.text = `+${coinAmount(amount)}`;
     const reveal = Math.min(1, Math.max(0, (elapsed - 70) / 170));
     this.details.alpha = .6 + .4 * reveal;
     this.details.y = 5 * (1 - reveal);
@@ -243,13 +276,18 @@ export class BaubleCampaignResult {
       this.glint.scale.set(.4 + .95 * this.glint.alpha);
     }
     const drift = elapsed / CELEBRATION_MS;
+    if (!reduced && before < COUNT_MS + 50 && elapsed >= COUNT_MS + 50 && elapsed < COUNT_MS + 150) {
+      this.sparks?.contact(REWARD_X + 19, HERO_COIN_Y - 10, 1, -.65);
+    }
     this.particles.forEach((particle, i) => {
       const direction = i % 2 ? 1 : -1;
       const lane = Math.floor(i / 2);
       particle.position.set(REWARD_X + direction * (20 + drift * (30 + lane * 16)), HERO_COIN_Y + drift * (lane * 24 - 39));
-      particle.scale.set(.85 + drift * .2);
+      particle.scale.set((i % 2 === 0 ? .75 : .5) * (.85 + drift * .2));
       particle.alpha = Math.min(1, drift * 12) * (1 - drift) * .85;
       particle.visible = drift < 1;
+      if (!reduced && i % 4 < 2 && elapsed < 480) this.sparks?.shed(particle.x, particle.y,
+        direction * (30 + lane * 16), lane * 24 - 39, before, elapsed, lane * 17);
     });
   }
 
@@ -270,8 +308,10 @@ export class BaubleCampaignResult {
 
   private rewardRow(label: string, coins: number, y: number): void {
     this.text(label, 77, y, 18, 600, BANDIT_INK, this.details).anchor.x = 0;
-    const value = `${numberFormat.format(coins)} ${coins === 1 ? 'coin' : 'coins'}`;
-    this.text(value, 313, y, 18, 700, GOLD_INK, this.details).anchor.x = 1;
+    const amount = this.text(coinAmount(coins), 292, y, 18, 700, GOLD_INK, this.details);
+    amount.anchor.x = 1;
+    describeAmount(amount, `${label}, ${spokenCoins(coins)}`);
+    this.details.addChild(walletCoin()).position.set(305, y);
   }
 
   private text(value: string, x: number, y: number, fontSize: number, fontWeight: 500 | 600 | 700,

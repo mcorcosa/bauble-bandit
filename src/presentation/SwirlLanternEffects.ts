@@ -1,12 +1,33 @@
-import { Container, Graphics } from 'pixi.js';
+import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { StrikeBeat } from '../application/BoosterStrikePlayback';
 import type { Cell } from '../domain';
-import { bakedCampaignMaterial } from './BaubleBanditArt';
+import { BAUBLE_ASSETS, bakedCampaignMaterial } from './BaubleBanditArt';
 import type { BoardScreenPoint } from './BaubleBoardPerspective';
+import { sparkDust } from './BoosterSparkArt';
 
 const INK = 0x482337;
 const IVORY = 0xfff0cf;
 const TURN = 2 * Math.PI;
+const lanternStamps = new Map<string, Texture>();
+let loadingStamps = false;
+
+function loadLanternStamps(): void {
+  if (loadingStamps || typeof document === 'undefined') return;
+  loadingStamps = true;
+  const base = BAUBLE_ASSETS + 'baked/';
+  void Promise.all([
+    Assets.load<Texture>(base + 'boosters.png'),
+    fetch(base + 'manifest.json').then(response => response.json() as Promise<{
+      boosterFrames: Record<string, { x: number; y: number; w: number; h: number }>;
+    }>),
+  ]).then(([atlas, manifest]) => {
+    for (const [key, frame] of Object.entries(manifest.boosterFrames)) {
+      const color = /^booster-color-sweep-(.+)-2$/.exec(key)?.[1];
+      if (color) lanternStamps.set(color, new Texture({ source: atlas.source,
+        frame: new Rectangle(frame.x, frame.y, frame.w, frame.h) }));
+    }
+  }).catch(() => { /* The painted stationary cues also work if the atlas is unavailable. */ });
+}
 
 function paintRotor(art: Graphics, color: string): void {
   const material = bakedCampaignMaterial(color) ?? bakedCampaignMaterial('cyan');
@@ -33,12 +54,14 @@ function paintRotor(art: Graphics, color: string): void {
 /** Reuse the painted minis and only move their transforms as they bank toward their targets. */
 export class SwirlLanternEffects {
   readonly root = new Container({ label: 'swirl-lantern-minis', eventMode: 'none', zIndex: .81, visible: false });
-  private readonly rotors: Graphics[] = [];
+  private readonly rotors: Container[] = [];
   private readonly colors: string[] = [];
+
+  constructor() { loadLanternStamps(); }
 
   hide(): void { this.root.visible = false; }
 
-  draw(beat: StrikeBeat, age: number, reduced: boolean, color: string, project: (cell: Cell) => BoardScreenPoint): void {
+  draw(beat: StrikeBeat, age: number, reduced: boolean, color: string, project: (cell: Cell) => BoardScreenPoint, ink?: Graphics): void {
     const origin = project(beat.blast.origin);
     let active = 0;
     for (const [index, target] of beat.targets.entries()) {
@@ -47,11 +70,20 @@ export class SwirlLanternEffects {
       const end = project(target.cell);
       let rotor = this.rotors[active];
       if (!rotor) {
-        rotor = this.root.addChild(new Graphics({ eventMode: 'none' }));
+        rotor = this.root.addChild(new Container({ eventMode: 'none' }));
+        rotor.addChild(new Graphics({ eventMode: 'none' }),
+          new Sprite({ anchor: .5, label: 'lantern-mini-atlas', eventMode: 'none', visible: false }));
         this.rotors[active] = rotor;
       }
-      if (this.colors[active] !== color) {
-        paintRotor(rotor, color);
+      const mark = rotor.children[0] as Graphics, sprite = rotor.children[1] as Sprite;
+      const stamp = !reduced && lanternStamps.get(color);
+      sprite.visible = !!stamp;
+      mark.visible = !stamp;
+      if (stamp) {
+        sprite.texture = stamp;
+        sprite.width = sprite.height = 31;
+      } else if (this.colors[active] !== color) {
+        paintRotor(mark, color);
         this.colors[active] = color;
       }
       rotor.label = `lantern-mini:${target.cell.row}:${target.cell.column}`;
@@ -64,13 +96,19 @@ export class SwirlLanternEffects {
         const t = elapsed / target.flightMs;
         const dx = end.x - origin.x, dy = end.y - origin.y;
         const distance = Math.max(1, Math.hypot(dx, dy));
-        const bank = Math.sin(Math.PI * t);
         const curve = Math.min(42, 18 + .12 * distance) * (index % 2 ? 1 : -1);
-        const advance = 1 - (1 - t) ** 1.15;
-        rotor.position.set(origin.x + dx * advance - dy / distance * curve * bank,
-          origin.y + dy * advance + (dx / distance * curve - 14) * bank);
+        const path = (u: number) => {
+          const bank = Math.sin(Math.PI * u);
+          const advance = 1 - (1 - u) ** 1.15;
+          return { x: origin.x + dx * advance - dy / distance * curve * bank,
+            y: origin.y + dy * advance + (dx / distance * curve - 14) * bank };
+        };
+        rotor.position.copyFrom(path(t));
         rotor.rotation = Math.atan2(dy, dx) + .0054 * elapsed;
+        const bank = Math.sin(Math.PI * t);
         rotor.scale.set(.86 + .05 * bank, .91 - .05 * bank);
+        if (ink && elapsed > 25) sparkDust(ink, [35, 75, 110].map(lag => path(Math.max(0, (elapsed - lag) / target.flightMs))),
+          elapsed, index);
       }
       active++;
     }

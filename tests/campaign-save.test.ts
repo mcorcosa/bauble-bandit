@@ -141,7 +141,7 @@ test('mixed prices survive free stock use, wardrobe, Retry, swipes and Advance',
   expect(storage.save.pouch).toMatchObject({ spent, stock: { ...stock, bomb: 0 } });
   const pouch = structuredClone(storage.save.pouch);
   expect(await session.buyBowTie()).toMatchObject({ status: 'saved' });
-  expect(await session.setBowTieEquipped(true)).toMatchObject({ status: 'saved' });
+  expect(session.snapshot.progress.wardrobe.equipped.neck).toBe('red-bow-tie');
   expect(session.snapshot.progress.coinBalance).toBe(180);
   expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
   expect(storage.save.pouch).toEqual(pouch);
@@ -291,30 +291,37 @@ test('all catalog purchases settle once, with independent equipped slots and ato
   const storage = stockedFixture(101);
   const session = await CampaignSession.open(storage.connect());
   const opening = active(session);
-  for (const { id, cost } of WARDROBE_CATALOG) {
-    const balance = session.snapshot.progress.coinBalance;
-    expect(await session.buyWardrobeItem(id)).toMatchObject({ status: 'saved' });
-    expect(session.snapshot.progress.coinBalance).toBe(balance - cost);
+  for (const { id, slot, cost } of WARDROBE_CATALOG) {
+    const before = session.snapshot;
+    expect(await session.buyWardrobeItem(id)).toMatchObject({ status: 'saved', snapshot: {
+      revision: before.revision + 1,
+      progress: { coinBalance: before.progress.coinBalance - cost },
+    } });
+    expect(storage.save.wardrobe.equipped).toEqual({ ...before.progress.wardrobe.equipped, [slot]: id });
+    const bought = session.snapshot;
     expect(await session.buyWardrobeItem(id)).toEqual({ status: 'not-applicable' });
+    expect(session.snapshot).toEqual(bought);
   }
   const owned = WARDROBE_CATALOG.map(item => item.id);
-  expect(session.snapshot.progress).toMatchObject({ coinBalance: 435, wardrobe: { owned, equipped: {} } });
+  expect(session.snapshot.progress).toMatchObject({ coinBalance: 435, wardrobe: { owned,
+    equipped: { head: 'bauble-crown', neck: 'jingle-collar', glasses: 'frost-frames', tail: 'stolen-star' } } });
   expect(storage.save.wardrobe.purchases).toEqual(WARDROBE_CATALOG.map(({ id, cost }) => ({ id, paid: cost })));
   const equipped = { head: 'stocking-cap', neck: 'red-bow-tie', glasses: 'frost-frames', tail: 'stolen-star' } as const;
-  for (const id of Object.values(equipped)) expect(await session.setWardrobeItemEquipped(id, true)).toMatchObject({ status: 'saved' });
+  expect(await session.setWardrobeItemEquipped('stocking-cap', true)).toMatchObject({ status: 'saved' });
+  expect(await session.setBowTieEquipped(true)).toMatchObject({ status: 'saved' });
   expect(session.snapshot.progress.wardrobe).toEqual({ owned, equipped, unseen: [], bowTieOwned: true, bowTieEquipped: true });
   const reloaded = await CampaignSession.open(storage.connect());
   expect(reloaded.snapshot).toEqual(session.snapshot);
   expect(await reloaded.setWardrobeItemEquipped('jingle-collar', true)).toMatchObject({ status: 'saved' });
   expect(await reloaded.setWardrobeItemEquipped('red-bow-tie', false)).toEqual({ status: 'not-applicable' });
   expect(await reloaded.setWardrobeItemEquipped('stolen-star', false)).toMatchObject({ status: 'saved' });
-  expect(storage.save.attemptCosmeticWrites).toBe(19);
-  expect(storage.writes).toHaveLength(19);
+  expect(storage.save.attemptCosmeticWrites).toBe(17);
+  expect(storage.writes).toHaveLength(17);
   expect(active(reloaded)).toEqual(opening);
   expect((await CampaignSession.open(storage.connect())).snapshot.progress).toMatchObject({ coinBalance: 435,
     wardrobe: { owned, equipped: { head: 'stocking-cap', neck: 'jingle-collar', glasses: 'frost-frames' }, bowTieEquipped: false } });
   expect(storage.save.wardrobe.equipped.tail).toBeUndefined();
-  expect(() => decodeCampaignSave({ ...storage.save, attemptCosmeticWrites: 18 })).toThrow();
+  expect(() => decodeCampaignSave({ ...storage.save, attemptCosmeticWrites: 16 })).toThrow();
 });
 
 test('a wardrobe purchase can spend only a claimed award and records the exact shared-wallet boundary', async () => {
@@ -351,16 +358,22 @@ test.each([false, true])('V4 bow migration preserves the paid debit and equipped
   const session = await CampaignSession.open(storage.connect());
   expect(session.snapshot.progress.coinBalance).toBe(260);
   expect(await session.buyBowTie()).toEqual({ status: 'not-applicable' });
-  expect(await session.buyWardrobeItem('midnight-bandana')).toMatchObject({ status: 'saved' });
   expect(session.snapshot.progress.wardrobe.bowTieEquipped).toBe(equipped);
-  expect(await session.setWardrobeItemEquipped('midnight-bandana', true)).toMatchObject({ status: 'saved' });
+  expect(await session.buyWardrobeItem('midnight-bandana')).toMatchObject({ status: 'saved' });
+  expect(session.snapshot.progress.wardrobe.equipped.neck).toBe('midnight-bandana');
+  const swapped = session.snapshot;
+  expect(await session.buyBowTie()).toEqual({ status: 'not-applicable' });
+  expect(session.snapshot).toEqual(swapped);
   expect(await session.setBowTieEquipped(true)).toMatchObject({ status: 'saved' });
   expect((await CampaignSession.open(storage.connect())).snapshot.progress).toMatchObject({ coinBalance: 180,
     wardrobe: { owned: ['red-bow-tie', 'midnight-bandana'], equipped: { neck: 'red-bow-tie' } } });
 });
 
 test.each([false, true])('an interrupted item purchase reuses its receipt (acknowledgement lost=%s)', async committed => {
-  const storage = stockedFixture(11), backing = storage.connect();
+  const storage = stockedFixture(25), backing = storage.connect();
+  const purchases = [{ id: 'paper-party-crown', paid: 75 }, { id: 'red-bow-tie', paid: 100 }];
+  const equipped = { head: 'paper-party-crown', neck: 'red-bow-tie' };
+  storage.save = decodeCampaignSave({ ...storage.save, wardrobe: { ...storage.save.wardrobe, purchases, equipped } });
   const ids: string[] = [];
   const buyer = await CampaignSession.open({
     read: backing.read,
@@ -372,21 +385,24 @@ test.each([false, true])('an interrupted item purchase reuses its receipt (ackno
     },
   });
   const opening = buyer.snapshot;
-  const request = buyer.buyWardrobeItem('crooked-monocle');
+  const request = buyer.buyWardrobeItem('stocking-cap');
   expect(await buyer.buyWardrobeItem('midnight-bandana')).toEqual({ status: 'busy' });
   expect(await request).toMatchObject({ status: 'save-failed' });
   expect(buyer.snapshot).toEqual(opening);
-  expect(await buyer.setWardrobeItemEquipped('crooked-monocle', true)).toEqual({ status: 'save-pending' });
+  expect(await buyer.setWardrobeItemEquipped('stocking-cap', true)).toEqual({ status: 'save-pending' });
+  const persisted = await CampaignSession.open(backing);
   if (committed) {
-    const other = await CampaignSession.open(backing);
-    expect(await other.setWardrobeItemEquipped('crooked-monocle', true)).toMatchObject({ status: 'saved' });
+    expect(persisted.snapshot.progress).toMatchObject({ coinBalance: 180, wardrobe: { equipped: { ...equipped, head: 'stocking-cap' } } });
+    expect(await persisted.setWardrobeItemEquipped('paper-party-crown', true)).toMatchObject({ status: 'saved' });
+  } else {
+    expect(persisted.snapshot).toEqual(opening);
   }
   expect(await buyer.retryPendingSave()).toMatchObject({ status: committed ? 'superseded' : 'saved' });
   expect(ids).toEqual([ids[0], ids[0]]);
-  expect(storage.save.wardrobe.purchases).toEqual([{ id: 'crooked-monocle', paid: 85 }]);
-  expect(buyer.snapshot.progress.coinBalance).toBe(115);
+  expect(storage.save.wardrobe.purchases).toEqual([...purchases, { id: 'stocking-cap', paid: 125 }]);
+  expect(buyer.snapshot.progress.coinBalance).toBe(180);
   expect(buyer.snapshot.resume).toEqual(opening.resume);
-  expect(buyer.snapshot.progress.wardrobe.equipped).toEqual(committed ? { glasses: 'crooked-monocle' } : {});
+  expect(buyer.snapshot.progress.wardrobe.equipped).toEqual({ ...equipped, head: committed ? 'paper-party-crown' : 'stocking-cap' });
   expect((await CampaignSession.open(backing)).snapshot).toEqual(buyer.snapshot);
 });
 
@@ -836,7 +852,7 @@ test('saves the full campaign, equips the bow tie and persists the final reward 
     expect(session.snapshot.progress.coinBalance).toBe(earned);
     if (level === 5) {
       expect(await session.buyBowTie()).toMatchObject({ status: 'saved' });
-      expect(await session.setBowTieEquipped(true)).toMatchObject({ status: 'saved' });
+      expect(session.snapshot.progress.wardrobe.equipped.neck).toBe('red-bow-tie');
       earned -= 100;
       const saved = session.snapshot;
       session = await CampaignSession.open(backing);

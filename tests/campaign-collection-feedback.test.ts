@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { attemptCampaignShift, createCampaignAttempt, type CampaignAttempt, type Piece, type ResolutionEvent, type Shift } from '../src/domain';
@@ -11,8 +11,9 @@ function fixture(reduced: boolean, attempt = createCampaignAttempt(1)) {
   const playback = new CampaignPlayback(attempt, () => true, () => {}, reduced);
   const scene = new Container();
   const board = scene.addChild(new Container());
-  const slots = attempt.goals.map(() => ({
-    icon: scene.addChild(new Container()), count: scene.addChild(new Container()), check: scene.addChild(new Graphics()),
+  const slots = attempt.goals.map(goal => ({
+    icon: scene.addChild(goal.color ? new Sprite(Texture.WHITE) : new Container()),
+    count: scene.addChild(new Container()), check: scene.addChild(new Graphics()),
   }));
   const feedback = new CollectionFeedback(slots, reduced);
   scene.addChild(feedback.hudFx);
@@ -258,25 +259,77 @@ describe('baked campaign collection presentation', () => {
     const blue = clearWave('first-blue', ['blue'], 75);
     feedback.clear(blue.board, blue.event);
     const goals = (state: CampaignAttempt) => feedback.view(state).goals.map(goal => goal.collected);
-    expect(goals(first)).toEqual([0, 0, 200, 2]);
+    expect(goals(first)).toEqual([0, 0, 200, 0]);
 
     feedback.advance(285);
     const second = settled(first, [4, 2, 500, 3]);
     feedback.start(first, second);
     const more = clearWave('second', ['red', 'red', 'blue'], 300);
     feedback.clear(more.board, more.event);
-    expect(goals(second)).toEqual([0, 0, 500, 3]);
+    expect(goals(second)).toEqual([0, 0, 500, 0]);
     feedback.advance(250);
     feedback.draw(board);
-    expect(goals(second)).toEqual([1, 0, 500, 3]);
-    expect(feedback.hudFx.children.filter(node => node.visible && node.label === 'collection-particle')).toHaveLength(4);
+    expect(goals(second)).toEqual([1, 0, 500, 1]);
+    const pickups = feedback.hudFx.children.filter(node => node.visible && node.label === 'collection-particle');
+    expect(pickups.filter(node => node.getChildByLabel('collection-pickup-bauble')?.visible)).toHaveLength(4);
+    expect(pickups.filter(node => node.getChildByLabel('collection-pickup-star')?.visible)).toHaveLength(2);
     feedback.advance(70);
-    expect(goals(second)).toEqual([2, 0, 500, 3]);
+    expect(goals(second)).toEqual([2, 0, 500, 1]);
     feedback.advance(50);
-    expect(goals(second)).toEqual([2, 1, 500, 3]);
+    expect(goals(second)).toEqual([2, 1, 500, 2]);
     feedback.advance(280);
     expect(feedback.view(second)).toBe(second);
     expect(feedback.view(second).goals.map(goal => Math.min(goal.target, goal.collected))).toEqual([3, 2, 500, 3]);
+  });
+
+  it('carries intact goal art and sheds bounded sparks at the existing arrival', () => {
+    const { attempt, feedback, board: view, slots } = fixture(false);
+    const { board, event } = clearWave('pickup', ['red']);
+    const committed = settled(attempt, [1]);
+    feedback.start(attempt, committed);
+    feedback.clear(board, event);
+    const active = (label: string) => feedback.hudFx.children.filter(node => node.visible && node.label === label);
+    feedback.advance(SHELL_SPARK_MS + 45 + 190);
+    feedback.draw(view);
+    const pickup = active('collection-particle')[0];
+    const bauble = pickup.getChildByLabel('collection-pickup-bauble') as Sprite;
+    expect(bauble.visible).toBe(true);
+    expect(bauble.texture).toBe((slots[0].icon as Sprite).texture);
+    expect(bauble.width).toBeGreaterThan(32);
+    expect(pickup.children.filter(node => node.visible && node.label === 'collection-pickup-trail')).toHaveLength(4);
+    expect(feedback.view(attempt).goals[0].collected).toBe(0);
+    feedback.advance(220);
+    feedback.draw(view);
+    expect(active('collection-particle')).toHaveLength(0);
+    expect(active('collection-pickup-contact')).toHaveLength(6);
+    expect(feedback.view(attempt).goals[0].collected).toBe(1);
+    expect(slots[0].count.scale.x).toBe(1);
+    feedback.advance(174);
+    feedback.draw(view);
+    expect(active('collection-pickup-contact')).toHaveLength(0);
+  });
+
+  it.each([false, true])('starts a fresh win only after the final ordinary star delivery (reduced motion %s)', reduced => {
+    const opening = createCampaignAttempt(1);
+    const attempt: CampaignAttempt = { ...opening, goals: [{ kind: 'stars', target: 1, collected: 0 }] };
+    const { feedback, board: view } = fixture(reduced, attempt);
+    const committed: CampaignAttempt = { ...settled(attempt, [1]), outcome: { status: 'won' } };
+    const { board, event } = clearWave('win-star', ['blue']);
+    feedback.start(attempt, committed);
+    feedback.clear(board, event);
+    feedback.advance(reduced ? 89 : SHELL_SPARK_MS + 454);
+    feedback.draw(view);
+    const pickup = feedback.hudFx.children.find(node => node.visible && node.label === 'collection-particle');
+    expect(!!pickup?.getChildByLabel('collection-pickup-star')?.visible).toBe(!reduced);
+    expect(feedback.view(committed).goals[0].collected).toBe(0);
+    expect(feedback.winAge).toBeUndefined();
+    feedback.advance(1);
+    feedback.draw(view);
+    expect(feedback.view(committed).goals[0].collected).toBe(1);
+    expect(feedback.waitingForWin).toBe(true);
+    expect(feedback.winAge).toBe(0);
+    expect(feedback.hudFx.children.some(node => node.visible && node.label === 'collection-pickup-contact')).toBe(!reduced);
+    expect(feedback.hudFx.children.some(node => node.visible && node.label === 'collection-slot-pulse')).toBe(true);
   });
 
   it('delivers bundled and unrenderable credits at the slot without exceeding the goal', () => {

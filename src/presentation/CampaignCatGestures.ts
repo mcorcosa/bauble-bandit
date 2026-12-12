@@ -8,7 +8,7 @@ const IDLES = [
   { take: 'pocket', wait: 8500 }, { take: 'bulb', wait: 10500 }, { take: 'doze', wait: 14000 },
 ] as const;
 const REDUCED_HOLD_MS = 420;
-const HANDOFF_MS = 115;
+const HANDOFF_MS = 135;
 const RELEASE_MS = 150;
 const BLINK_START_MS = 2200;
 export type CatReaction = 'pounce' | 'clamp';
@@ -18,8 +18,8 @@ export type CatIdle = (typeof IDLES)[number]['take'];
 export async function loadCatGestureArt(): Promise<PortraitArt | undefined> {
   const load = (name: string) => Assets.load<Texture>(`${BAUBLE_ASSETS}caught-lights/gesture-${name}.webp`);
   try {
-    const [body, eyes, irises, backing, lids] = await Promise.all(['body', 'eyes', 'irises', 'backing', 'lids'].map(load));
-    return { body, eyes, irises, backing, lids };
+    const [body, eyes, irises, backing, lids, parts] = await Promise.all(['body', 'eyes', 'irises', 'backing', 'lids', 'parts'].map(load));
+    return { body, eyes, irises, backing, lids, parts };
   } catch {
     // Let the HUD keep the original baked idle if a layer is unavailable.
     return undefined;
@@ -53,6 +53,7 @@ export class CampaignCatGestures {
 
   constructor(art: PortraitArt, bow?: Sprite, stageScale = { x: 1, y: 1 }) {
     this.portrait = new CatPortrait(art, bow, stageScale);
+    this.portrait.draw(REST);
     this.sprite.visible = false;
   }
 
@@ -174,7 +175,8 @@ export class CampaignCatGestures {
 
   private draw(pose: typeof REST, label: string) {
     this.pose = pose;
-    this.root.visible = this.sprite.visible = true;
+    this.portrait.restingHead.visible = false;
+    this.sprite.visible = true;
     this.sprite.texture.label = label;
     this.portrait.draw(pose);
   }
@@ -182,7 +184,8 @@ export class CampaignCatGestures {
   private rest() {
     this.endIdle();
     if (this.sprite.visible) this.portrait.draw(REST);
-    this.root.visible = this.sprite.visible = false;
+    this.portrait.restingHead.visible = true;
+    this.sprite.visible = false;
     this.pose = REST;
     this.active = undefined;
     this.recovering = undefined;

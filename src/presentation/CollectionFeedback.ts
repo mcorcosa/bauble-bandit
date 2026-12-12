@@ -1,4 +1,4 @@
-import { Container, Graphics, GraphicsContext, Point } from 'pixi.js';
+import { Container, Graphics, GraphicsContext, Point, Sprite, Texture } from 'pixi.js';
 import { SIZE, type Board, type CampaignAttempt, type ResolutionEvent } from '../domain';
 import type { CampaignPlaybackPresentation } from '../application/CampaignPlayback';
 import type { StrikeHit } from '../application/BoosterStrikePlayback';
@@ -8,9 +8,13 @@ import { CampaignWinRibbon } from './CampaignWinRibbon';
 import { BAUBLE_PERSPECTIVE } from './BaubleBoardPerspective';
 import { breaksBaubleShell, SHELL_SPARK_MS } from './baubleBreakTiming';
 import { BOARD_CELL, GAME_LAYOUT } from './layout';
+import { CollectibleStarArt } from './CollectibleStarArt';
 
 const BURST_CAP = 216;
 const FLIGHT_CAP = 36;
+const TRAIL_COUNT = 4;
+const LANDING_COUNT = 6;
+const LANDING_MS = 174;
 const IMPACT_MS = 174;
 const FLIGHT_START_MS = 45;
 const FLIGHT_DURATION_MS = 410;
@@ -57,7 +61,10 @@ const ring = new GraphicsContext().circle(0, 0, 11).stroke({ color: 0xffffff, wi
 type Mote = { born: number; life: number; x: number; y: number; node: Graphics };
 type Burst = Mote & { dx: number; dy: number; size: number; heading: number; spin: number; tumble: number; tailMs: number };
 type Impact = { core: Graphics; wave: Graphics; born: number; scale: number };
-type Flight = Mote & { slot: number; bend: number };
+type Flight = Omit<Mote, 'node'> & {
+  node: Container; bauble: Sprite; star: Graphics; fallback: Graphics; trail: Graphics[];
+  slot: number; bend: number; tint: number;
+};
 type Arrival = { time: number; slot: number; amount: number };
 type SlotViews = { icon?: Container; count: Container; check: Graphics };
 
@@ -74,6 +81,12 @@ function cellCenter(index: number) {
   return BAUBLE_PERSPECTIVE.project((index % SIZE + .5) * BOARD_CELL, (Math.floor(index / SIZE) + .5) * BOARD_CELL);
 }
 
+function sparkPool(parent: Container, label: string, count: number): Graphics[] {
+  return Array.from({ length: count }, (_, i) => parent.addChild(new Graphics({
+    context: i % 2 ? dot : spark, label, eventMode: 'none', visible: false,
+  })));
+}
+
 /** Replays the committed clear stream into the HUD and animates it on the same clock as the board. */
 export class CollectionFeedback implements CampaignPlaybackPresentation {
   readonly boardFx = new Container({ label: 'collection-bursts', eventMode: 'none', zIndex: .65 });
@@ -85,7 +98,9 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   private readonly bursts = createPool<Burst>(this.boardFx, BURST_CAP, () => ({
     dx: 0, dy: 0, size: 0, heading: 0, spin: 0, tumble: 0, tailMs: 0,
   }), dot);
-  private readonly flights = createPool<Flight>(this.hudFx, FLIGHT_CAP, () => ({ slot: 0, bend: 0 }), flight);
+  private readonly flights: Flight[];
+  private readonly landingSparks: Graphics[][];
+  private readonly landed: { time: number; tint: number }[] = [];
   private readonly sweep = new Graphics({ label: 'collection-check-sweep', eventMode: 'none', visible: false });
   private readonly flashes: Graphics[] = [];
   private readonly checkPops: Graphics[] = [];
@@ -116,6 +131,21 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       this.impactLayer.addChild(wave, core);
       return { core, wave, born: -Infinity, scale: 1 };
     });
+    const starArt = reduced ? undefined : new CollectibleStarArt();
+    if (starArt) {
+      this.hudFx.once('destroyed', () => starArt.destroy());
+      this.hudFx.on('removed', () => { this.landed.length = 0; });
+    }
+    this.landingSparks = slots.map(() => sparkPool(this.hudFx, 'collection-pickup-contact', reduced ? 0 : LANDING_COUNT));
+    this.flights = starArt ? Array.from({ length: FLIGHT_CAP }, () => {
+      const node = this.hudFx.addChild(new Container({ label: 'collection-particle', eventMode: 'none', visible: false }));
+      const trail = sparkPool(node, 'collection-pickup-trail', TRAIL_COUNT);
+      const bauble = node.addChild(new Sprite({ texture: Texture.EMPTY, anchor: .5, label: 'collection-pickup-bauble' }));
+      const star = node.addChild(starArt.create());
+      star.label = 'collection-pickup-star';
+      const fallback = node.addChild(new Graphics(flight));
+      return { node, trail, bauble, star, fallback, born: -Infinity, life: 0, x: 0, y: 0, slot: 0, bend: 0, tint: GOLD };
+    }) : [];
     this.hudFx.addChild(this.sweep);
     for (let i = 0; i < slots.length; i++) {
       const flash = new Graphics({ context: ring, label: 'collection-slot-pulse', eventMode: 'none', visible: false });
@@ -210,13 +240,17 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       const credited = Math.min(this.remainingCredit[slot], awarded.length);
       if (credited <= 0) return;
       this.remainingCredit[slot] -= credited;
-      if (goal.color || directions) this.launch(board, awarded.slice(0, credited), slot, goal.color, credited, delay);
-      else this.credit(slot, credited);
+      this.launch(board, awarded.slice(0, credited), slot, goal.color, credited, delay);
     });
   }
 
   advance(ms: number): void {
+    const previous = this.clock;
     this.clock += ms;
+    for (const { born, life, slot, tint } of this.flights) {
+      const arrival = born + life;
+      if (previous < arrival && arrival <= this.clock) this.landed[slot] = { time: this.clock, tint };
+    }
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const { time, slot, amount } = this.pending[i];
       if (time > this.clock) continue;
@@ -263,23 +297,43 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     for (const mote of this.flights) {
       const t = (this.clock - mote.born) / mote.life;
       const { node } = mote;
-      const alive = t >= 0 && t < 1;
+      const alive = !reduced && t >= 0 && t < 1;
       if (node.visible !== alive) node.visible = alive;
       if (!alive) continue;
       this.yoke.set(mote.x, mote.y);
       this.hudFx.toLocal(this.yoke, board, this.origin);
       this.slotPosition(mote.slot, this.target);
-      const travel = t * t * (3 - 2 * t);
-      node.position.set(lerp(this.origin.x, this.target.x, travel) + Math.sin(Math.PI * travel) * mote.bend,
-        lerp(this.origin.y, this.target.y, travel) - Math.sin(Math.PI * travel) * 48);
-      node.rotation = Math.atan2(this.target.x - this.origin.x + Math.cos(Math.PI * travel) * mote.bend * Math.PI,
-        this.origin.y - this.target.y + Math.cos(Math.PI * travel) * 48 * Math.PI);
-      node.alpha = Math.min(1, .6 + 4 * t);
-      node.scale.set(1.05 - .4 * t);
+      this.pickupPoint(t, mote.bend, this.yoke);
+      node.position.copyFrom(this.yoke);
+      const size = t < .55 ? lerp(33, 38, Math.sin(Math.PI * t / 1.1))
+        : lerp(38, 15, ((t - .55) / .45) ** 2);
+      const tilt = Math.sin(Math.PI * t * 1.8) * (mote.bend < 0 ? -.38 : .38);
+      if (mote.bauble.visible) {
+        mote.bauble.setSize(size, size);
+        mote.bauble.rotation = tilt;
+      } else if (mote.star.visible) {
+        mote.star.scale.set(size / 21);
+        mote.star.rotation = tilt;
+      } else {
+        mote.fallback.scale.set(size / 16);
+      }
+      node.alpha = Math.min(1, .72 + 4 * t);
+      mote.trail.forEach((particle, i) => {
+        const earlier = t - (i + 1) * 23 / mote.life;
+        particle.visible = earlier > 0;
+        if (!particle.visible) return;
+        this.pickupPoint(earlier, mote.bend, this.yoke);
+        particle.position.set(this.yoke.x - node.x + (i % 2 ? -1 : 1) * (3 + i * 2),
+          this.yoke.y - node.y + 3 + i * 2);
+        particle.alpha = (.8 - i * .12) * Math.min(1, earlier * 15, (1 - t) * 14);
+        particle.scale.set(.74 - i * .105);
+        particle.rotation = t * (i % 2 ? -3 : 3);
+      });
     }
     const celebrationAge = this.clock - (this.celebrationAt ?? Infinity);
     this.drawSweep(celebrationAge);
     this.slots.forEach(({ check }, slot) => {
+      this.drawLanding(slot, reduced);
       const arrived = this.clock - (this.pulseAt[slot] ?? -Infinity);
       const colorArrival = !!this.projected?.goals[slot]?.color;
       const pulseDuration = reduced ? 130 : colorArrival ? 215 : 135;
@@ -304,6 +358,31 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
         pop.scale.set(1 + .45 * Math.sin(Math.PI * clamp(beat / 155)));
         pop.alpha = Math.min(1, beat / 45, (190 - beat) / 55);
       }
+    });
+  }
+
+  private pickupPoint(t: number, bend: number, out: Point): void {
+    const travel = t * t * (3 - 2 * t);
+    const arc = Math.sin(Math.PI * travel);
+    out.set(lerp(this.origin.x, this.target.x, travel) + arc * bend,
+      lerp(this.origin.y, this.target.y, travel) - arc * 48);
+  }
+
+  private drawLanding(slot: number, reduced: boolean): void {
+    const landed = this.landed[slot];
+    const t = landed && !reduced ? (this.clock - landed.time) / LANDING_MS : 1;
+    const particles = this.landingSparks[slot];
+    if (landed && t < 1) this.slotPosition(slot, this.target);
+    particles.forEach((particle, i) => {
+      particle.visible = t < 1;
+      if (!particle.visible || !landed) return;
+      const angle = i * Math.PI / 3 - .18;
+      const reach = 4 + (19 + i % 3 * 3) * (1 - (1 - t) ** 2);
+      particle.position.set(this.target.x + Math.cos(angle) * reach, this.target.y + Math.sin(angle) * reach * .75);
+      particle.tint = i % 3 ? landed.tint : 0xfff0cc;
+      particle.rotation = angle + t;
+      particle.alpha = .91 * (1 - t);
+      particle.scale.set(.79 - .45 * t);
     });
   }
 
@@ -433,7 +512,15 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       mote.bend = (i % 2 ? -1 : 1) * (16 + i * 6);
       mote.born = start + 20 * i;
       mote.life = FLIGHT_DURATION_MS + (ARRIVAL_SPACING_MS - 20) * i;
-      mote.node.tint = i % 4 === 0 ? material?.lit ?? GOLD : material?.body ?? (color ? TEAL : GOLD);
+      const icon = this.slots[slot].icon;
+      const texture = color && icon instanceof Sprite ? icon.texture : undefined;
+      mote.bauble.visible = !!texture;
+      mote.bauble.texture = texture ?? Texture.EMPTY;
+      mote.star.visible = !color;
+      mote.fallback.visible = !mote.bauble.visible && !mote.star.visible;
+      mote.tint = material?.body ?? (color ? TEAL : GOLD);
+      mote.fallback.tint = mote.tint;
+      mote.trail.forEach((particle, j) => { particle.tint = j % 2 ? mote.tint : material?.lit ?? GOLD; });
       this.pending.push({ time: mote.born + mote.life, slot, amount: perMote + Number(i < remainder) });
     }
   }

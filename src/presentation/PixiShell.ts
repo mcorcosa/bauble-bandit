@@ -1,3 +1,4 @@
+import { coinAmount, describeAmount, spokenCoins, walletCoin } from './BaubleCurrency';
 import type { PurchaseView } from '../platform/RemoveInterstitials';
 import { PUBLIC_TITLE } from '../branding';
 import { loadBrandArt, type BrandArt } from './BrandArt';
@@ -44,8 +45,8 @@ import { CampaignObjectiveIntro } from './CampaignObjectiveIntro';
 import { BaubleCampaignResult } from './BaubleCampaignResult';
 import { loadCampaignResultPortraits } from './BaubleCampaignResultCat';
 import { BaubleAchievements } from './BaubleAchievements';
-import { BAUBLE_WARDROBE_SIZE, BaubleWardrobe, createWardrobeMenuCat } from './BaubleWardrobe';
-import { campaignWardrobeEntry, wardrobeNewBadge } from './WardrobeEntry';
+import { BaubleWardrobe, createWardrobeMenuCat } from './BaubleWardrobe';
+import { wardrobeNewBadge } from './WardrobeEntry';
 
 type ControlIcon = 'back' | 'pause' | 'restart' | 'play';
 
@@ -57,7 +58,7 @@ export class PixiShell implements Shell, CampaignShell {
   private readonly reducedMotion = this.motionPreference?.matches ?? false;
   private leaderboardData?: { records?: PersonalRecordsStore; leaderboards?: Leaderboards; name?: string };
   private readonly content = new Container();
-  private achievementLayer?: Container;
+  private campaignOverlay?: Container;
   private achievementBook?: BaubleAchievements;
   private refreshAchievementWallet?: (coins: number) => void;
   private achievementMenuActionY?: number;
@@ -253,10 +254,10 @@ export class PixiShell implements Shell, CampaignShell {
       }
     };
     updateText(this.content);
-    if (this.achievementLayer) {
-      this.achievementLayer.scale.copyFrom(this.content.scale);
-      this.achievementLayer.position.copyFrom(this.content.position);
-      updateText(this.achievementLayer);
+    if (this.campaignOverlay) {
+      this.campaignOverlay.scale.copyFrom(this.content.scale);
+      this.campaignOverlay.position.copyFrom(this.content.position);
+      updateText(this.campaignOverlay);
     }
   }
   private panel(parent: Container, bounds: LayoutRect): void {
@@ -275,7 +276,7 @@ export class PixiShell implements Shell, CampaignShell {
     }
   }
   private resetScreen(preserveScores = false): void {
-    this.clearAchievementLayer();
+    this.clearCampaignOverlay();
     this.achievementMenuActionY = undefined;
     this.refreshAchievementWallet = undefined;
     this.stopLoading();
@@ -570,8 +571,17 @@ export class PixiShell implements Shell, CampaignShell {
     } else {
       const message = controls.busy ? (view.playback.replaying ? undefined : 'Saving campaign…') :
         controls.notice ?? campaignOpeningCue(view.playback.state)?.message;
-      if (message) {
-        const cue = this.label(message, 567, BANDIT_INK, 14, footer);
+      if (typeof message === 'object') {
+        const { shortfall, item } = message;
+        const cue = this.label(`${coinAmount(shortfall)} more needed for ${item}.`, BANDIT_CAMPAIGN_LAYOUT.cueY, BANDIT_INK, 14, footer);
+        cue.anchor.y = .5;
+        cue.style.wordWrap = false;
+        cue.x += 10;
+        const coin = footer.addChild(walletCoin());
+        coin.position.set(cue.x - cue.width / 2 - 12, cue.y);
+        describeAmount(cue, `Short by ${spokenCoins(shortfall)} for ${item}.`);
+      } else if (message) {
+        const cue = this.label(message, BANDIT_CAMPAIGN_LAYOUT.cueY, BANDIT_INK, 14, footer);
         cue.anchor.y = .5;
         cue.style.wordWrap = false;
         cue.style.lineHeight = 16;
@@ -582,14 +592,15 @@ export class PixiShell implements Shell, CampaignShell {
       campaignTopControls(footer, () => {
         this.playView?.cancelInput();
         view.pause();
-      }, () => this.sound.enabled, () => this.sound.toggle(), !controls.busy);
-      campaignBoosterTray(footer, view, controls, this.trayArt ?? this.campaignBoosterTextures, this.textResolution);
-      if (controls.unlocked && view.playback.state.outcome.status === 'playing') {
-        campaignWardrobeEntry(footer, !!controls.wardrobeNew, !controls.busy, () => {
+      }, () => this.sound.enabled, () => this.sound.toggle(), !controls.busy,
+      controls.unlocked && view.playback.state.outcome.status === 'playing' ? {
+        hasNew: !!controls.wardrobeNew,
+        open: () => {
           this.playView?.cancelInput();
           view.wardrobe();
-        });
-      }
+        },
+      } : undefined);
+      campaignBoosterTray(footer, view, controls, this.trayArt ?? this.campaignBoosterTextures, this.textResolution);
     }
   }
 
@@ -623,8 +634,16 @@ export class PixiShell implements Shell, CampaignShell {
     menuCat.root.scale.set(1.16);
     menuCat.root.position.set(-133.3, 125);
     this.content.addChild(menuCat.root);
-    const wallet = this.label(progress.coinBalance + ' coins', 390, BANDIT_INK, 20);
-    this.refreshAchievementWallet = coins => { wallet.text = coins + ' coins'; };
+    const wallet = this.label('', 390, BANDIT_INK, 20);
+    wallet.label = 'campaign-menu-wallet';
+    wallet.x += 11;
+    const mark = this.content.addChild(walletCoin());
+    this.refreshAchievementWallet = coins => {
+      wallet.text = coinAmount(coins);
+      mark.position.set(wallet.x - wallet.width / 2 - 13, wallet.y + wallet.height / 2);
+      describeAmount(wallet, `Wallet balance, ${spokenCoins(coins)}`);
+    };
+    this.refreshAchievementWallet(progress.coinBalance);
     this.button(progress.nextLevel === null ? 'Campaign Results' : 'Continue', 430, resume);
     this.wardrobeRouteButton(499, wardrobe, progress.wardrobe.unseen.length > 0);
     this.achievementMenuActionY = 567;
@@ -632,33 +651,12 @@ export class PixiShell implements Shell, CampaignShell {
   }
 
   campaignWardrobe(session: CampaignSession, back: () => void, onSaveState?: (pending: boolean) => void): void {
-    this.screen('', '', false);
-    let wardrobe: BaubleWardrobe | undefined;
-    const mayLeave = () => wardrobe && !wardrobe.savePending;
-    const backButton = this.button('Back', 550, () => { if (mayLeave()) back(); }, undefined, this.content, undefined, false, true);
-    backButton.accessible = true;
-    backButton.accessibleTitle = 'Back';
-    backButton.accessiblePointerEvents = 'none';
-    wardrobe = new BaubleWardrobe(session, this.art!, () => {
-      if (!wardrobe) return;
-      const enabled = mayLeave();
-      backButton.accessible = !!enabled;
-      backButton.eventMode = enabled ? 'static' : 'none';
-      backButton.alpha = enabled ? 1 : .55;
-      onSaveState?.(wardrobe.savePending);
-    });
-    const scale = 380 / BAUBLE_WARDROBE_SIZE.width;
-    wardrobe.root.scale.set(scale);
-    wardrobe.root.position.set((LOGICAL_SCREEN.width - BAUBLE_WARDROBE_SIZE.width * scale) / 2, 72);
-    this.content.addChildAt(wardrobe.root, this.content.getChildIndex(backButton));
-    const accessibility = this.app.renderer.accessibility;
-    if (accessibility && !accessibility.isActive) {
-      accessibility.setAccessibilityEnabled(true);
-      wardrobe.root.once('destroyed', () => accessibility.setAccessibilityEnabled(false));
-    }
-    this.refreshAchievementWallet = () => wardrobe?.refresh();
-    this.achievementMenuActionY = 616;
-    this.layout();
+    this.clearCampaignOverlay();
+    const wardrobe = new BaubleWardrobe(session, this.art!, (snapshot, pending) => {
+      this.refreshAchievementWallet?.(snapshot.progress.coinBalance);
+      onSaveState?.(pending);
+    }, back, this.reducedMotion, this.textResolution);
+    this.mountCampaignOverlay(wardrobe.root, true, ms => wardrobe.update(ms));
     wardrobe.acknowledgeVisit();
   }
 
@@ -676,23 +674,35 @@ export class PixiShell implements Shell, CampaignShell {
         return;
       }
     }
-    this.clearAchievementLayer();
+    this.clearCampaignOverlay();
     const modal = view.kind !== 'button';
-    if (modal) { this.playView?.cancelInput(); this.interruptCampaignIdle?.(); }
+    const ui = new BaubleAchievements(view, () => this.textResolution, this.achievementMenuActionY, this.reducedMotion);
+    if (modal) this.achievementBook = ui;
+    if (view.kind === 'button' && view.toast?.sound) this.sound.campaignCue('objective', () => !ui.root.destroyed);
+    this.mountCampaignOverlay(ui.root, modal, view.kind === 'book' || view.toast ? ms => ui.update(ms) : undefined);
+  }
+
+  private mountCampaignOverlay(layer: Container, modal: boolean, update?: (ms: number) => void): void {
+    this.campaignOverlay = layer;
+    if (modal) {
+      this.playView?.cancelInput();
+      this.interruptCampaignIdle?.();
+      const accessibility = this.app.renderer.accessibility;
+      if (accessibility && !accessibility.isActive) {
+        accessibility.setAccessibilityEnabled(true);
+        layer.once('destroyed', () => accessibility.setAccessibilityEnabled(false));
+      }
+    }
     this.content.interactiveChildren = !modal;
     this.content.accessibleChildren = !modal;
     const meter = this.content.getChildByLabel('campaign-coin-meter', true);
     if (meter) meter.visible = !modal;
-    const ui = new BaubleAchievements(view, () => this.textResolution, this.achievementMenuActionY, this.reducedMotion);
-    if (modal) this.achievementBook = ui;
-    const layer = this.achievementLayer = ui.root;
     const gestureTarget = layer.getChildByLabel('control:Achievements') ?? layer;
     gestureTarget.on('pointerdowncapture', this.unlockSound);
     gestureTarget.on('pointerupcapture', this.unlockSound);
     this.app.stage.addChild(layer);
-    if (view.kind === 'book' || view.toast) {
-      if (view.kind === 'button' && view.toast?.sound) this.sound.campaignCue('objective', () => !layer.destroyed);
-      const advance = () => ui.update(this.app.ticker.deltaMS);
+    if (update) {
+      const advance = () => update(this.app.ticker.deltaMS);
       this.app.ticker.add(advance);
       layer.once('destroyed', () => this.app.ticker.remove(advance));
     }
@@ -700,10 +710,10 @@ export class PixiShell implements Shell, CampaignShell {
     layer.position.copyFrom(this.content.position);
   }
 
-  private clearAchievementLayer(): void {
-    if (!this.achievementLayer) return;
-    this.achievementLayer.destroy({ children: true });
-    this.achievementLayer = undefined;
+  private clearCampaignOverlay(): void {
+    if (!this.campaignOverlay) return;
+    this.campaignOverlay.destroy({ children: true });
+    this.campaignOverlay = undefined;
     this.achievementBook = undefined;
     this.content.interactiveChildren = true;
     this.content.accessibleChildren = true;
@@ -989,7 +999,7 @@ export class PixiShell implements Shell, CampaignShell {
     if (button) { button.eventMode = session.continuePending ? 'none' : 'static'; button.alpha = session.continuePending ? .6 : 1; }
   }
   destroy(): void {
-    this.clearAchievementLayer();
+    this.clearCampaignOverlay();
     this.stopLoading();
     this.unobserveSound?.(); this.unobserveSound = undefined;
     this.scoreHud?.destroy();this.scoreHud=undefined;

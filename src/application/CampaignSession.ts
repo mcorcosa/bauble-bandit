@@ -178,7 +178,7 @@ export class CampaignSession {
     return this.replaceAttempt(level === null ? null : createCampaignAttempt(level));
   }
 
-  /** Buying spends the reward balance once. The item can be equipped separately. */
+  /** Settles the purchase and equips the item in the same save. */
   async buyWardrobeItem(id: WardrobeItemId): Promise<CampaignAction> {
     const blocked = this.blockedAction();
     if (blocked) return blocked;
@@ -189,7 +189,11 @@ export class CampaignSession {
     if (!item || wardrobe.purchases.some(purchase => purchase.id === id)) return { status: 'not-applicable' };
     if (clearedThrough < item.unlockAfter) return { status: 'wardrobe-item-locked' };
     if (coinBalance < item.cost) return { status: 'insufficient-coins' };
-    return this.writeWardrobe({ ...wardrobe, purchases: [...wardrobe.purchases, { id, paid: item.cost }] });
+    return this.writeWardrobe({
+      ...wardrobe,
+      purchases: [...wardrobe.purchases, { id, paid: item.cost }],
+      equipped: { ...wardrobe.equipped, [item.slot]: id },
+    });
   }
 
   /** Pass the entry snapshot's clearance if this visit can retry after a stale save. */

@@ -58,7 +58,7 @@ test('preserves the Level 1 board and pause route while the catalog owns input',
   launch();
   expect(f.view('button')).toBeDefined();
   board.selectBooster('bomb');
-  expect(board.controls().notice).toContain('Level 3');
+  expect(board.controls().notice).toBeUndefined();
   board.pause();
   const [resume] = f.shell.campaignPause.mock.lastCall!;
   f.view('button').open();
@@ -178,6 +178,8 @@ test('All and category filters sort ready, claimed, then relative progress, and 
   try {
     expect(visible().slice(0, 4)).toEqual(['baubles-100','level-10','level-25','baubles-500']);
     const viewport = ui.root.getChildByLabel('achievement-scroll', true)!;
+    expect(ui.root.getChildByLabel('achievement-balance')!.x).toBeGreaterThan(195);
+    expect(ui.root.getChildByLabel('control:Close')!.y).toBeGreaterThanOrEqual(viewport.y + (viewport.hitArea as Rectangle).height);
     const [ready, claimed, unfinished, fourth,, sixth] = viewport.children[0].children;
     expect(ready.y).toBe(claimed.y);
     expect(ready.x).toBe(unfinished.x);
@@ -213,6 +215,72 @@ test('All and category filters sort ready, claimed, then relative progress, and 
   } finally { ui.root.destroy({children: true}); measure.mockRestore(); }
 });
 
+test.each([false, true])('drag tracks the finger, retains overlapping cards and settles on whole rows (reduced motion %s)', reduced => {
+  const measure = vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text, style) => ({
+    width:text.length * Number(style.fontSize) * .55, height:Number(style.fontSize),
+  } as ReturnType<typeof CanvasTextMetrics.measureText>));
+  const entries = achievementBook({}, 100, ['level-10','level-25','level-50','level-75','level-100'])
+    .map(entry => ({...entry, claimed:false}));
+  const claim = vi.fn();
+  const ui = new BaubleAchievements({kind:'book', entries, balance:0, claim, close:vi.fn()}, () => 1, undefined, reduced);
+  const viewport = ui.root.getChildByLabel('achievement-scroll')!;
+  const cards = viewport.children[0];
+  const feather = viewport.getChildByLabel('achievement-edge-feather')!;
+  const touch = (type: 'pointerdowncapture' | 'globalpointermove' | 'pointerup', y: number, timeStamp: number) =>
+    viewport.emit(type, {type, pointerId:1, timeStamp, global:viewport.toGlobal({x:90, y})} as never);
+  const wheel = (deltaY: number) => viewport.emit('wheel',{deltaY,deltaMode:0} as never);
+  try {
+    expect(feather.visible).toBe(false);
+    expect(feather.eventMode).toBe('none');
+    expect(feather.children).toHaveLength(2);
+    const shared = cards.children.slice(2);
+    const icon = shared[0].children[1];
+    touch('pointerdowncapture', 350, 0);
+    for (let i=1;i<=8;i++) touch('globalpointermove',350-i*25,i*100);
+    expect(cards.y).toBe(-200);
+    expect(feather.visible).toBe(true);
+    expect(feather.alpha).toBe(1);
+    expect(cards.children.slice(0,6)).toEqual(shared);
+    expect(cards.children[0].children[1]).toBe(icon);
+    touch('pointerup',150,810);
+    ui.update(500);
+    expect(cards.y).toBe(-166);
+    expect(feather.visible).toBe(false);
+    wheel(-2000); ui.update(150); ui.update(500);
+    touch('pointerdowncapture',350,1000);
+    for (let i=1;i<=8;i++) touch('globalpointermove',350-i*25,1000+i*12);
+    touch('pointerup',150,1100);
+    ui.update(500);
+    expect(cards.y).toBe(reduced ? -166 : -498);
+
+    wheel(-2000); ui.update(150); ui.update(500);
+    touch('pointerdowncapture',200,2000);
+    touch('globalpointermove',140,2020);
+    touch('pointerup',140,2025);
+    const control = () => ui.root.getChildByLabel('claim:level-50',true)!;
+    control().emit('pointertap',{} as never);
+    expect(claim).not.toHaveBeenCalled();
+    if (!reduced) {
+      ui.update(30);
+      touch('pointerdowncapture',250,2055);
+      const stopped = cards.y;
+      ui.update(500);
+      expect(cards.y).toBe(stopped);
+      touch('pointerup',250,2600);
+      control().emit('pointertap',{} as never);
+      expect(claim).not.toHaveBeenCalled();
+      ui.update(500);
+    }
+    touch('pointerdowncapture',250,3200);
+    touch('pointerup',250,3220);
+    control().emit('pointertap',{} as never);
+    expect(claim).toHaveBeenCalledExactlyOnceWith('level-50');
+    wheel(-2000); ui.update(150); ui.update(500);
+    wheel(18); ui.update(150); ui.update(500);
+    expect(cards.y).toBe(-166);
+  } finally { ui.root.destroy({children:true}); measure.mockRestore(); }
+});
+
 test.each([undefined, 408])('compact unlock at action y=%s keeps the icon, accessible identity and reveal timing', menuY => {
   const entry = { ...achievementBook({}, 0, [])[0], earned: true, claimed: false };
   const finished = vi.fn();
@@ -246,7 +314,7 @@ test('card rewards and the balance use visible amounts and wallet icons through 
     width: text.length * Number(style.fontSize) * .55, height: Number(style.fontSize),
   } as ReturnType<typeof CanvasTextMetrics.measureText>));
   const entries = achievementBook({}, 10, ['level-10']).slice(0, 3).map(entry => ({ ...entry, claimed: false }));
-  const model = {kind: 'book', entries, balance: 12, claim: vi.fn(), close: vi.fn()} as const;
+  const model = {kind: 'book', entries, balance: 12_271, claim: vi.fn(), close: vi.fn()} as const;
   const ui = new BaubleAchievements(model, () => 1);
   const labels = (parent: Container): string[] => parent.children.flatMap(child => child instanceof Text ? [child.text] : labels(child));
   try {
@@ -259,7 +327,9 @@ test('card rewards and the balance use visible amounts and wallet icons through 
       expect(labels(ui.root).join(' ')).not.toMatch(/\bcoins?\b/i);
       expect(labels(row)).toContain(phase === 'ready' ? `Claim ${coins}` : phase === 'saving' ? `Saving · ${coins}`
         : phase === 'failed' ? `Save failed · ${coins}` : String(coins));
-      if (phase === 'ready') expect(row.getChildByLabel('claim:' + id)?.accessibleTitle).toContain(coins + ' coins');
+      const state = {ready: 'Claim', saving: 'Saving', failed: 'Save failed. Retry claim of', claimed: 'Claimed'}[phase];
+      expect(row.children.find(child => child.accessible)?.accessibleHint).toBe(`${state} ${coins} coins for ${entries[0].title}`);
+      expect(ui.root.getChildByLabel('achievement-balance')?.accessibleHint).toBe('Wallet balance, 12,271 coins');
     }
   } finally { ui.root.destroy({children: true}); measure.mockRestore(); }
 });
@@ -273,6 +343,7 @@ test.each([false, true])('committed rewards reach the wallet across scroll and r
   const book = {kind:'book', entries, balance:85, close:vi.fn(), claim:vi.fn()} as const;
   const ui = new BaubleAchievements(book, () => 1, undefined, reduced);
   const layer = ui.root.getChildByLabel('achievement-coin-flight')!;
+  const sparks = ui.root.getChildByLabel('reward-coin-sparks');
   const balance = () => (ui.root.getChildByLabel('achievement-balance')!.children[0] as Text).text;
   const scroll = (deltaY: number) => ui.root.getChildByLabel('achievement-scroll')!.emit('wheel',{deltaY,deltaMode:0} as never);
   try {
@@ -291,7 +362,15 @@ test.each([false, true])('committed rewards reach the wallet across scroll and r
     expect(layer.children).toHaveLength(reduced ? 0 : 6);
     if (!reduced) expect(layer.children[0].position).toMatchObject({x:origin.x, y:origin.y});
     expect(balance()).toBe(reduced ? '95' : '85');
-    ui.update(510);
+    ui.update(180);
+    if (reduced) expect(sparks).toBeNull();
+    else expect(sparks?.children.some(coin => coin.visible)).toBe(true);
+    expect(balance()).toBe(reduced ? '95' : '85');
+    ui.update(330);
+    if (!reduced) {
+      const wallet = ui.root.getChildByLabel('achievement-balance')!;
+      expect(sparks?.children.some(coin => coin.visible && coin.x === wallet.x && coin.y === wallet.y)).toBe(true);
+    }
     expect(balance()).toBe(reduced ? '95' : '86');
     scroll(-2000);
     const second = ui.root.getChildByLabel('claim:' + ids[1],true)!;
@@ -307,6 +386,7 @@ test.each([false, true])('committed rewards reach the wallet across scroll and r
     ui.update(900);
     expect(balance()).toBe('100');
     expect(layer.children).toHaveLength(0);
+    if (!reduced) expect(sparks?.children.every(coin => !coin.visible)).toBe(true);
     ui.root.getChildByLabel('control:Close')!.emit('pointertap',{} as never);
     expect(book.close).toHaveBeenCalledOnce();
   } finally { ui.root.destroy({children:true}); measure.mockRestore(); }

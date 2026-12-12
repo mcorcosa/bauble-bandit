@@ -45,6 +45,26 @@ function placementFixture(kind: BoosterKind = 'bomb') {
   return { id, board, tiles, fx, parent, draw, onTrayFlight, onLand };
 }
 
+test('paid comet follows the original arc and emits its first contact sparks exactly at the board target', () => {
+  const { fx, draw } = placementFixture();
+  const ink = fx.root.getChildByLabel('booster-arrival-glint') as Graphics;
+  const head = vi.spyOn(ink, 'circle');
+  const dots = vi.spyOn(fx.root.getChildByLabel('booster-arrival-contact') as Graphics, 'circle');
+  const line = vi.spyOn(ink, 'lineTo');
+  draw(125 * .85);
+  expect(line).toHaveBeenCalledTimes(6);
+  expect(head.mock.calls.some(([, , radius]) => radius === 4.9)).toBe(true);
+  dots.mockClear();
+  draw(99 * .85);
+  expect(dots).not.toHaveBeenCalled();
+  dots.mockClear();
+  draw(1.01 * .85);
+  const center = BAUBLE_PERSPECTIVE.project(330,330);
+  expect(dots).toHaveBeenCalledTimes(7);
+  for (const [x, y] of dots.mock.calls) expect(Math.hypot(x - center.x, y - center.y)).toBeCloseTo(7.2, 1);
+  fx.root.destroy({children:true});
+});
+
 test.each(['bomb', 'crossburst', 'color-sweep'] as const)('a successful %s placement sounds once when its hook arrives in either motion mode', kind => {
   for (const reduced of [false, true]) {
     const { id, fx, draw, onLand } = placementFixture(kind);
@@ -108,6 +128,27 @@ test('each kind has its own pose through a steady 1.82× peak and reduced motion
   expect(draw(1,true)).toBe(tiles);
   expect(fx.root.visible).toBe(false);
   fx.root.destroy({children:true});
+});
+
+test('arrival body, star and clamp follow an enlarged board through hero and seating', () => {
+  for (const age of [400, 760]) {
+    const plain = placementFixture(), fitted = placementFixture();
+    const scale = 386 / 360;
+    fitted.parent.scale.set(scale);
+    plain.draw(age);
+    fitted.draw(age);
+    for (const label of ['arrival-hero', 'arrival-star']) {
+      const before = plain.fx.root.getChildByLabel(label)!;
+      const after = fitted.fx.root.getChildByLabel(label)!;
+      expect(after.scale.x).toBeCloseTo(before.scale.x * scale);
+      expect(after.x - fitted.parent.x).toBeCloseTo((before.x - plain.parent.x) * scale);
+      expect(after.y - fitted.parent.y).toBeCloseTo((before.y - plain.parent.y) * scale);
+    }
+    for (const fixture of [plain, fitted]) {
+      fixture.fx.root.destroy({ children: true });
+      fixture.parent.destroy();
+    }
+  }
 });
 
 test('drag, removal, pause and disposal release a live spotlight without replaying it', () => {

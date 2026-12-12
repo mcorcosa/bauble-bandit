@@ -17,7 +17,18 @@
     .workspace { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(16rem, 1fr); align-items: start; gap: clamp(1rem, 3vw, 2.2rem); }
     .viewer { background: #fffaf1; border: 1px solid #d5c9b9; border-radius: 1rem; overflow: hidden; }
     canvas { display: block; width: 100%; aspect-ratio: 528/390; background: #efe7d9; }
-    .caption { padding: .8rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+    .caption { padding: .7rem 1rem .85rem; }
+    .transport, .ruler { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    .transport { flex-wrap: wrap; }
+    .buttons { display: flex; gap: .35rem; }
+    .ruler { margin-top: .5rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
+    #playhead { display: block; width: 100%; margin: 0; height: 32px; }
+    details { margin-top: .25rem; border-top: 1px solid #d5c9b9; }
+    summary { padding: .65rem 0; cursor: pointer; font-weight: 600; }
+    #slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+    #slots label { display: grid; gap: .2rem; font-size: .875rem; }
+    select { width: 100%; min-height: 44px; font: inherit; background: #fffdf8; color: inherit;
+      border: 1px solid #b5c3b9; border-radius: .45rem; }
     p { margin: .15rem 0 0; font-size: .9rem; }
     fieldset { margin: 0 0 .85rem; padding: 0; border: 0; }
     legend { margin-bottom: .35rem; padding: 0; font-size: 1.1rem; }
@@ -29,12 +40,12 @@
     button[aria-pressed=true], #replay { background: #205e54; color: white; border-color: #205e54; }
     button:disabled { opacity: .5; cursor: wait; }
     :focus-visible { outline: 3px solid #ad6215; outline-offset: 2px; }
-    label { display: inline-flex; gap: .45rem; align-items: center; min-height: 44px; }
+    label[for=reduced] { display: inline-flex; gap: .45rem; align-items: center; min-height: 44px; }
     input { accent-color: #205e54; width: 1.1rem; height: 1.1rem; }
     @media (max-width: 670px) {
       .workspace { display: block; }
       .viewer { position: sticky; top: 0; z-index: 1; margin-bottom: .75rem; }
-      canvas { max-height: 34dvh; object-fit: contain; }
+      canvas { max-height: 29dvh; object-fit: contain; }
       .caption { padding: .5rem .75rem; }
     }
     @media (max-height: 450px) { .viewer { position: static; } }
@@ -48,13 +59,21 @@
       <section class="viewer" aria-label="Animation preview">
         <canvas id="preview" width="528" height="390" aria-label="Caught in the Lights campaign cat"></canvas>
         <div class="caption">
-          <div><h2 id="selection">Caught in the Lights</h2><p id="status" role="status">Loading campaign art…</p></div>
-          <button type="button" id="replay" disabled>Replay</button>
+          <div class="transport">
+            <div><h2 id="selection">Caught in the Lights</h2><p id="status" role="status">Loading campaign art…</p></div>
+            <div class="buttons">
+              <button type="button" id="pause" disabled>Pause</button>
+              <button type="button" id="replay" disabled>Replay</button>
+            </div>
+          </div>
+          <div class="ruler"><label for="playhead">Playhead</label><span id="clock"></span></div>
+          <input type="range" id="playhead" min="0" max="0" value="0" step="1" disabled>
         </div>
       </section>
       <section aria-label="Animation menu">
         <div id="takes"></div>
-        <label><input id="reduced" type="checkbox" disabled> Reduced motion</label>
+        <label for="reduced"><input id="reduced" type="checkbox" disabled> Reduced motion</label>
+        <details><summary>Wardrobe</summary><div id="slots"></div></details>
       </section>
     </div>
   </main>

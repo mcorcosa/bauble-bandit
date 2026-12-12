@@ -10,7 +10,7 @@ import type { WardrobeLoadout } from './CampaignWardrobeCatalog';
 export interface CampaignBoardControls {
   readonly busy: boolean;
   readonly error?: string;
-  readonly notice?: string;
+  readonly notice?: string | { readonly shortfall: number; readonly item: string };
   readonly unlocked: boolean;
   readonly wardrobeNew?: boolean;
   readonly coinBalance: number;
@@ -81,7 +81,7 @@ export class CampaignBoot {
   private pending?: { readonly command: Command; readonly error: string };
   private notice?: string;
   private boardGeneration = 0;
-  private boosterFeedback?: { message: string; until: number };
+  private boosterFeedback?: { message: NonNullable<CampaignBoardControls['notice']>; until: number };
   private achievementView?: CampaignAchievementView;
   private wardrobeSavePending = false;
   private wardrobeReturnTo: WardrobeReturn = 'menu';
@@ -175,11 +175,7 @@ export class CampaignBoot {
       }),
       selectBooster: kind => {
         if (!canAct() || boosterArriving || playback.state.outcome.status !== 'playing') return;
-        const { level, name } = CAMPAIGN_BOOSTERS[kind];
-        if (playback.state.level < level) {
-          this.flashBoosterFeedback(`${name} unlocks at Level ${level}.`);
-          return;
-        }
+        if (playback.state.level < CAMPAIGN_BOOSTERS[kind].level) return;
         playback.cancel();
         const stocked = this.progress!.stock[kind] > 0;
         void this.execute({ action: () => stocked ? session.useStoredBooster(kind) : session.buyBooster(kind), placement: kind });
@@ -253,6 +249,7 @@ export class CampaignBoot {
     const session = this.session!;
     if (!session.snapshot.progress.unlocks.catWardrobe) return;
     this.screen = 'wardrobe';
+    this.achievementView = undefined;
     this.wardrobeReturnTo = returnTo;
     this.wardrobeSavePending = false;
     this.shell.campaignWardrobe(session, () => {
@@ -261,9 +258,7 @@ export class CampaignBoot {
       else void this.showResume({}, returnTo === 'pause');
     }, pending => {
       this.wardrobeSavePending = pending;
-      if (!pending) this.checkAchievements();
     });
-    this.mountAchievements();
   }
 
   private canAct(screen: CampaignScreen): boolean {
@@ -278,7 +273,7 @@ export class CampaignBoot {
   }
 
   private mountAchievements(): void {
-    if (!this.shell.campaignAchievements) return;
+    if (!this.shell.campaignAchievements || this.screen === 'wardrobe') return;
     const session = this.session!;
     const pending = session.pendingAchievementIds;
     for (const id of this.freshAchievementIds) if (!pending.includes(id)) this.freshAchievementIds.delete(id);
@@ -374,7 +369,7 @@ export class CampaignBoot {
     }
   }
 
-  private flashBoosterFeedback(message: string): void {
+  private flashBoosterFeedback(message: NonNullable<CampaignBoardControls['notice']>): void {
     this.boosterFeedback = { message, until: Date.now() + 2500 };
   }
 
@@ -421,7 +416,7 @@ export class CampaignBoot {
       this.playback?.reject(command.shift, result.move.reason);
     } else if (result.status === 'insufficient-coins' && command.placement) {
       const { name, cost } = CAMPAIGN_BOOSTERS[command.placement];
-      this.flashBoosterFeedback(`Need ${cost - this.progress!.coinBalance} more coins for ${name}.`);
+      this.flashBoosterFeedback({ shortfall: cost - this.progress!.coinBalance, item: name });
     } else if (result.status === 'no-eligible-bauble') {
       this.flashBoosterFeedback('No eligible baubles for a booster.');
     } else if (result.status === 'saved' && result.move) {

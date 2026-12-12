@@ -2,7 +2,7 @@ import { Assets, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { WardrobeItemId, WardrobeSlot } from '../application/CampaignWardrobeCatalog';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import { LIGHTS_SCALE } from './BaubleCampaignEvergreen';
-import { portraitTailInfluence, winAttachmentOffset } from './CatPortrait';
+import { portraitTailInfluence, headAttachmentOffset } from './CatPortrait';
 
 export type WardrobeAccessorySlot = WardrobeSlot;
 export type WardrobePortraitView = 'campaign' | 'menu' | 'win' | 'loss';
@@ -113,6 +113,7 @@ const FIT: Record<WardrobePortraitView, PortraitFit> = {
 
 type AttachmentPose = {
   pride?: number;
+  turn?: number;
   headX: number; headY: number; neckX: number; neckY: number; tailX: number; tailY: number;
 };
 const REST: AttachmentPose = { headX: 0, headY: 0, neckX: 0, neckY: 0, tailX: 0, tailY: 0 };
@@ -190,10 +191,11 @@ export class WardrobeAttachments {
       item.root.position.set(x+dx, y+dy);
       item.root.scale.set(scale);
       item.root.rotation = angle;
-      if (p.pride && slot !== 'tail') {
-        const turn = winAttachmentOffset(x, y, p.pride);
-        item.root.position.set(x+dx+turn.x, y+dy+turn.y);
-        item.root.rotation += turn.angle;
+      if ((p.pride || p.turn) && slot !== 'tail') {
+        const turn = headAttachmentOffset(x, y, p.pride ?? 0, p.turn ?? 0);
+        const follow = slot === 'neck' ? .50 : 1;
+        item.root.position.set(x+dx+follow*turn.x, y+dy+follow*turn.y);
+        item.root.rotation += follow*turn.angle;
       }
       if (item.id === 'peppermint-tail-cuff') item.root.scale.x *= .62;
       if (item.id === 'stolen-star') {

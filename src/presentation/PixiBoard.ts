@@ -360,9 +360,10 @@ export class PixiBoard {
     const layout = this.boardLayout;
     const half = EDGE / 2, cosine = Math.cos(impact.rotation), sine = Math.sin(impact.rotation);
     // Recoil around the board center, keeping all tile/effect masks together.
-    this.root.scale.set(impact.scaleX, impact.scaleY); this.root.rotation = impact.rotation;
-    this.root.position.set(layout.x + half - half * (impact.scaleX * cosine - impact.scaleY * sine) + impact.x,
-      layout.y + half - half * (impact.scaleX * sine + impact.scaleY * cosine) + impact.y);
+    const fit = layout.width / EDGE;
+    this.root.scale.set(fit * impact.scaleX, fit * impact.scaleY); this.root.rotation = impact.rotation;
+    this.root.position.set(layout.x + fit * (half - half * (impact.scaleX * cosine - impact.scaleY * sine) + impact.x),
+      layout.y + fit * (half - half * (impact.scaleX * sine + impact.scaleY * cosine) + impact.y));
     const offset = this.swipePointer === undefined ? undefined : this.swipeMotion?.offset;
     const preview = frame.preview;
     const depthFrame = preview && offset !== undefined && offset !== preview.offset ? {

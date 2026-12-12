@@ -21,7 +21,8 @@ const pointsFormat = new Intl.NumberFormat('en');
 const COMPLETE_GREEN = 0x286b38;
 const GOAL_BAR = { x: 26, y: 166, width: 338, height: 41 } as const;
 const GOAL_START = 84, GOAL_END = 306;
-const GOAL_ICON_Y = 176.5, GOAL_COUNT_Y = 195, GOAL_FONT = 19, GOAL_GUTTER = 10;
+const GOAL_ICON_Y = 178, GOAL_COUNT_Y = 195, GOAL_FONT = 19, GOAL_GUTTER = 10;
+const PLATE_INSET = 3;
 const levelRibbon = new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
   colorStops: [{ offset: 0, color: 0x29716b }, { offset: 1, color: 0x18574f }] });
 const movesRibbon = new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
@@ -187,9 +188,9 @@ export class BaubleCampaignHud {
       left += slotWidth;
       count.style.fontSize = GOAL_FONT * fit;
       count.x = icon.x = center;
-      check.position.set(icon.x + icon.width / 2 + 1.5, icon.y - 4);
+      check.position.set(icon.x + icon.width / 2 + 1.5, icon.y - 3);
       const plateWidth = Math.min(slotWidth - 2, Math.max(measured * fit + 9, icon.width + 19));
-      completePlate.roundRect(center - plateWidth / 2, 165.5, plateWidth, 40, 8)
+      completePlate.roundRect(center - plateWidth / 2, GOAL_BAR.y + PLATE_INSET, plateWidth, GOAL_BAR.height - PLATE_INSET * 2, 8)
         .fill(0xe3f0d7).stroke({ color: 0x84a777, width: 1 });
       return { count, check, icon, completePlate, name };
     });

@@ -1,7 +1,8 @@
-import { findMatchGroups, legalMoves, shiftBoard, SIZE, type Shift } from '../domain';
+import { findMatchGroups, legalMoves, shiftBoard, SIZE, type Board, type ResolutionEvent, type Shift } from '../domain';
 import { attemptBoosterSandboxShift, createBoosterSandbox, type BoosterSandboxAttempt } from '../domain/boosterSandbox';
 import { boosterForGroup, type BoosterKind } from '../domain/boosters';
 import { SlidePlayback } from './CampaignPlayback';
+import { planBoosterStrike } from './BoosterStrikePlayback';
 
 const openingSlides: Record<BoosterKind, Shift> = {
   bomb: { axis: 'row', index: 2, offset: -1 },
@@ -36,6 +37,10 @@ function findBoosterSlide(state: BoosterSandboxAttempt, kind: BoosterKind): Shif
 
 export class BoosterSandboxPlayback extends SlidePlayback<BoosterSandboxAttempt> {
   private suggestion?: ReturnType<typeof cueForShift>;
+
+  protected override boosterStrike(board: Board, event: ResolutionEvent, reduced: boolean) {
+    return planBoosterStrike(board, event, reduced);
+  }
 
   constructor(reduced: boolean, setNotice: (notice: string) => void) {
     super(createBoosterSandbox(), () => true, (shift, swipeStart) => {

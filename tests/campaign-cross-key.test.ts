@@ -41,15 +41,22 @@ test.each([
   const effects = new BoosterEffects();
   const glints = vi.spyOn(effects.root, 'circle');
   const streaks = vi.spyOn(effects.root, 'lineTo');
+  const tips = vi.spyOn(effects.root, 'poly');
   effects.update({ board, boosterStrike: { strike, age: 99 } }, false);
   expect(effects.root.context.instructions).toHaveLength(0);
   for (const distance of [0.5, ...reaches]) {
     glints.mockClear();
     streaks.mockClear();
+    tips.mockClear();
     const active = reaches.filter(reach => reach > distance).length;
     effects.update({ board, boosterStrike: { strike, age: beat.windupMs + distance * KEY_CELL_MS } }, false);
-    expect(glints).toHaveBeenCalledTimes(active);
-    expect(streaks).toHaveBeenCalledTimes(active * 3);
+    expect(streaks).toHaveBeenCalledTimes(active * 4);
+    expect(tips).toHaveBeenCalledTimes(active);
+    const newContacts = beat.targets.filter(target => {
+      const age = distance * KEY_CELL_MS - target.flightMs;
+      return age >= 0 && age < 88;
+    }).length;
+    expect(glints).toHaveBeenCalledTimes(active * 2 + newContacts * 7);
   }
   effects.root.destroy();
 });
@@ -215,7 +222,7 @@ test('reduced motion keeps the larger Key and lane ticks stationary', () => {
   lines.mockClear();
   effects.update(hold, true);
   expect(lines.mock.calls).toEqual(ends);
-  expect(glints).not.toHaveBeenCalled();
+  expect(glints).toHaveBeenCalled();
   const normal = projectTiles({ board }, true);
   const keyId = board.cells[at(strike.beats[0].blast.origin)];
   const enlarged = normal.map(tile => tile.id === keyId ? { ...tile, scale: 1.34 } : tile);
