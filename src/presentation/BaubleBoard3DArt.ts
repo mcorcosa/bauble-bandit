@@ -53,39 +53,25 @@ export function baublePaintAtlas(materials: BaublePalette = BAUBLE_MATERIALS, ce
       ctx.fillStyle = bodyColor;
       ctx.fillRect(0, 0, 128, 128);
       paintBaubleMarking(ctx, material, ceramic);
-      if (ceramic) paintCeramicHighlight(ctx);
       // The cap and the inside of a broken shell sample an unprinted patch.
       ctx.fillStyle = ceramic ? bodyColor : material.lit;
       ctx.fillRect(4, 4, 16, 16);
       if (ceramic) {
+        // The tiny cap catches the same softbox along its upper rolled edge.
         ctx.save();
-        ctx.translate(11, 6);
-        ctx.scale(1, .34);
-        const capLight = ctx.createRadialGradient(0, 0, 0, 0, 0, 7);
-        capLight.addColorStop(0, 'rgba(255,255,255,.70)');
-        capLight.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.translate(10, 6);
+        ctx.scale(1, .40);
+        const capLight = ctx.createRadialGradient(0, 0, 0, 0, 0, 8);
+        capLight.addColorStop(0, 'rgba(255,249,241,.74)');
+        capLight.addColorStop(.52, 'rgba(255,249,241,.35)');
+        capLight.addColorStop(1, 'rgba(255,249,241,0)');
         ctx.fillStyle = capLight;
-        ctx.fillRect(-7, -7, 14, 14);
+        ctx.fillRect(-8, -8, 16, 16);
         ctx.restore();
       }
       ctx.restore();
     });
   });
-}
-
-function paintCeramicHighlight(ctx: CanvasRenderingContext2D): void {
-  ctx.save();
-  ctx.translate(38, 37);
-  ctx.rotate(-.56);
-  ctx.scale(1, .47);
-  const reflection = ctx.createRadialGradient(0, 0, 0, 0, 0, 23);
-  reflection.addColorStop(0, 'rgba(255,255,255,.74)');
-  reflection.addColorStop(.24, 'rgba(255,255,255,.52)');
-  reflection.addColorStop(.61, 'rgba(255,255,255,.15)');
-  reflection.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = reflection;
-  ctx.fillRect(-23, -23, 46, 46);
-  ctx.restore();
 }
 
 export function baubleContactPaint() {
@@ -101,6 +87,32 @@ export function baubleContactPaint() {
     contact.addColorStop(1, 'rgba(82, 55, 37, 0)');
     ctx.fillStyle = contact;
     ctx.fillRect(0, 0, 64, 64);
+  });
+}
+
+/** A short contact core and one softer falloff away from the upper-left key. */
+export function bakedBaubleContactPaint() {
+  return paintCanvas(64, 64, ctx => {
+    ctx.save();
+    ctx.translate(37, 37);
+    ctx.rotate(.3);
+    ctx.scale(1, .76);
+    const falloff = ctx.createRadialGradient(0, 0, 0, 0, 0, 23);
+    falloff.addColorStop(0, 'rgba(77, 52, 33, .40)');
+    falloff.addColorStop(.43, 'rgba(86, 62, 42, .25)');
+    falloff.addColorStop(1, 'rgba(86, 62, 42, 0)');
+    ctx.fillStyle = falloff;
+    ctx.fillRect(-23, -23, 46, 46);
+    ctx.restore();
+
+    ctx.translate(29, 34);
+    ctx.scale(1, .70);
+    const contact = ctx.createRadialGradient(0, 0, 0, 0, 0, 16);
+    contact.addColorStop(0, 'rgba(67, 45, 28, .75)');
+    contact.addColorStop(.42, 'rgba(72, 49, 32, .50)');
+    contact.addColorStop(1, 'rgba(72, 49, 32, 0)');
+    ctx.fillStyle = contact;
+    ctx.fillRect(-16, -16, 32, 32);
   });
 }
 

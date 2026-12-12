@@ -228,6 +228,8 @@ export class PixiBoard {
     this.root.on('pointerup', this.up);
     this.root.on('pointerupoutside', this.up);
     this.root.on('pointercancel', this.cancel);
+    // Pixi's event boundary does not forward the browser's native pointercancel.
+    this.app.canvas?.addEventListener('pointercancel', this.cancel);
     this.app.ticker.add(this.tick); this.draw();
   }
   private point(e: FederatedPointerEvent) {
@@ -283,7 +285,7 @@ export class PixiBoard {
     this.swipePointer = this.releasedSwipe = undefined;
     this.swipeMotion?.reset();
   }
-  private readonly cancel = (e: FederatedPointerEvent) => {
+  private readonly cancel = (e: FederatedPointerEvent | PointerEvent) => {
     if (e.pointerId === this.releasedSwipe) return;
     if (e.pointerId === this.swipePointer) this.resetSwipe();
     this.session.cancel(e.pointerId);
@@ -366,9 +368,12 @@ export class PixiBoard {
       layout.y + fit * (half - half * (impact.scaleX * sine + impact.scaleY * cosine) + impact.y));
     const offset = this.swipePointer === undefined ? undefined : this.swipeMotion?.offset;
     const preview = frame.preview;
-    const depthFrame = preview && offset !== undefined && offset !== preview.offset ? {
-      ...frame, preview: { ...preview, offset },
-      potentialMatches: Math.round(offset) === Math.round(preview.offset) ? frame.potentialMatches : undefined,
+    const potential = this.releasedSwipe === undefined ? frame.potentialMatches : undefined;
+    const shownOffset = offset ?? preview?.offset;
+    const depthFrame = preview && shownOffset !== undefined &&
+      (shownOffset !== preview.offset || potential !== frame.potentialMatches) ? {
+      ...frame, preview: { ...preview, offset: shownOffset },
+      potentialMatches: Math.round(shownOffset) === Math.round(preview.offset) ? potential : undefined,
     } : frame;
     const projectedTiles = projectTiles(depthFrame, this.reduced);
     let depthTiles = this.campaignLayer ? projectBaublePreview(projectedTiles, depthFrame, this.reduced) : projectedTiles;
@@ -410,7 +415,6 @@ export class PixiBoard {
       this.hintArrow.alpha = this.reduced ? 1 : .6 + .4 * (.5 - .5 * Math.cos(hint.elapsed / 850 * Math.PI * 2));
       this.hintDestination.alpha = this.hintArrow.alpha;
     }
-    const potential = frame.potentialMatches;
     const mask = frame.terminal && frame.terminal.elapsed >= END_GAME_FALL_MS && !this.reduced ? null : this.mask;
     if ((this.tiles.mask ?? null) !== mask) this.tiles.mask = mask;
     this.mask.visible = this.burstMask.visible = this.blockerMask.visible = mask !== null;
@@ -443,6 +447,7 @@ export class PixiBoard {
     this.scoresDetached = true; this.unobserve(); this.scores.setProjection(undefined); this.scores.root.removeFromParent(); return this.scores;
   }
   destroy(): void {
+    this.app.canvas?.removeEventListener('pointercancel', this.cancel);
     this.arrivals?.cancel();
     if (this.arrivals && this.campaignLayerView) this.campaignLayerView.alpha = 1;
     this.unobserve(); if (!this.scoresDetached) this.scores.destroy();

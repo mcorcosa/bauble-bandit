@@ -56,6 +56,57 @@ it('preallocates wings for exact matching identities and hides them throughout r
   view.destroy(); expect(session.frame.potentialMatches).toBeUndefined();
 });
 
+it('clears the baked preview on native cancel and before a released wrap finishes catching up', async () => {
+  const { Container, Texture } = await import('pixi.js');
+  await import('./pixi-filter-context');
+  const { vi } = await import('vitest');
+  const { PixiBoard } = await import('../src/presentation/PixiBoard');
+  const { BAUBLE_PERSPECTIVE } = await import('../src/presentation/BaubleBoardPerspective');
+  const canvas = new EventTarget();
+  const ticker = { add: vi.fn(), remove: vi.fn() };
+  const app = { canvas, ticker, renderer: { resolution: 1 } } as unknown as import('pixi.js').Application;
+  const session = new PlaySession();
+  const initial = session.state;
+  const parent = new Container();
+  const update = vi.fn((_frame: import('../src/application/PlaySession').PlayFrame,
+    tiles: readonly import('../src/presentation/playProjection').TileProjection[]) => tiles.length > 0);
+  const layer = {
+    root: new Container(), projection: BAUBLE_PERSPECTIVE, update, detach: () => {},
+    destroy: () => {}, hasReplacement: () => true,
+    arrivalArt: () => ({ body: Texture.EMPTY, star: Texture.EMPTY, density: 1 }),
+  };
+  const view = new PixiBoard(app, parent, session, undefined, undefined, undefined, undefined, undefined, layer);
+  const board = parent.children[0];
+  const shift = legalMoves(initial.board).find(move => move.axis === 'row' && Math.abs(move.offset) === 1)!;
+  const tick = ticker.add.mock.calls[0][0];
+  const emit = (event: string, offset: number) => {
+    const point = BAUBLE_PERSPECTIVE.project((2.5 + offset) * 60, (shift.index + .5) * 60);
+    board.emit(event, { pointerId: 7, global: board.toGlobal(point) });
+  };
+  const lit = () => update.mock.lastCall?.[1].some(tile => (tile.matchGlow ?? 0) > 0);
+
+  emit('pointerdown', 0);
+  emit('globalpointermove', shift.offset);
+  tick({ deltaMS: 160 });
+  expect(lit()).toBe(true);
+  canvas.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerId: 7 }));
+  tick({ deltaMS: 16 });
+  expect(lit()).toBe(false);
+  expect(session.state).toBe(initial);
+
+  emit('pointerdown', 0);
+  emit('globalpointermove', shift.offset);
+  tick({ deltaMS: 160 });
+  expect(lit()).toBe(true);
+  emit('pointerup', shift.offset + .05);
+  tick({ deltaMS: 1 });
+  expect(session.frame.potentialMatches?.length).toBeGreaterThan(0);
+  expect(lit()).toBe(false);
+  tick({ deltaMS: 160 });
+  expect(session.frame.potentialMatches).toBeUndefined();
+  view.destroy();
+});
+
 
 it('uses each skin body palette for all nine wing colors', async () => {
   const { potentialWingColor } = await import('../src/presentation/PixiBoard');

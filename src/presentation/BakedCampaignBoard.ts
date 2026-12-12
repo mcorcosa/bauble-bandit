@@ -1,4 +1,4 @@
-import { Assets, Bounds, Color, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Assets, Bounds, Color, Container, DOMAdapter, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { DEFAULT_COLORS, SIZE, type ResolutionEvent } from '../domain';
 import { BOOSTER_KINDS, type BoosterKind } from '../domain/boosters';
 import type { PlayFrame } from '../application/PlaySession';
@@ -19,6 +19,8 @@ const TRAY_SURFACE = -32;
 const CONVEYOR_DEPTH = 63;
 const SCORE_DEPTH = 104;
 const SCORE_INK_INSET = 2;
+const PREVIEW_SCALE_BOOST = .12;
+const SHEEN_SIZE = 72;
 const COLOR_INDEX: ReadonlyMap<string,number> = new Map(DEFAULT_COLORS.map((color,i)=>[color,i]));
 const PREVIEW_COLORS = DEFAULT_COLORS.map(color => new Color(BAKED_CAMPAIGN_MATERIALS[color].lit).toNumber());
 const GLYPHS = [...'0123456789+'];
@@ -80,6 +82,26 @@ const boosterFrame = (kind: BoosterKind, color: string) => `booster-${kind}-${co
 function wrapOcclusion(tuck: number): number {
   const progress = Math.max(0, Math.min(1, (tuck - .30) / .59));
   return 1 - progress * progress * (3 - 2 * progress);
+}
+
+function makePreviewSheen(): Texture {
+  const canvas = DOMAdapter.get().createCanvas(SHEEN_SIZE * 2, SHEEN_SIZE * 2);
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  ctx.scale(2, 2);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(18, 35);
+  ctx.bezierCurveTo(20, 25, 30, 18, 43, 21);
+  for (const [width, opacity] of [[9, .30], [5, .48], [2.4, .94]]) {
+    const falloff = ctx.createLinearGradient(18, 35, 43, 20);
+    falloff.addColorStop(0, 'rgba(255,230,192,0)');
+    falloff.addColorStop(.46, `rgba(255,248,226,${opacity})`);
+    falloff.addColorStop(1, 'rgba(255,248,226,0)');
+    ctx.strokeStyle = falloff;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  return Texture.from(canvas);
 }
 
 class BakedSpriteBatch {
@@ -175,9 +197,13 @@ class BakedBoard implements PixiCampaignBoardLayer {
   readonly projection=BAUBLE_PERSPECTIVE;
   private readonly pose=new StampPose();
   private readonly shadows=new Container();
-  private readonly glow=new Container();
+  private readonly glow = new Container({ label: 'baked-preview-halos' });
   private readonly dipped=new Container({label:'dipped-stamps'});
   private readonly bodyLayer=new Container({label:'baked-stamps'});
+  private readonly sheenLayer = new Container({ label: 'baked-preview-sheen' });
+  private readonly sheenSprites: Sprite[] = [];
+  private sheenTexture?: Texture;
+  private sheenCount = 0;
   private readonly iceLayer=new Container();
   private readonly starLayer=new Container();
   private readonly scoreLayer = new Container({ label: 'baked-score-labels' });
@@ -205,7 +231,7 @@ class BakedBoard implements PixiCampaignBoardLayer {
     this.density = manifest.density;
     this.shells = new BakedShellBreak(textures, manifest.density);
     const crop=new Graphics().rect(0,0,EDGE,EDGE).fill(0xffffff);
-    this.root.addChild(this.shadows,this.glow,this.dipped,this.bodyLayer,this.shells.root,this.iceLayer,this.starLayer,this.scoreLayer,crop);
+    this.root.addChild(this.shadows,this.glow,this.dipped,this.bodyLayer,this.sheenLayer,this.shells.root,this.iceLayer,this.starLayer,this.scoreLayer,crop);
     this.root.mask=crop;
     const batch = (layer: Container, key: string, dipped?: Container, anchorX?: number) =>
       new BakedSpriteBatch(textures, layer, key, manifest.density, manifest.glyphColors[0], dipped, anchorX);
@@ -246,6 +272,7 @@ class BakedBoard implements PixiCampaignBoardLayer {
     this.lastTiles=tiles;
     this.lastScores=scores;
     for(const {mesh} of this.batches)mesh.count=0;
+    this.sheenCount = 0;
     const directSwipe = reduced ? frame.preview?.shift : undefined;
     for (let tile of tiles) {
       if (this.clearedIds.has(tile.id) && !tile.starred) continue;
@@ -264,12 +291,14 @@ class BakedBoard implements PixiCampaignBoardLayer {
     }
     for(const score of scores)this.addScore(score,reduced);
     for(const batch of this.batches)batch.upload();
+    for (let i = this.sheenCount; i < this.sheenSprites.length; i++) this.sheenSprites[i].visible = false;
     return true;
   }
   detach():void { this.lastTiles=undefined;this.lastScores=[];this.clear=undefined;this.clearedIds.clear();this.shells.reset(); }
   destroy(): void {
     this.shells.destroy();
     this.root.destroy({ children: true });
+    this.sheenTexture?.destroy(true);
     for (const texture of this.textures.values()) texture.destroy();
   }
 
@@ -279,8 +308,9 @@ class BakedBoard implements PixiCampaignBoardLayer {
     if (color === undefined || tile.alpha <= .005 || x < -CELL || x > EDGE + CELL || y < -CELL || y > EDGE + CELL) return;
     if (tile.wrap && (x < 0 || x > EDGE || y < 0 || y > EDGE)) return;
     const tuck = tile.wrap?.tuck ?? 0;
-    const sx = tile.scale * tile.stretchX, sy = tile.scale * tile.stretchY;
     const glow = tile.matchGlow ?? 0;
+    const scale = tile.scale * (1 + PREVIEW_SCALE_BOOST * glow);
+    const sx = scale * tile.stretchX, sy = scale * tile.stretchY;
     const insetX = tile.wrap?.insetX ?? 0, insetY = tile.wrap?.insetY ?? 0;
     const bentX = x + insetX * CELL, bentY = y + insetY * CELL;
     const turn = Math.sin(Math.PI * (tile.wrap?.travel ?? 0) / 2);
@@ -295,10 +325,13 @@ class BakedBoard implements PixiCampaignBoardLayer {
       pose.position = boardPoint(bentX + 3.5, bentY + 22, TRAY_SURFACE + 1.6);
       this.shadow.add(pose, tile.alpha * (1 - .8 * tuck) * wrapOcclusion(tuck));
       if (glow > .005) {
-        pose.width = pose.height = 1;
-        pose.position = boardPoint(bentX, bentY + 6, TRAY_SURFACE + 2.1);
-        const index = this.previewLight.add(pose, .47 * glow * tile.alpha);
-        this.previewLight.mesh.setColorAt(index, PREVIEW_COLORS[color]);
+        pose.width = 1.35;
+        pose.height = .96;
+        pose.position = boardPoint(bentX + 2, bentY + 16, TRAY_SURFACE + 2.1);
+        const index = this.previewLight.add(pose, glow * tile.alpha * wrapOcclusion(tuck));
+        const halo = this.previewLight.spriteAt(index);
+        halo.tint = PREVIEW_COLORS[color];
+        halo.label = `${tile.id}:preview-halo`;
       }
       pose.position = tileCenter;
       const insideIce = 1 - .08 * (ice?.alpha ?? 0);
@@ -307,7 +340,8 @@ class BakedBoard implements PixiCampaignBoardLayer {
       pose.face(tileCenter);
       pose.rotateX(Math.sign(insetY) * .49 * turn);
       pose.rotateZ(roll);
-      this.body.add(pose, tile.alpha, color, glow, tuck, Math.sign(insetY) * .49 * turn, tile.booster, tile.id);
+      const body = this.body.add(pose, tile.alpha, color, glow, tuck, Math.sign(insetY) * .49 * turn, tile.booster, tile.id);
+      if (glow > .005) this.addPreviewSheen(this.body.spriteAt(body), tile, glow);
       if (ice) {
         pose.face(tileCenter);
         pose.rotateX(.21);
@@ -337,6 +371,25 @@ class BakedBoard implements PixiCampaignBoardLayer {
       pose.height = sy * boardPlaneScale(z);
       this.star.add(pose, tile.alpha * wrapOcclusion(tuck), 0, 0, tuck);
     }
+  }
+
+  private addPreviewSheen(body: Sprite, tile: TileProjection, glow: number): void {
+    const texture = this.sheenTexture ??= makePreviewSheen();
+    const index = this.sheenCount++;
+    const sheen = this.sheenSprites[index] ??= new Sprite({ texture, anchor: .5, eventMode: 'none' });
+    const parent = body.parent === this.dipped ? this.dipped : this.sheenLayer;
+    if (sheen.parent !== parent) parent.addChild(sheen);
+    // Keep the reflection on the narrower center of shaped boosters.
+    const compact = tile.booster ? .68 : 1;
+    const sx = body.scale.x * body.texture.width / texture.width;
+    const sy = body.scale.y * body.texture.height / texture.height;
+    const lower = tile.booster ? 3 * body.scale.y * body.texture.height / SHEEN_SIZE : 0;
+    sheen.position.set(body.x - Math.sin(body.rotation) * lower, body.y + Math.cos(body.rotation) * lower);
+    sheen.scale.set(sx * compact, sy * compact);
+    sheen.rotation = body.rotation;
+    sheen.alpha = body.alpha * glow;
+    sheen.label = `${tile.id}:preview-sheen`;
+    sheen.visible = true;
   }
 
   private addScore(score:MatchScoreLabel, reduced:boolean):void {
