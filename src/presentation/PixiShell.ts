@@ -467,7 +467,7 @@ export class PixiShell implements Shell, CampaignShell {
       if (event.cascade === 2) hud.gestures?.react('clamp');
     }, view.arrivingPlacement?.id);
     const canPresentArrival = (controls = view.controls()) =>
-      !!this.content.interactiveChildren && !controls.shop && !controls.error && playback.state.outcome.status === 'playing';
+      !!this.content.interactiveChildren && !controls.error && playback.state.outcome.status === 'playing';
     const arrivals = this.campaignLayer && 'root' in this.campaignLayer
       ? new BoosterArrivalFx(this.campaignLayer, view.arrivingPlacement, canPresentArrival,
         column => hud.gestures?.react('pounce', column), (id, kind, current) => boardAudio.land(id, kind, current)) : undefined;
@@ -489,17 +489,23 @@ export class PixiShell implements Shell, CampaignShell {
     let lastAttempt: typeof playback.state | undefined;
     let hudAttempt: typeof playback.state | undefined;
     let lastControls: CampaignBoardControls | undefined;
+    let arrivingId = view.arrivingPlacement?.id;
     let lastProjection: BoardProjection | undefined;
     let result: BaubleCampaignResult | undefined;
     this.playView = new PixiBoard(this.app, this.content, playback, (projection, board, deltaMS, tiles) => {
       const reduced = this.motionPreference?.matches ?? this.reducedMotion;
       if (reduced) finishIntro();
       else intro?.advance(deltaMS, this.textResolution);
-      const controls = view.controls();
+      if (arrivingId && !arrivals?.presenting(arrivingId)) {
+        arrivingId = undefined;
+        view.finishBoosterArrival?.();
+      }
+      const state = view.controls();
+      const controls = arrivals?.root.visible && !state.boosterArriving ? { ...state, boosterArriving: true } : state;
       if (canPresentArrival(controls) && !playback.dragging) boardAudio.visibleLandings(tiles, arrivals);
       if (result) result.update(deltaMS, reduced);
       else {
-        const interrupted = playback.dragging || controls.shop || controls.error || playback.state.outcome.status !== 'playing'
+        const interrupted = playback.dragging || controls.error || playback.state.outcome.status !== 'playing'
           || !this.content.interactiveChildren || !hud.root.isRenderable || !this.content.isRenderable
           || this.adSuspended || this.backgrounded || !!this.adRecoveryView;
         const activity = interrupted ? 'interrupted' : controls.busy || arrivals?.root.visible ? 'resolving' : 'quiet';
@@ -518,7 +524,7 @@ export class PixiShell implements Shell, CampaignShell {
         && lastControls.notice === controls.notice && lastControls.unlocked === controls.unlocked
         && lastControls.coinBalance === controls.coinBalance
         && lastControls.wardrobeNew === controls.wardrobeNew
-        && lastControls.shop === controls.shop && lastControls.stock === controls.stock) return;
+        && lastControls.boosterArriving === controls.boosterArriving && lastControls.stock === controls.stock) return;
       lastAttempt = playback.state;
       lastControls = controls;
       lastProjection = projection;
@@ -571,17 +577,15 @@ export class PixiShell implements Shell, CampaignShell {
         cue.style.lineHeight = 16;
         if (cue.width > 366) cue.scale.set(366 / cue.width);
       }
-      if (!controls.shop) {
-        const meter = campaignCoinMeter(footer, controls.coinBalance, this.textResolution);
-        meter.visible = this.content.interactiveChildren !== false;
-      }
+      const meter = campaignCoinMeter(footer, controls.coinBalance, this.textResolution);
+      meter.visible = this.content.interactiveChildren !== false;
       campaignTopControls(footer, () => {
         this.playView?.cancelInput();
         view.pause();
-      }, () => this.sound.enabled, () => this.sound.toggle(), !controls.busy && !controls.shop);
+      }, () => this.sound.enabled, () => this.sound.toggle(), !controls.busy);
       campaignBoosterTray(footer, view, controls, this.trayArt ?? this.campaignBoosterTextures, this.textResolution);
       if (controls.unlocked && view.playback.state.outcome.status === 'playing') {
-        campaignWardrobeEntry(footer, !!controls.wardrobeNew, !controls.busy && !controls.shop, () => {
+        campaignWardrobeEntry(footer, !!controls.wardrobeNew, !controls.busy, () => {
           this.playView?.cancelInput();
           view.wardrobe();
         });

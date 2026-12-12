@@ -19,7 +19,7 @@
     "facebook"
   ],
   "controls": [
-    "Confirm a campaign booster purchase to place it immediately on a random eligible bauble with zero swipes spent. Older stock uses the same placement without a coin cost. Frozen and already-boosted baubles are excluded. With no eligible bauble, coins and stock stay unchanged. A normal match or chain fires the booster."
+    "Owner-approved campaign booster controls: an unlocked button shows the current price when stock is empty. Tapping it buys and places a booster immediately without a confirmation popup. A tap uses owned stock first at no coin cost. Placement randomly picks an eligible bauble and spends zero swipes. Frozen and already-boosted baubles are excluded. With no eligible bauble, coins and stock stay unchanged. A normal match or chain fires the booster."
   ],
   "decisions": [
     "Use the approved soft 3D direction and accepted campaign as the baseline.",

@@ -39,27 +39,26 @@ function fixture(initial = emptyCampaignSave()) {
   return { boot: new CampaignBoot(store, shell), store, shell, view, board: () => shell.campaignBoard.mock.lastCall![0] };
 }
 
-test('preserves the Level 1 board, purchase dialog and pause route while the catalog owns input', async () => {
+test('preserves the Level 1 board and pause route while the catalog owns input', async () => {
   const f = fixture();
   await f.boot.run();
   const board = f.board();
-  board.selectBooster('bomb');
   const launch = f.view('button').open;
   launch();
   expect(f.view('book').entries).toHaveLength(88);
-  board.cancelBooster();
-  board.confirmPurchase('bomb');
+  board.selectBooster('bomb');
   board.pause();
   expect(board.playback.begin(1, .5, .5)).toBe(false);
   f.boot.background(true);
   f.view('book').close();
   f.boot.background(false);
   f.view('book').close();
-  expect(board.controls().shop).toBe('bomb');
+  expect(board.controls().notice).toBeUndefined();
   expect(f.board()).toBe(board);
   launch();
   expect(f.view('button')).toBeDefined();
-  board.cancelBooster();
+  board.selectBooster('bomb');
+  expect(board.controls().notice).toContain('Level 3');
   board.pause();
   const [resume] = f.shell.campaignPause.mock.lastCall!;
   f.view('button').open();

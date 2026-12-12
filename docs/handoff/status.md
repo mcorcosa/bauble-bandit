@@ -35,6 +35,8 @@ The PM’s local save audit confirmed that four captured saves retained their ba
 
 The PM’s local browser checks at 320 px in touch emulation and 1280 px desktop width verified that placement spent zero swipes and the same pictured bauble retained its booster after reload. A native IndexedDB run on Level 49 filled all 35 eligible cells without replacing ice or existing boosters, refused another purchase without debiting coins, and fired placed boosters through an ordinary match. The Art Director retains visual approval. Physical-phone and hosted checks remain open.
 
+**Tap-to-buy decision, 12 December 2026.** The owner chose to replace the purchase popup with a single tap. An unlocked button with empty stock shows the current price. One tap buys and places the booster when the purchase is available. With stock, the tap places an owned booster first at no coin cost. Prices remain 100, 150, and 200 coins for Blast Bell, Cross Key, and Swirl Lantern. Placement still chooses a random eligible bauble and spends zero swipes. A board with no eligible bauble leaves coins and stock intact. The Gameplay Manager owns the ongoing implementation and acceptance checks.
+
 ### Historical direct-tap booster shop — 10 December 2026
 
 The owner chose “Tap a bauble to activate the effect there” for stocked boosters in the Art Director chat and delegated shop and pricing decisions to the PM. The Art Director retains visual approval. The booster tray implementer owns the local changes, and the Gameplay Manager owns the gameplay review.

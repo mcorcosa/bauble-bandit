@@ -10,6 +10,7 @@ const IDLES = [
 const REDUCED_HOLD_MS = 420;
 const HANDOFF_MS = 115;
 const RELEASE_MS = 150;
+const BLINK_START_MS = 2200;
 export type CatReaction = 'pounce' | 'clamp';
 export type CatActivity = 'quiet' | 'resolving' | 'interrupted';
 export type CatIdle = (typeof IDLES)[number]['take'];
@@ -74,6 +75,17 @@ export class CampaignCatGestures {
     this.start(take, true);
   }
 
+  /** Cue a single take from rest, independently of board activity and idle scheduling. */
+  restart(take: CatTake | 'blink'): void {
+    this.rest();
+    this.winning = this.settling = false;
+    this.quiet = this.settleAge = 0;
+    this.blinkClock = take === 'blink' ? BLINK_START_MS : 0;
+    if (take !== 'blink' && take !== 'innocent') {
+      this.start(take, take !== 'pocket' && take !== 'bulb' && take !== 'doze');
+    }
+  }
+
   interruptIdle(reduced: boolean): void {
     if (!this.active?.reaction) this.update(0, reduced, 'interrupted');
   }
@@ -112,7 +124,7 @@ export class CampaignCatGestures {
         this.nextIdle = (this.nextIdle + 1) % IDLES.length;
       } else {
         this.blinkClock = (this.blinkClock + delta) % 7600;
-        const blink = (this.blinkClock - 2200) / 310;
+        const blink = (this.blinkClock - BLINK_START_MS) / 310;
         if (blink > 0 && blink < 1) this.draw({ ...REST, lids: 1.18 * Math.sin(Math.PI * blink) ** 2 }, 'campaign-cat-blink');
         else this.rest();
         return;

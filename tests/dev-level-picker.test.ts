@@ -85,6 +85,8 @@ describe('dev level picker', () => {
     expect(playback.state.goals[0].collected).toBe(2);
     expect(controls().unlocked).toBe(true);
     advance();
+    expect(level35.onBoard).toHaveBeenLastCalledWith(35);
+    level35.board().advance();
     await vi.waitFor(() => expect(level35.onBoard).toHaveBeenLastCalledWith(36));
     expect(level35.board().playback.state).toEqual(createCampaignAttempt(36));
 

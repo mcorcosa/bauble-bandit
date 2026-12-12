@@ -14,7 +14,7 @@ function viewFor(attempt: CampaignAttempt): CampaignBoardView {
   return {
     playback: new CampaignPlayback(attempt, () => true, vi.fn()), bowTieEquipped: false,
     controls: () => controls, retryAttempt: vi.fn(), retrySave: vi.fn(), advance: vi.fn(), wardrobe: vi.fn(),
-    pause: vi.fn(), selectBooster: vi.fn(), cancelBooster: vi.fn(), confirmPurchase: vi.fn(),
+    pause: vi.fn(), selectBooster: vi.fn(),
   };
 }
 

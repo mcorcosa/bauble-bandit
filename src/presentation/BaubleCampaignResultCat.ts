@@ -4,6 +4,7 @@ import type { WardrobeLoadout } from '../application/CampaignWardrobeCatalog';
 import { createWardrobeAttachments, type WardrobeAttachments } from './BaubleWardrobeAccessories';
 
 type ResultMood = 'win' | 'loss';
+export const RESULT_CAT_DURATION = { win: 770, loss: 590 } as const;
 
 export function loadCampaignResultPortraits(): Record<ResultMood, Promise<Texture | undefined>> {
   const load = (mood: ResultMood) => Assets.load<Texture>(BAUBLE_ASSETS + `caught-lights/results/${mood}.webp`)
@@ -38,7 +39,7 @@ export class BaubleCampaignResultCat {
   }
 
   update(milliseconds: number, reduced: boolean): void {
-    const duration = this.mood === 'win' ? 770 : 590;
+    const duration = RESULT_CAT_DURATION[this.mood];
     if (this.age >= duration) return;
     this.age = reduced ? duration : Math.min(duration, this.age + milliseconds);
     if (this.age === duration) {

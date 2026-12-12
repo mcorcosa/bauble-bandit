@@ -9,12 +9,14 @@ const pickerRoute = '/__dev/level-picker';
 const pickerScript = '/scripts/dev-level-picker.ts';
 const sandboxRoute = '/__dev/booster-sandbox';
 const sandboxScript = '/scripts/booster-sandbox.ts';
+const catRoute = '/__dev/cat-animations';
+const catScript = '/scripts/cat-animations.ts';
 
 function isLocalDevPath(rawPath: string): boolean {
   let path = rawPath;
   try { path = decodeURIComponent(rawPath); } catch { /* Deny malformed picker paths too. */ }
-  return path.startsWith(pickerRoute) || path.startsWith(sandboxRoute) ||
-    /(?:^|[/\\])(?:dev-level-picker|booster-sandbox)\.(?:html|ts)$/i.test(path);
+  return path.startsWith(pickerRoute) || path.startsWith(sandboxRoute) || path.startsWith(catRoute) ||
+    /(?:^|[/\\])(?:dev-level-picker|booster-sandbox|cat-animations)\.(?:html|ts)$/i.test(path);
 }
 
 function devPageNotFound(response: ServerResponse): void {
@@ -39,8 +41,9 @@ export default defineConfig(({ command, mode }) => ({
           ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer);
         const enabled = command === 'serve' && mode === 'development' && !server.config.isProduction && loopback;
         const htmlPath = rawPath === pickerRoute ? 'scripts/dev-level-picker.html'
-          : rawPath === sandboxRoute ? 'scripts/booster-sandbox.html' : undefined;
-        const isScript = rawPath === pickerScript || rawPath === sandboxScript;
+          : rawPath === sandboxRoute ? 'scripts/booster-sandbox.html'
+          : rawPath === catRoute ? 'scripts/cat-animations.html' : undefined;
+        const isScript = rawPath === pickerScript || rawPath === sandboxScript || rawPath === catScript;
         if (!enabled || !(htmlPath || isScript)) {
           devPageNotFound(response);
           return;

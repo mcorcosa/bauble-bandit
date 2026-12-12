@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cat animations · Bauble Bandit</title>
+  <link rel="icon" href="/assets/bauble-bandit/favicon.png">
+  <style>
+    @font-face { font-family: Fredoka; src: url('/assets/fonts/Fredoka.ttf'); font-weight: 300 700; font-display: swap; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f7f2e9; color: #203d37; font: 1rem/1.45 system-ui, sans-serif; }
+    main { max-width: 67rem; margin: auto; padding: clamp(1rem, 3vw, 2.5rem); }
+    a { color: #1c625a; text-underline-offset: .2em; }
+    h1, h2, legend { font-family: Fredoka, system-ui, sans-serif; font-weight: 550; }
+    h1 { margin: .35rem 0 1rem; font-size: clamp(1.7rem, 4vw, 2.6rem); }
+    h2 { margin: 0; font-size: 1.3rem; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(16rem, 1fr); align-items: start; gap: clamp(1rem, 3vw, 2.2rem); }
+    .viewer { background: #fffaf1; border: 1px solid #d5c9b9; border-radius: 1rem; overflow: hidden; }
+    canvas { display: block; width: 100%; aspect-ratio: 528/390; background: #efe7d9; }
+    .caption { padding: .8rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+    p { margin: .15rem 0 0; font-size: .9rem; }
+    fieldset { margin: 0 0 .85rem; padding: 0; border: 0; }
+    legend { margin-bottom: .35rem; padding: 0; font-size: 1.1rem; }
+    .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
+    button { min-height: 44px; padding: .45rem .7rem; border: 1px solid #b5c3b9; border-radius: .55rem;
+      color: inherit; background: #fffdf8; font: inherit; cursor: pointer; }
+    .options button { text-align: left; }
+    button:hover { border-color: #215e54; }
+    button[aria-pressed=true], #replay { background: #205e54; color: white; border-color: #205e54; }
+    button:disabled { opacity: .5; cursor: wait; }
+    :focus-visible { outline: 3px solid #ad6215; outline-offset: 2px; }
+    label { display: inline-flex; gap: .45rem; align-items: center; min-height: 44px; }
+    input { accent-color: #205e54; width: 1.1rem; height: 1.1rem; }
+    @media (max-width: 670px) {
+      .workspace { display: block; }
+      .viewer { position: sticky; top: 0; z-index: 1; margin-bottom: .75rem; }
+      canvas { max-height: 34dvh; object-fit: contain; }
+      .caption { padding: .5rem .75rem; }
+    }
+    @media (max-height: 450px) { .viewer { position: static; } }
+  </style>
+</head>
+<body>
+  <main>
+    <nav><a href="/__dev/level-picker">← Level picker</a></nav>
+    <h1>Cat animations</h1>
+    <div class="workspace">
+      <section class="viewer" aria-label="Animation preview">
+        <canvas id="preview" width="528" height="390" aria-label="Caught in the Lights campaign cat"></canvas>
+        <div class="caption">
+          <div><h2 id="selection">Caught in the Lights</h2><p id="status" role="status">Loading campaign art…</p></div>
+          <button type="button" id="replay" disabled>Replay</button>
+        </div>
+      </section>
+      <section aria-label="Animation menu">
+        <div id="takes"></div>
+        <label><input id="reduced" type="checkbox" disabled> Reduced motion</label>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/scripts/cat-animations.ts"></script>
+</body>
+</html>

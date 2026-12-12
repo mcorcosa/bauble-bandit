@@ -1,6 +1,6 @@
 import { Assets, Container, FillGradient, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import type { CampaignBoardControls, CampaignBoardView } from '../application/CampaignBoot';
-import { CAMPAIGN_BOOSTERS, eligibleBoosterPieces, type BoosterKind } from '../domain/boosters';
+import { CAMPAIGN_BOOSTERS, type BoosterKind } from '../domain/boosters';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import { BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
@@ -14,11 +14,6 @@ const COLORS = { bomb: 'red', 'color-sweep': 'purple', crossburst: 'blue' };
 const PAPER = 0xfff4df, EDGE = 0xcda879;
 const drawerPaper = new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
   colorStops: [{ offset: 0, color: 0xfffaf0 }, { offset: 1, color: 0xffefd7 }] });
-const EFFECT = {
-  bomb: 'Match it to blast nearby baubles.',
-  'color-sweep': 'Match it to clear baubles of its color.',
-  crossburst: 'Match it to clear its row and column.',
-};
 type Art = Readonly<Record<BoosterKind, Texture>>;
 
 /** Reuse the board's baked booster sprites, including their painted shadows and rims. */
@@ -68,6 +63,14 @@ function icon(parent: Container, kind: BoosterKind, art: Art | undefined, y: num
   parent.addChild(piece);
 }
 
+function coinFace() {
+  return new Graphics({ eventMode: 'none' })
+    .circle(12, 0.6, 8).fill(0xc38331)
+    .circle(12, -0.5, 7.6).fill(0xffdb7d).stroke({ color: 0xbb7a2c, width: 1 })
+    .circle(12, -0.5, 5.5).stroke({ color: 0xd89538, width: 0.9 })
+    .poly([12,-4.5, 13.4,-1.7, 16,-.5, 13.4,.8, 12,3.5, 10.6,.8, 8,-.5, 10.6,-1.7]).fill(0xb77b2d);
+}
+
 const coinFormat = new Intl.NumberFormat('en');
 
 export function campaignCoinMeter(parent: Container, balance: number, resolution: number): Container {
@@ -78,11 +81,7 @@ export function campaignCoinMeter(parent: Container, balance: number, resolution
   const label = caption(meter, `${amount} ${balance === 1 ? 'coin' : 'coins'}`, 26, 0, 15, 0x76522d, resolution);
   label.anchor.x = 0;
   meter.position.set(195 - (4 + label.x + label.width) / 2, 660);
-  meter.addChildAt(new Graphics()
-    .circle(12, 0.6, 8).fill(0xc38331)
-    .circle(12, -0.5, 7.6).fill(0xffdb7d).stroke({ color: 0xbb7a2c, width: 1 })
-    .circle(12, -0.5, 5.5).stroke({ color: 0xd89538, width: 0.9 })
-    .poly([12,-4.5, 13.4,-1.7, 16,-.5, 13.4,.8, 12,3.5, 10.6,.8, 8,-.5, 10.6,-1.7]).fill(0xb77b2d), 0);
+  meter.addChildAt(coinFace(), 0);
   return meter;
 }
 
@@ -119,53 +118,31 @@ export function campaignBoosterTray(parent: Container, view: CampaignBoardView, 
     paper.moveTo(split, y + 6).lineTo(split, y + height - 6).stroke({ color: EDGE, width: .9 });
   }
   ORDER.forEach(kind => {
-    const { name, level } = CAMPAIGN_BOOSTERS[kind];
+    const { name, level, cost } = CAMPAIGN_BOOSTERS[kind];
     const count = controls.stock[kind];
-    const hint = count ? `${name}, ${count} owned. Place one on a random bauble.`
-      : view.playback.state.level < level ? `${name}. Unlocks at Level ${level}.` : `Buy ${name}.`;
+    const locked = view.playback.state.level < level;
+    const hint = locked ? `${name} unlocks at Level ${level}.` : count
+      ? `Use ${name}, ${count} owned. Place one on a random bauble.`
+      : `Buy ${name} for ${cost} coins. Place one on a random bauble.`;
     const center = boosterTrayCenter(kind);
     const button = control(parent, name, hint, center.x, y + height / 2, width / 3, height,
-      controls.busy || controls.shop ? undefined : () => view.selectBooster(kind));
-    icon(button, kind, art, center.y - button.y, 51, count ? 1 : .48);
-    const badgeWidth = Math.max(15, String(count).length * 7 + 4);
-    const badge = button.addChild(new Graphics({ eventMode: 'none' }));
-    badge.position.set(19, 6);
-    badge.roundRect(-badgeWidth / 2, -7.5, badgeWidth, 15, 7.5).fill(BANDIT_TEAL).stroke({ color: PAPER, width: 1.2 });
-    if (count) caption(button, String(count), badge.x, badge.y, 12, 0xffffff, resolution);
-    else badge.moveTo(-3, 0).lineTo(3, 0).moveTo(0, -3).lineTo(0, 3).stroke({ color: 0xffffff, width: 2, cap: 'round' });
+      controls.busy || controls.boosterArriving ? undefined : () => view.selectBooster(kind));
+    icon(button, kind, art, center.y - button.y, 51, count && !locked ? 1 : .48);
+    if (locked) {
+      caption(button, `Lv. ${level}`, 37, 4, 12, BANDIT_INK, resolution);
+    } else if (count) {
+      const badgeWidth = Math.max(15, String(count).length * 7 + 4);
+      button.addChild(new Graphics({ eventMode: 'none' }).roundRect(19 - badgeWidth / 2, -1.5, badgeWidth, 15, 7.5)
+        .fill(BANDIT_TEAL).stroke({ color: PAPER, width: 1.2 }));
+      caption(button, String(count), 19, 6, 12, 0xffffff, resolution);
+    } else {
+      button.addChild(new Graphics({ eventMode: 'none' }).roundRect(9, -5, 44, 17, 8.5)
+        .fill(controls.coinBalance >= cost ? BANDIT_TEAL : 0x705844).stroke({ color: PAPER, width: 1.2 }));
+      const coin = button.addChild(coinFace());
+      coin.scale.set(.74);
+      coin.position.set(9, 3.5);
+      caption(button, String(cost), 37, 3.5, 13, 0xffffff, resolution);
+    }
     caption(button, name, 0, 22, 13.5, BANDIT_INK, resolution);
   });
-  if (controls.shop) purchaseDialog(parent, view, controls, controls.shop, art, resolution);
-}
-
-function purchaseDialog(parent: Container, view: CampaignBoardView, controls: CampaignBoardControls,
-  kind: BoosterKind, art: Art | undefined, resolution: number) {
-  const { name, cost, level } = CAMPAIGN_BOOSTERS[kind];
-  const gated = view.playback.state.level < level;
-  const short = controls.coinBalance < cost;
-  const block = gated ? `Unlocks at Level ${level}` : short ? `Need ${cost - controls.coinBalance} more coins`
-    : eligibleBoosterPieces(view.playback.state.board).length ? '' : 'No eligible baubles';
-  const modal = parent.addChild(new Container({ label: 'booster-purchase', eventMode: 'static' }));
-  modal.hitArea = new Rectangle(0, 0, 390, 680);
-  modal.addChild(new Graphics().rect(0, 0, 390, 680).fill({ color: 0x123b35, alpha: .68 })
-    .roundRect(35, 185, 320, 313, 24).fill({ color: 0x163630, alpha: .32 })
-    .roundRect(35, 180, 320, 313, 24).fill(PAPER).stroke({ width: 2, color: EDGE })
-    .roundRect(39, 184, 312, 305, 21).stroke({ width: 1.3, color: 0xfffcf2 }));
-  const medallion = modal.addChild(new Container());
-  medallion.position.set(195, 234);
-  medallion.addChild(new Graphics().circle(0, 0, 36).fill(0xffe6b3).stroke({ color: EDGE, width: 1.1 }));
-  icon(medallion, kind, art, 0, 75);
-  caption(modal, name, 195, 296, 27, BANDIT_INK, resolution);
-  caption(modal, EFFECT[kind], 195, 326, 16, BANDIT_INK, resolution);
-  caption(modal, 'Places on a random bauble', 195, 362, 18, BANDIT_INK, resolution);
-  caption(modal, `Your balance · ${controls.coinBalance.toLocaleString()} coins`, 195, 388, 16, BANDIT_INK, resolution);
-  if (block) caption(modal, block, 195, 415, 16, 0x85501c, resolution);
-  const cancel = control(modal, 'Cancel', `${name}, ${cost} coins. Balance ${controls.coinBalance}. ${block}. Cancel.`,
-    120, 454, 132, 54, view.cancelBooster);
-  const buy = control(modal, 'Buy ' + name, `Place one ${name} on a random bauble for ${cost} coins`, 269, 454, 138, 54,
-    block ? undefined : () => view.confirmPurchase(kind));
-  cancel.addChild(new Graphics().roundRect(-63,-20,126,40,16).fill(0xfffbf3).stroke({ width: 1.4, color: EDGE }));
-  buy.addChild(new Graphics().roundRect(-66,-20,132,40,16).fill(block ? 0xdcd3c2 : BANDIT_TEAL));
-  caption(cancel, 'Cancel', 0, 0, 17, BANDIT_INK, resolution);
-  caption(buy, `Buy · ${cost} coins`, 0, 0, 17, block ? 0x635d51 : 0xffffff, resolution);
 }

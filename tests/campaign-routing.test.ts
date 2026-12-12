@@ -65,10 +65,6 @@ test('keeps new offers through menu and pause, then restores the exact active at
   expect(progress.wardrobe.unseen).toContain('paper-party-crown');
   resume();
   const board = f.board();
-  board.selectBooster('bomb');
-  board.wardrobe();
-  expect(f.shell.campaignWardrobe).not.toHaveBeenCalled();
-  board.cancelBooster();
   board.pause();
   const [, , , pauseEntry] = f.shell.campaignPause.mock.lastCall!;
   expect(pauseEntry?.hasNew).toBe(true);
@@ -129,18 +125,22 @@ test.each(['coins', 'stock'] as const)('presents the hook only on the confirmed 
   f.shell.campaignMenu.mock.lastCall![1]();
   const view = f.board();
   expect(view.arrivingPlacement).toBeUndefined();
+  const before = view.controls().coinBalance;
   const commit = f.store.commit.getMockImplementation()!;
   f.store.commit.mockImplementationOnce(async (...args) => { await commit(...args); throw Error('Receipt lost'); });
   view.selectBooster('bomb');
-  if (payment === 'coins') {
-    view.cancelBooster();
-    expect(f.store.commit).not.toHaveBeenCalled();
-    view.selectBooster('bomb'); view.confirmPurchase('bomb');
-  }
+  view.selectBooster('bomb');
+  view.wardrobe();
+  expect(f.shell.campaignWardrobe).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(view.controls().error).toBeDefined());
   expect(f.board()).toBe(view);
   view.retrySave();
   await vi.waitFor(() => expect(f.board().arrivingPlacement?.kind).toBe('bomb'));
+  f.board().selectBooster('bomb');
+  view.selectBooster('bomb');
+  expect(f.store.commit).toHaveBeenCalledTimes(2);
+  expect(f.board().controls().coinBalance).toBe(before - (payment === 'coins' ? 100 : 0));
+  expect(f.board().playback.state.movesRemaining).toBe(state.movesRemaining);
   expect(f.board().revealObjectives).toBeFalsy();
   f.board().pause();
   f.shell.campaignPause.mock.lastCall![0]();

@@ -15,7 +15,7 @@ export interface CampaignBoardControls {
   readonly wardrobeNew?: boolean;
   readonly coinBalance: number;
   readonly stock: CampaignProgress['stock'];
-  readonly shop?: BoosterKind;
+  readonly boosterArriving?: boolean;
   readonly clearReward?: { readonly coins: number; readonly fresh: boolean };
 }
 
@@ -26,8 +26,7 @@ export interface CampaignBoardView {
   readonly bowTieEquipped: boolean;
   readonly equipped?: WardrobeLoadout;
   selectBooster(kind: BoosterKind): void;
-  cancelBooster(): void;
-  confirmPurchase(kind: BoosterKind): void;
+  finishBoosterArrival?(): void;
   controls(): CampaignBoardControls;
   pause(): void;
   retryAttempt(): void;
@@ -81,7 +80,8 @@ export class CampaignBoot {
   private busy = false;
   private pending?: { readonly command: Command; readonly error: string };
   private notice?: string;
-  private shop?: BoosterKind;
+  private boardGeneration = 0;
+  private boosterFeedback?: { message: string; until: number };
   private achievementView?: CampaignAchievementView;
   private wardrobeSavePending = false;
   private wardrobeReturnTo: WardrobeReturn = 'menu';
@@ -118,13 +118,12 @@ export class CampaignBoot {
     this.active = !inactive;
     if (inactive) {
       this.playback?.cancel();
-      if (!this.achievementView || this.achievementView.kind === 'button') this.shop = undefined;
     } else this.checkAchievements();
   }
 
   private async showResume(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement'> = {},
     paused = false): Promise<void> {
-    this.shop = undefined;
+    this.boosterFeedback = undefined;
     const session = this.session!;
     const { resume, progress } = session.snapshot;
     this.progress = progress;
@@ -141,7 +140,7 @@ export class CampaignBoot {
     } else {
       const playback: CampaignPlayback = new CampaignPlayback(
         resume.attempt.state,
-        () => this.playback === playback && !this.shop && this.canAct('board'),
+        () => this.playback === playback && this.canAct('board'),
         shift => { void this.execute({ action: () => session.shift(shift), shift }); },
         this.reducedMotion,
         () => { if (this.playback === playback) this.checkAchievements(); },
@@ -156,7 +155,9 @@ export class CampaignBoot {
     const playback = this.playback!;
     const session = this.session!;
     this.screen = 'board';
-    const canAct = () => this.playback === playback && this.canAct('board');
+    const generation = ++this.boardGeneration;
+    let boosterArriving = !!cues.arrivingPlacement;
+    const canAct = () => generation === this.boardGeneration && this.playback === playback && this.canAct('board');
     this.shell.campaignBoard({
       playback,
       ...cues,
@@ -165,37 +166,27 @@ export class CampaignBoot {
       controls: () => ({
         busy: this.busy || playback.replaying,
         error: this.pending?.error,
-        notice: this.notice,
+        notice: this.boosterFeedback && Date.now() < this.boosterFeedback.until ? this.boosterFeedback.message : this.notice,
         unlocked: !playback.replaying && this.progress!.unlocks.mainMenu,
         wardrobeNew: this.progress!.wardrobe.unseen.length > 0,
         coinBalance: this.progress!.coinBalance,
-        stock: this.progress!.stock, shop: this.shop,
+        stock: this.progress!.stock, boosterArriving,
         clearReward: playback.state.outcome.status === 'won' ? this.clearReward : undefined,
       }),
       selectBooster: kind => {
-        if (!canAct() || this.shop || playback.state.outcome.status !== 'playing') return;
-        playback.cancel();
-        this.notice = undefined;
-        if (this.progress!.stock[kind] && playback.state.level >= CAMPAIGN_BOOSTERS[kind].level) {
-          void this.execute({ action: () => session.useStoredBooster(kind), placement: kind });
-        } else {
-          this.shop = kind;
+        if (!canAct() || boosterArriving || playback.state.outcome.status !== 'playing') return;
+        const { level, name } = CAMPAIGN_BOOSTERS[kind];
+        if (playback.state.level < level) {
+          this.flashBoosterFeedback(`${name} unlocks at Level ${level}.`);
+          return;
         }
-      },
-      cancelBooster: () => {
-        if (!canAct()) return;
         playback.cancel();
-        this.shop = undefined;
-        this.notice = undefined;
+        const stocked = this.progress!.stock[kind] > 0;
+        void this.execute({ action: () => stocked ? session.useStoredBooster(kind) : session.buyBooster(kind), placement: kind });
       },
-      confirmPurchase: kind => {
-        if (!canAct() || this.shop !== kind || playback.state.outcome.status !== 'playing' ||
-            playback.state.level < CAMPAIGN_BOOSTERS[kind].level || this.progress!.coinBalance < CAMPAIGN_BOOSTERS[kind].cost) return;
-        this.shop = undefined;
-        void this.execute({ action: () => session.buyBooster(kind), placement: kind });
-      },
+      finishBoosterArrival: () => { boosterArriving = false; },
       pause: () => {
-        if (!canAct() || this.shop || playback.state.outcome.status !== 'playing') return;
+        if (!canAct() || playback.state.outcome.status !== 'playing') return;
         playback.cancel();
         this.showPause();
       },
@@ -212,7 +203,7 @@ export class CampaignBoot {
         }
       },
       wardrobe: () => {
-        if (!canAct() || this.shop || playback.state.outcome.status === 'retry') return;
+        if (!canAct() || playback.state.outcome.status === 'retry') return;
         if (!session.snapshot.progress.unlocks.catWardrobe) return;
         playback.cancel();
         this.showWardrobe('board');
@@ -373,17 +364,18 @@ export class CampaignBoot {
   }
 
   private async restoreAchievementRoute(): Promise<void> {
-    const screen = this.screen, shop = this.shop;
+    const screen = this.screen;
     this.achievementView = undefined;
     if (screen === 'menu') this.showMenu();
     else if (screen === 'wardrobe' && this.session!.snapshot.progress.unlocks.catWardrobe) this.showWardrobe(this.wardrobeReturnTo);
     else {
       await this.showResume();
-      if (this.playback?.state.outcome.status === 'playing') {
-        if (screen === 'pause') this.showPause();
-        else this.shop = shop;
-      }
+      if (screen === 'pause' && this.playback?.state.outcome.status === 'playing') this.showPause();
     }
+  }
+
+  private flashBoosterFeedback(message: string): void {
+    this.boosterFeedback = { message, until: Date.now() + 2500 };
   }
 
   private async retrySave(): Promise<void> {
@@ -396,6 +388,7 @@ export class CampaignBoot {
     if (this.busy || this.playback?.replaying || (this.pending && !retry)) return;
     this.busy = true;
     this.notice = undefined;
+    this.boosterFeedback = undefined;
     if (this.screen !== 'board') this.shell.loading('Saving campaign…');
     const session = this.session!;
     const unreadBefore = new Set(session.pendingAchievementIds);
@@ -426,8 +419,11 @@ export class CampaignBoot {
     if (result.status === 'rejected' && command.shift) {
       this.notice = result.move.reason === 'locked' ? 'Frozen line. No move spent.' : 'No match. No move spent.';
       this.playback?.reject(command.shift, result.move.reason);
+    } else if (result.status === 'insufficient-coins' && command.placement) {
+      const { name, cost } = CAMPAIGN_BOOSTERS[command.placement];
+      this.flashBoosterFeedback(`Need ${cost - this.progress!.coinBalance} more coins for ${name}.`);
     } else if (result.status === 'no-eligible-bauble') {
-      this.notice = 'No eligible baubles for a booster.';
+      this.flashBoosterFeedback('No eligible baubles for a booster.');
     } else if (result.status === 'saved' && result.move) {
       this.progress = result.snapshot.progress;
       const { resume } = result.snapshot;
