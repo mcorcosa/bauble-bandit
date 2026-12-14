@@ -1,4 +1,4 @@
-# Bauble Bandit
+# X-Mas Bandit
 
 At the start of every project chat, read [the AI setup guide](docs/ai-setup.md) and [the new-machine handoff](docs/handoff/README.md). Verify your current checkout and role before acting.
 

@@ -20,6 +20,30 @@ const earlyColorArchivePath = new URL('tests/domain/campaign-early-color-revisio
 const archivedEarlyScores = new Map(JSON.parse(readFileSync(earlyColorArchivePath, 'utf8')).map(proof => [proof.level, proof]));
 const moveBudgetArchivePath = new URL('tests/domain/campaign-move-budget-archive.json', root);
 const archivedBudgets = new Map(JSON.parse(readFileSync(moveBudgetArchivePath, 'utf8')).map(entry => [entry.proof.level, entry]));
+const longStageArchivePath = new URL('tests/domain/campaign-long-stage-archive.json', root);
+const archivedLongStages = new Map(JSON.parse(readFileSync(longStageArchivePath, 'utf8')).map(entry => [entry.proof.level, entry]));
+const lengthArchivePath = new URL('tests/domain/campaign-length-revision-archive.json', root);
+const archivedLength = new Map(JSON.parse(readFileSync(lengthArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const level18ArchivePath = new URL('tests/domain/campaign-level-18-revision-archive.json', root);
+const archivedLevel18Relief = new Map(JSON.parse(readFileSync(level18ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const starIncreaseArchivePath = new URL('tests/domain/campaign-star-increase-revision-archive.json', root);
+const archivedStarIncreases = new Map(JSON.parse(readFileSync(starIncreaseArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const level59ArchivePath = new URL('tests/domain/campaign-level-59-revision-archive.json', root);
+const archivedLevel59Score = new Map(JSON.parse(readFileSync(level59ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const level69ArchivePath = new URL('tests/domain/campaign-level-69-revision-archive.json', root);
+const archivedLevel69Relief = new Map(JSON.parse(readFileSync(level69ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const level70ArchivePath = new URL('tests/domain/campaign-level-70-revision-archive.json', root);
+const archivedLevel70Score = new Map(JSON.parse(readFileSync(level70ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const level80ArchivePath = new URL('tests/domain/campaign-level-80-revision-archive.json', root);
+const archivedLevel80Score = new Map(JSON.parse(readFileSync(level80ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const level86ArchivePath = new URL('tests/domain/campaign-level-86-revision-archive.json', root);
+const archivedLevel86Relief = new Map(JSON.parse(readFileSync(level86ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const level89ArchivePath = new URL('tests/domain/campaign-level-89-revision-archive.json', root);
+const archivedLevel89Relief = new Map(JSON.parse(readFileSync(level89ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const level95ArchivePath = new URL('tests/domain/campaign-level-95-revision-archive.json', root);
+const archivedLevel95Budget = new Map(JSON.parse(readFileSync(level95ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const level106ArchivePath = new URL('tests/domain/campaign-level-106-revision-archive.json', root);
+const archivedLevel106Budget = new Map(JSON.parse(readFileSync(level106ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
 const openingsPath = new URL('src/domain/campaignOpenings.ts', root);
 const lateOpeningsPath = new URL('src/domain/campaignLateOpenings.ts', root);
 const extensionOpeningsPath = new URL('src/domain/campaignExtensionOpenings.ts', root);
@@ -585,17 +609,45 @@ function verifyFixedOpenings(domain) {
     if (continued) verifyArchive(domain, continued.proof, continued.sourceRevision);
     const starArchive = archivedStars.get(level);
     if (starArchive) verifyArchive(domain, starArchive.proof, starArchive.sourceRevision);
+    const beforeLevel18Relief = archivedLevel18Relief.get(level);
+    if (beforeLevel18Relief) verifyArchive(domain, beforeLevel18Relief, domain.CAMPAIGN_LENGTH_REVISION);
+    const beforeStarIncrease = archivedStarIncreases.get(level);
+    if (beforeStarIncrease) verifyArchive(domain, beforeStarIncrease, domain.CAMPAIGN_LENGTH_REVISION);
+    const beforeLevel59Score = archivedLevel59Score.get(level);
+    if (beforeLevel59Score) verifyArchive(domain, beforeLevel59Score, domain.CAMPAIGN_LENGTH_REVISION);
+    const beforeLevel69Relief = archivedLevel69Relief.get(level);
+    if (beforeLevel69Relief) verifyArchive(domain, beforeLevel69Relief, domain.CAMPAIGN_LENGTH_REVISION);
+    const beforeLevel70Score = archivedLevel70Score.get(level);
+    if (beforeLevel70Score) verifyArchive(domain, beforeLevel70Score, domain.CAMPAIGN_STAR_INCREASE_REVISION);
+    const beforeLevel80Score = archivedLevel80Score.get(level);
+    if (beforeLevel80Score) verifyArchive(domain, beforeLevel80Score, domain.CAMPAIGN_STAR_INCREASE_REVISION);
+    const beforeLevel86Relief = archivedLevel86Relief.get(level);
+    if (beforeLevel86Relief) verifyArchive(domain, beforeLevel86Relief, domain.CAMPAIGN_STAR_INCREASE_REVISION);
+    const beforeLevel89Relief = archivedLevel89Relief.get(level);
+    if (beforeLevel89Relief) verifyArchive(domain, beforeLevel89Relief, domain.CAMPAIGN_LENGTH_REVISION);
+    const beforeLevel95Budget = archivedLevel95Budget.get(level);
+    if (beforeLevel95Budget) verifyArchive(domain, beforeLevel95Budget, domain.CAMPAIGN_STAR_INCREASE_REVISION);
+    const beforeLevel106Budget = archivedLevel106Budget.get(level);
+    if (beforeLevel106Budget) verifyArchive(domain, beforeLevel106Budget, domain.CAMPAIGN_STAR_INCREASE_REVISION);
+    const beforeLength = archivedLength.get(level);
+    const beforeLengthRevision = domain.preLengthCampaignRevision(level);
+    if (beforeLength) verifyArchive(domain, beforeLength, beforeLengthRevision);
+    const beforeLongStage = archivedLongStages.get(level);
+    if (beforeLongStage) verifyArchive(domain, beforeLongStage.proof, beforeLongStage.sourceRevision);
     const oldBudget = archivedBudgets.get(level);
     if (oldBudget) verifyArchive(domain, oldBudget.proof, oldBudget.sourceRevision);
     const revisionEight = archivedStarQuotas.get(level) ?? archivedLateScores.get(level) ?? archivedEarlyScores.get(level)
-      ?? (oldBudget?.sourceRevision === domain.CAMPAIGN_BOOSTERS_REVISION ? oldBudget.proof : undefined);
+      ?? (oldBudget?.sourceRevision === domain.CAMPAIGN_BOOSTERS_REVISION ? oldBudget.proof : undefined)
+      ?? (beforeLongStage?.sourceRevision === domain.CAMPAIGN_BOOSTERS_REVISION ? beforeLongStage.proof : undefined)
+      ?? (beforeLengthRevision === domain.CAMPAIGN_BOOSTERS_REVISION ? beforeLength : undefined);
     if (revisionEight) verifyArchive(domain, revisionEight, domain.CAMPAIGN_BOOSTERS_REVISION);
     if (level <= publishedLastLevel && domain.hasCampaignDefinition(level, domain.CAMPAIGN_BOOSTERS_REVISION)) {
       const previous = archivedBoosters.get(level) ?? {
         proof: revisionEight ?? proof, sourceRevision: domain.preBoostersCampaignRevision(level),
       };
       verifyArchive(domain, previous.proof, previous.sourceRevision);
-      if (mode === '--update-boosters' && !revisionEight && !oldBudget) {
+      if (mode === '--update-boosters' && !revisionEight && !oldBudget && !beforeLongStage &&
+          !domain.hasCampaignDefinition(level, domain.CAMPAIGN_LENGTH_REVISION)) {
         const current = boosterPracticeProof(domain, domain.createCampaignAttempt(level), previous.proof, proof);
         if (!isDeepStrictEqual(current, proof)) updates.set(level, current);
         if (!isDeepStrictEqual(current, previous.proof)) archivedBoosters.set(level, previous);
@@ -604,9 +656,12 @@ function verifyFixedOpenings(domain) {
       }
     }
     const current = currentProof(domain, level, archived ?? proof);
-    if (mode === '--update-goals' && (oldBudget || revisionEight || archived || continued)) {
+    const prior = beforeLevel106Budget ?? beforeLevel95Budget ?? beforeLevel89Relief ?? beforeLevel86Relief ?? beforeLevel80Score ?? beforeLevel70Score ?? beforeLevel69Relief ??
+      beforeLevel59Score ?? beforeStarIncrease ?? beforeLevel18Relief ?? beforeLength ?? beforeLongStage?.proof ?? oldBudget?.proof ??
+      revisionEight ?? continued?.proof ?? archived;
+    if (mode === '--update-goals' && prior) {
       if (!isDeepStrictEqual(current, proof)) updates.set(level, current);
-      console.log('Level %d · %d → %d moves', level, (oldBudget?.proof ?? revisionEight ?? continued?.proof ?? archived).moves.length, current.moves.length);
+      console.log('Level %d · %d → %d moves', level, prior.moves.length, current.moves.length);
     } else if (!isDeepStrictEqual(current, proof)) {
       throw new Error('Proof differs from the fixed current board for Level ' + level);
     }

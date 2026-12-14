@@ -171,6 +171,9 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     return this.freshWin && (this.celebrationAt === undefined || this.clock < this.celebrationAt + CAMPAIGN_WIN_HOLD_MS);
   }
 
+  /** A reserved credit is due at the end of each flight or on its reduced-motion destination pulse. */
+  get waitingForObjectiveArrivals(): boolean { return this.pending.length > 0; }
+
   takeWinRibbon(): CampaignWinRibbon | undefined {
     const ribbon = this.ribbon;
     this.ribbon = undefined;

@@ -1,7 +1,8 @@
 import { timingHandler } from './scripts/levelTimingServer';
 import { defineConfig } from 'vite';
 import { PUBLIC_TITLE } from './src/branding';
-import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { CAT_WARDROBE_ENABLED } from './src/application/campaignFeatures';
+import { appendFileSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 
@@ -96,8 +97,17 @@ export default defineConfig(({ command, mode }) => ({
       });
     },
   }, {
+    name: 'campaign-wardrobe-atlas',
+    apply: 'build',
+    writeBundle(output) {
+      // Vite copies public assets ahead of the build. Omit only the Wardrobe atlas.
+      if (!CAT_WARDROBE_ENABLED && output.dir) {
+        rmSync(resolve(output.dir, 'assets/bauble-bandit/wardrobe/accessories/bandit-accessories.webp'), { force: true });
+      }
+    },
+  }, {
     name: 'facebook-sdk-host',
-    transformIndexHtml: (html) => html.replace('__PUBLIC_GAME_TITLE__', PUBLIC_TITLE).replace('<!-- platform-sdk -->', mode === 'facebook'
+    transformIndexHtml: (html) => html.replaceAll('__PUBLIC_GAME_TITLE__', PUBLIC_TITLE).replace('<!-- platform-sdk -->', mode === 'facebook'
       ? '<script id="facebook-sdk" async src="https://connect.facebook.net/en_US/fbinstant.8.0.js"></script>' : ''),
   }],
 }));

@@ -7,7 +7,7 @@ import { BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
 import { campaignWardrobeEntry } from './WardrobeEntry';
 
-const ORDER: readonly BoosterKind[] = ['bomb', 'color-sweep', 'crossburst'];
+const ORDER: readonly BoosterKind[] = ['bomb', 'crossburst', 'color-sweep'];
 const DRAWER = { x: 20, y: 590, width: 350, height: 60 };
 export function boosterTrayCenter(kind: BoosterKind) {
   return { x: DRAWER.x + (ORDER.indexOf(kind) + .5) * DRAWER.width / 3, y: DRAWER.y + 23 };

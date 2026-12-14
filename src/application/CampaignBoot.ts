@@ -6,12 +6,14 @@ import { WARDROBE_UNLOCK_LEVEL, type CampaignAchievementBookEntry, type Campaign
 import { CampaignPlayback } from './CampaignPlayback';
 import { CampaignSession, type CampaignAction, type CampaignSaveObserver } from './CampaignSession';
 import type { WardrobeLoadout } from './CampaignWardrobeCatalog';
+import { CAT_WARDROBE_ENABLED } from './campaignFeatures';
 
 export interface CampaignBoardControls {
   readonly busy: boolean;
   readonly error?: string;
   readonly notice?: string | { readonly shortfall: number; readonly item: string };
   readonly unlocked: boolean;
+  readonly wardrobeAvailable?: boolean;
   readonly wardrobeNew?: boolean;
   readonly coinBalance: number;
   readonly stock: CampaignProgress['stock'];
@@ -41,7 +43,7 @@ export interface CampaignShell {
   campaignBoard(view: CampaignBoardView): void;
   campaignPause(resume: () => void, retry: () => void, menu?: () => void,
     wardrobe?: { open: () => void; hasNew: boolean }): void;
-  campaignMenu(progress: CampaignProgress, resume: () => void, wardrobe: () => void): void;
+  campaignMenu(progress: CampaignProgress, resume: () => void, wardrobe?: () => void): void;
   campaignWardrobe(session: CampaignSession, back: () => void, onSaveState?: (pending: boolean) => void): void;
   campaignEnd(back: () => void): void;
   campaignAchievements?(view: CampaignAchievementView): void;
@@ -110,8 +112,7 @@ export class CampaignBoot {
     } finally {
       this.busy = false;
     }
-    if (this.session.snapshot.progress.unlocks.mainMenu) this.showMenu();
-    else await this.showResume();
+    await this.showResume();
   }
 
   background(inactive: boolean): void {
@@ -129,7 +130,12 @@ export class CampaignBoot {
     this.progress = progress;
     const receipt = resume.kind === 'attempt' ? resume.attempt.clearReceipt : undefined;
     this.clearReward = receipt && { coins: receipt.coins, fresh: false };
-    if (resume.kind === 'level') {
+    if (resume.kind === 'attempt' && resume.attempt.state.outcome.status === 'won' && !receipt) {
+      // Older wins already credited their clear. Reuse Continue's transition
+      // instead of reopening a result without a modern reward receipt.
+      this.screen = 'startup';
+      await this.execute({ action: () => session.advance(), startsAttempt: true });
+    } else if (resume.kind === 'level') {
       this.screen = 'startup';
       await this.execute({ action: () => session.start(), startsAttempt: true });
     } else if (resume.kind === 'complete') {
@@ -161,14 +167,15 @@ export class CampaignBoot {
     this.shell.campaignBoard({
       playback,
       ...cues,
-      bowTieEquipped: this.progress!.wardrobe.bowTieEquipped,
-      equipped: this.progress!.wardrobe.equipped,
+      bowTieEquipped: CAT_WARDROBE_ENABLED && this.progress!.wardrobe.bowTieEquipped,
+      equipped: CAT_WARDROBE_ENABLED ? this.progress!.wardrobe.equipped : undefined,
       controls: () => ({
         busy: this.busy || playback.replaying,
         error: this.pending?.error,
         notice: this.boosterFeedback && Date.now() < this.boosterFeedback.until ? this.boosterFeedback.message : this.notice,
         unlocked: !playback.replaying && this.progress!.unlocks.mainMenu,
-        wardrobeNew: this.progress!.wardrobe.unseen.length > 0,
+        wardrobeAvailable: CAT_WARDROBE_ENABLED && !playback.replaying && this.progress!.unlocks.catWardrobe,
+        wardrobeNew: CAT_WARDROBE_ENABLED && this.progress!.wardrobe.unseen.length > 0,
         coinBalance: this.progress!.coinBalance,
         stock: this.progress!.stock, boosterArriving,
         clearReward: playback.state.outcome.status === 'won' ? this.clearReward : undefined,
@@ -199,7 +206,7 @@ export class CampaignBoot {
         }
       },
       wardrobe: () => {
-        if (!canAct() || playback.state.outcome.status === 'retry') return;
+        if (!CAT_WARDROBE_ENABLED || !canAct() || playback.state.outcome.status === 'retry') return;
         if (!session.snapshot.progress.unlocks.catWardrobe) return;
         playback.cancel();
         this.showWardrobe('board');
@@ -216,13 +223,9 @@ export class CampaignBoot {
     this.playback = undefined;
     this.shell.campaignMenu(progress, () => {
       if (!this.canAct('menu')) return;
-      const { resume } = session.snapshot;
-      if (resume.kind === 'attempt' && resume.attempt.state.outcome.status === 'won' && !resume.attempt.clearReceipt) {
-        void this.execute({ action: () => session.advance(), startsAttempt: true });
-      } else {
-        void this.showResume();
-      }
-    }, () => { if (this.canAct('menu')) this.showWardrobe('menu'); });
+      void this.showResume();
+    }, CAT_WARDROBE_ENABLED && progress.unlocks.catWardrobe
+      ? () => { if (this.canAct('menu')) this.showWardrobe('menu'); } : undefined);
     this.mountAchievements();
   }
 
@@ -237,7 +240,7 @@ export class CampaignBoot {
         void this.execute({ action: () => this.session!.retryAttempt(), startsAttempt: true });
       },
       progress.unlocks.mainMenu ? () => { if (this.canAct('pause')) this.showMenu(); } : undefined,
-      progress.unlocks.catWardrobe ? {
+      CAT_WARDROBE_ENABLED && progress.unlocks.catWardrobe ? {
         open: () => { if (this.canAct('pause')) this.showWardrobe('pause'); },
         hasNew: progress.wardrobe.unseen.length > 0,
       } : undefined,
@@ -247,7 +250,7 @@ export class CampaignBoot {
 
   private showWardrobe(returnTo: WardrobeReturn): void {
     const session = this.session!;
-    if (!session.snapshot.progress.unlocks.catWardrobe) return;
+    if (!CAT_WARDROBE_ENABLED || !session.snapshot.progress.unlocks.catWardrobe) return;
     this.screen = 'wardrobe';
     this.achievementView = undefined;
     this.wardrobeReturnTo = returnTo;
@@ -362,7 +365,9 @@ export class CampaignBoot {
     const screen = this.screen;
     this.achievementView = undefined;
     if (screen === 'menu') this.showMenu();
-    else if (screen === 'wardrobe' && this.session!.snapshot.progress.unlocks.catWardrobe) this.showWardrobe(this.wardrobeReturnTo);
+    else if (CAT_WARDROBE_ENABLED && screen === 'wardrobe' && this.session!.snapshot.progress.unlocks.catWardrobe) {
+      this.showWardrobe(this.wardrobeReturnTo);
+    }
     else {
       await this.showResume();
       if (screen === 'pause' && this.playback?.state.outcome.status === 'playing') this.showPause();
@@ -412,7 +417,7 @@ export class CampaignBoot {
       for (const id of session.pendingAchievementIds) if (!unreadBefore.has(id)) this.freshAchievementIds.add(id);
     }
     if (result.status === 'rejected' && command.shift) {
-      this.notice = result.move.reason === 'locked' ? 'Frozen line. No move spent.' : 'No match. No move spent.';
+      this.notice = result.move.reason === 'locked' ? 'Frozen line. No move spent.' : undefined;
       this.playback?.reject(command.shift, result.move.reason);
     } else if (result.status === 'insufficient-coins' && command.placement) {
       const { name, cost } = CAMPAIGN_BOOSTERS[command.placement];

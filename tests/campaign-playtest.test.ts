@@ -3,26 +3,41 @@ import { createCampaignPlaytest, MAX_PLAYTEST_ATTEMPTS } from '../scripts/campai
 import { campaignProgress, emptyCampaignSave } from '../src/application/CampaignProgress';
 import type { CampaignSnapshot } from '../src/application/CampaignSession';
 import { attemptCampaignShift, createCampaignAttempt, type CampaignAttempt, type Shift } from '../src/domain';
+import { CAMPAIGN_LENGTH_REVISION, LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
+import replays from './domain/campaign-winning-replays.json';
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
-const opening = createCampaignAttempt(1);
-const play = (moves: readonly Shift[]) => moves.reduce((state, shift) => {
+const opening = createCampaignAttempt(1, LEGACY_CAMPAIGN_REVISION);
+const play = (moves: readonly Shift[], from = opening) => moves.reduce((state, shift) => {
   const turn = attemptCampaignShift(state, shift);
   if (!turn.accepted) throw new Error('Rejected playtest fixture move');
   return turn.state;
-}, opening);
+}, from);
 const quickWin = play([row(2, 1)]);
 const lastMoveWin = play([column(3, -1), row(0, 1), row(0, -1), row(0, -1)]);
 const failure = play([column(3, -1), row(1, -1), row(0, -1), column(0, -1)]);
 
-function snapshot(id: number, state: CampaignAttempt): CampaignSnapshot {
+function snapshot(id: number, state: CampaignAttempt, budget = opening.movesRemaining): CampaignSnapshot {
   return {
-    revision: id + opening.movesRemaining - state.movesRemaining,
+    revision: id + budget - state.movesRemaining,
     resume: { kind: 'attempt', attempt: { id, state } },
     progress: campaignProgress(emptyCampaignSave()),
   };
 }
+
+test('records the real swipe count and revision for a current Level 1 win', () => {
+  const capture = createCampaignPlaytest(memoryStorage());
+  const start = createCampaignAttempt(1);
+  const moves = replays[0].moves as Shift[];
+  capture.record(snapshot(1, start, start.movesRemaining), false);
+  capture.record(snapshot(1, play(moves.slice(0, 1), start), start.movesRemaining), false);
+  expect(capture.jsonl()).toBe('');
+  capture.record(snapshot(1, play(moves, start), start.movesRemaining), true);
+  expect(JSON.parse(capture.jsonl())).toMatchObject({
+    definitionRevision: CAMPAIGN_LENGTH_REVISION, won: true, budget: 5, movesSpent: 2, movesLeft: 3,
+  });
+});
 
 function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
   const values = new Map<string, string>();

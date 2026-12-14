@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { attemptCampaignShift, createCampaignAttempt, type CampaignAttempt, type Shift } from '../src/domain';
+import { LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import { CampaignBoardAudio } from '../src/presentation/campaignAudio';
 import { GameSound } from '../src/presentation/GameSound';
 import { projectTiles } from '../src/presentation/playProjection';
@@ -387,7 +388,7 @@ test('a Lantern activates once and the first frozen victim cracks at contact, wi
 
 test.each([false, true])('fresh win and retry each sound once after settlement and terminal restores stay quiet (reduced = %s)', async reduced => {
   const { sound, named } = fixture(); sound.unlock(); await settle();
-  const opening = createCampaignAttempt(1);
+  const opening = createCampaignAttempt(1, LEGACY_CAMPAIGN_REVISION);
   for (const moves of [[row(2, 1)], [column(3, -1), row(1, -1), row(0, -1), column(0, -1)]]) {
     const playback = new CampaignPlayback(opening, () => true, () => {}, reduced);
     const audio = new CampaignBoardAudio(playback, sound, () => true, () => {});

@@ -1,5 +1,7 @@
 import { Assets, Sprite, Texture, TextureSource } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/application/campaignFeatures', () => ({ CAT_WARDROBE_ENABLED: true }));
 import { loadWardrobeAccessoryArt } from '../src/presentation/BaubleWardrobeAccessories';
 import { CatAnimationPreview } from '../scripts/cat-animations';
 import { CAT_GESTURE_CLIPS } from '../src/presentation/catGestureFrames';

@@ -1,4 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+
+vi.mock('../src/application/campaignFeatures', () => ({ CAT_WARDROBE_ENABLED: true }));
 import {
   decodeCampaignSave, emptyCampaignSave, type CampaignSave,
 } from '../src/application/CampaignProgress';
@@ -194,7 +196,7 @@ test('accepts V1 attempts and materializes a parked Level 6 with unchanged progr
   const levelSixWin = replays[5].moves as readonly Shift[];
   for (const shift of levelSixWin) expect(await migrated.shift(shift)).toMatchObject({ status: 'saved' });
   const reloaded = await CampaignSession.open(backing);
-  expect(reloaded.snapshot.progress).toMatchObject({ clearedThrough: 6, coinBalance: 57, nextLevel: 7, wardrobe: equipped });
+  expect(reloaded.snapshot.progress).toMatchObject({ clearedThrough: 6, coinBalance: 63, nextLevel: 7, wardrobe: equipped });
   expect(await reloaded.retryAttempt()).toMatchObject({ status: 'saved' });
   for (const shift of levelSixWin) expect(await reloaded.shift(shift)).toMatchObject({ status: 'saved' });
   expect(reloaded.snapshot.progress).toEqual(migrated.snapshot.progress);

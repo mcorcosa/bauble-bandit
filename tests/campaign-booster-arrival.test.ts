@@ -6,6 +6,7 @@ import { arrivalPose, BoosterArrivalFx, earnedArrivals } from '../src/presentati
 import { BAUBLE_PERSPECTIVE } from '../src/presentation/BaubleBoardPerspective';
 import { projectTiles } from '../src/presentation/playProjection';
 import type { BoosterKind } from '../src/domain/boosters';
+import { boosterTrayCenter } from '../src/presentation/BaubleBoosterTray';
 
 test('earned glints come from the scoring group containing the actual reward cell', () => {
   const state = createCampaignAttempt(3);
@@ -44,6 +45,15 @@ function placementFixture(kind: BoosterKind = 'bomb') {
   const draw = (age: number, reduced = false) => fx.update({ board },tiles,parent,BAUBLE_PERSPECTIVE,reduced,age);
   return { id, board, tiles, fx, parent, draw, onTrayFlight, onLand };
 }
+
+test.each(['bomb', 'crossburst', 'color-sweep'] as const)('a %s placement launches from its physical tray cell', kind => {
+  const { fx, draw } = placementFixture(kind);
+  const circle = vi.spyOn(fx.root.getChildByLabel('booster-arrival-glint') as Graphics, 'circle');
+  draw(0);
+  const origin = boosterTrayCenter(kind);
+  expect(circle).toHaveBeenCalledWith(origin.x, origin.y, 31);
+  fx.root.destroy({ children: true });
+});
 
 test('paid comet follows the original arc and emits its first contact sparks exactly at the board target', () => {
   const { fx, draw } = placementFixture();

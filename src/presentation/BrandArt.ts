@@ -26,6 +26,10 @@ export class BrandArt {
   logo(variant: BrandVariant, x: number, y: number, width: number, height: number): Sprite {
     const sprite = new Sprite(this.textures[variant]);
     sprite.label = 'public-logo:' + variant; sprite.accessibleTitle = PUBLIC_TITLE;
+    sprite.accessible = true;
+    sprite.accessibleType = 'section';
+    sprite.accessibleHint = PUBLIC_TITLE;
+    sprite.accessiblePointerEvents = 'none';
     sprite.anchor.set(.5); sprite.position.set(x, y); sprite.eventMode = 'none';
     sprite.scale.set(Math.min(width / sprite.texture.width, height / sprite.texture.height));
     return sprite;

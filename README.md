@@ -1,16 +1,16 @@
-# Bauble Bandit
+# X-Mas Bandit
 
-Slide rows and columns around a 6×6 board to collect baubles before your moves run out. Clear five levels to unlock Cat Wardrobe and earn enough coins for the cat’s red bow tie.
+Slide rows and columns around a 6×6 board to collect baubles before your moves run out. Earn coins on first clears and spend them on boosters. Cat Wardrobe is temporarily paused during CrazyGames preparation.
 
 ## Run locally
 
-Use Node.js 24.11.1 and npm 11.6.2 to match the migration workstation. From the repository root, run:
+Use the [shared local game](http://127.0.0.1:5173/). If the server is down, use Node.js 24.11.1 and npm 11.6.2 and run these commands from the repository root.
 
 ```sh
 npm ci
-npm run dev
+npm run dev -- --port 5173 --strictPort
 ```
 
-Open the loopback URL printed by Vite. A fresh browser profile starts on Level 1. Progress is saved in that browser at that origin. The local campaign includes Levels 1–5 and a saved continuation destination for Level 6. Playable Level 6 is pending.
+A fresh browser profile starts at Level 1 of the 200-level local campaign. Progress is saved in that browser at that origin.
 
 Start with the [new-machine handoff](docs/handoff/README.md) for setup, production builds, winning replays, known test failures, and how to restart the Codex team.

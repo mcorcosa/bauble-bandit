@@ -1,6 +1,7 @@
 import { Assets, Container, Sprite, type Texture } from 'pixi.js';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import type { WardrobeLoadout } from '../application/CampaignWardrobeCatalog';
+import { CAT_WARDROBE_ENABLED } from '../application/campaignFeatures';
 import { createWardrobeAttachments, type WardrobeAttachments } from './BaubleWardrobeAccessories';
 import { expressionFrames } from './CatPortrait';
 import type { CampaignAttempt } from '../domain';
@@ -50,16 +51,19 @@ export class BaubleCampaignResultCat {
   private readonly portrait = new Sprite({ anchor: .5, label: 'campaign-result-cat-portrait', eventMode: 'none', visible: false });
   private age = 0;
   private frames?: Texture[];
-  private readonly worn: WardrobeAttachments;
+  private readonly worn?: WardrobeAttachments;
 
   constructor(private readonly take: ResultCatTake, x: number, y: number, private readonly size: number, reduced: boolean,
     texture?: Promise<Texture | undefined>, equipped: WardrobeLoadout = {}) {
     this.root.position.set(x, y);
-    this.worn = createWardrobeAttachments(take === 'loss' ? 'loss' : 'win', equipped);
-    this.worn.root.visible = false;
     this.head.pivot.y = size*.30;
     this.head.position.y = this.head.pivot.y;
-    this.head.addChild(this.restingHead, this.portrait, this.worn.root);
+    this.head.addChild(this.restingHead, this.portrait);
+    if (CAT_WARDROBE_ENABLED) {
+      this.worn = createWardrobeAttachments(take === 'loss' ? 'loss' : 'win', equipped);
+      this.worn.root.visible = false;
+      this.head.addChild(this.worn.root);
+    }
     void texture?.then(sheet => {
       if (!sheet || this.root.destroyed) return;
       this.frames = expressionFrames(sheet);
@@ -77,7 +81,7 @@ export class BaubleCampaignResultCat {
     const duration = RESULT_CAT_DURATION[this.take];
     this.age = reduced ? duration : Math.min(duration, this.age + milliseconds);
     this.present();
-    this.worn.update(this.age, reduced, this.take === 'loss' ? 'settle' : 'win');
+    this.worn?.update(this.age, reduced, this.take === 'loss' ? 'settle' : 'win');
   }
 
   private present() {
@@ -93,6 +97,6 @@ export class BaubleCampaignResultCat {
     const index = Math.round(amount*(this.frames.length-1));
     this.portrait.texture = this.frames[index];
     this.portrait.renderable = index > 0;
-    this.worn.fitToSprite(this.portrait);
+    this.worn?.fitToSprite(this.portrait);
   }
 }

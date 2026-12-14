@@ -1,6 +1,6 @@
-# Run and verify Bauble Bandit
+# Run and verify X-Mas Bandit
 
-Use the migrated repository root. The verified Windows setup ran Node **24.11.1**, npm **11.6.2** and desktop Edge **158.0.4370.45**. The project’s historical minimum for the Vite toolchain is Node **22.12+**. Keep the lockfile and repository `.npmrc` together for `npm ci`. The npm package retains the historical name `penguin-pop-party` while the page and game use Bauble Bandit.
+Use the migrated repository root. The verified Windows setup ran Node **24.11.1**, npm **11.6.2** and desktop Edge **158.0.4370.45**. The project’s historical minimum for the Vite toolchain is Node **22.12+**. Keep the lockfile and repository `.npmrc` together for `npm ci`. The npm package retains the historical name `penguin-pop-party`.
 
 ```powershell
 node --version
@@ -105,6 +105,32 @@ On the shared local server at port 5173, the PM independently played a real Leve
 ## 12 December 2026 local new-attempt objective reveal
 
 After a fresh attempt is saved, its objectives appear in the center and animate into the live HUD slots for color, star, and points goals. The PM independently verified the reveal on a fresh Start, Next Level, and Retry. Resume, reload, and reduced motion skip the reveal. The first swipe works. Phone-width captures and `objectives-preview.gif` are in `scratch/objective-start-pm/`. [Objective reveal source](../../src/presentation/CampaignObjectiveIntro.ts)
+
+## 13 December 2026 local achievement and level pacing
+
+The owner asked for fewer early achievement clusters and occasional longer levels at comparable difficulty. Across the 200 reference wins, unlocks through Level 15 fell from 23 to 10, and the largest single action in that segment fell from three unlocks to one. V7 save migration preserves earned entitlements and their coin values. The baseline is `scratch/pace-pm/before.json` and the final per-action receipt is `scratch/achievement-pacing/live.json`. The interim `scratch/pace-pm/after.json` showed a peak of two. [Achievement rules](../../src/application/CampaignAchievements.ts)
+
+Fresh attempts on Levels 27, 49, 66, 88, 103, 121, 136, 158, and 182 use revision 13. Their openings stay fixed and saved attempts keep their earlier board, goals, and move budget. Level 27 raises its red goal from 15 to 23 and its budget from 16 to 22 moves. Level 121 raises its star goal from 15 to 19 and its budget from 20 to 25 moves. [Longer stage definitions](../../src/domain/campaignLongStages.ts) · [Archived replays](../../tests/domain/campaign-long-stage-archive.json)
+
+In the PM's local comparison of 96 paired seeds per changed level and policy without purchases, goal-focused wins went from 86.0% to 89.1% with 4.0 more moves played per attempt. Uniform legal-move wins went from 10.9% to 8.2% with 4.6 more moves played. The receipt is `scratch/pace-pm/holdout.json`. Local acceptance covers the implemented pacing change. Human difficulty and hosted release remain open.
+
+## 13 December 2026 local revision 14 campaign pacing
+
+Revision 14 raises the move budget and at least one goal on all 200 stages from their immediately preceding definitions, including the nine revision 13 long stages. The PM decoded 200 historical mid-attempt saves, verified all 200 archived wins, and replayed all 200 current wins. Actual proof lengths vary. In local Edge mobile emulation, Level 1 cleared in two actual moves within its five-move budget using the guided opening. [Length tuning](../../src/domain/campaignLengthTuning.ts) · [Archived replays](../../tests/domain/campaign-length-revision-archive.json)
+
+In 1,600 paired attempts per policy with no booster purchases, the goal-aware policy averaged 18.8 → 23.5 swipes and won 994 → 944 attempts (62.1% → 59.0%). Pairs that won in both revisions took about 25% more moves on average. The uniform legal-move policy averaged 20.7 → 25.5 swipes and won 170 → 118 attempts. The unchanged achievement catalog has 88 achievements worth 940 coins total. The reference wins unlocked 12 through Level 15, compared with 10 in revision 13, with no booster purchases.
+
+The final winning replay fixture incorporates the 50 move-budget trims made during revision 14 tuning. Its SHA-256 is `dcdfddd07df5d0f8569f486c583ae3768cf3d11a7818dc5990c099c10c798533`. PM receipts are `before.json`, `final.json`, `replay-check.json`, and `evidence.json` under `scratch/overall-pace-pm/`. The win rates and means describe simulated play. Human difficulty and hosted release remain open. [Final winning replay fixture](../../tests/domain/campaign-winning-replays.json)
+
+## 13 December 2026 local star quotas and booster tray
+
+Revision 16 raises the quota on all 87 star-objective boards. Sixty-seven gain one star and 20 gain two. Level 35 goes from three to four stars and Level 49 from eight to ten. Other goals, move budgets, openings, and refill rules carry forward. The PM verified all 200 current winning replays and all 87 previous wins on their saved revisions. Local receipt is `scratch/star-quota-tray-pm/final.json`. [Star quota changes](../../src/domain/campaignStarIncreases.ts)
+
+The PM verified that the bottom tray shows **Blast Bell** on the left for 150 coins, **Cross Key** in the center for 300, and **Swirl Lantern** on the right for 500. Each button invokes its matching booster and its placement animation starts at that button. [Tray controls](../../src/presentation/BaubleBoosterTray.ts) · [Animation origin](../../src/presentation/BoosterArrivalFx.ts)
+
+## 13 December 2026 local Level 59 score tuning
+
+The owner set the fresh Level 59 goal to **18,000 points in 23 moves** in revision 17, up 250 points. Existing runs retain their saved **17,750-point** goal. The PM verified that the existing replay won without booster purchases at **18,800 points in 21 moves** and that the other 199 definitions and proofs are identical. Local receipt is `scratch/level59-score-pm/final-trials.json`. [Level 59 definition](../../src/domain/campaignDifficulty.ts)
 
 ## 7 December 2026 verification through Level 100
 

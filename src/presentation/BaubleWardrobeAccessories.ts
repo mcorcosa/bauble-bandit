@@ -1,6 +1,7 @@
 import { Assets, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { WardrobeItemId, WardrobeSlot } from '../application/CampaignWardrobeCatalog';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
+import { WARDROBE_ART, WARDROBE_ATLAS } from './BaubleWardrobeAccessoryArt';
 import { LIGHTS_SCALE } from './BaubleCampaignEvergreen';
 
 export type WardrobeAccessorySlot = WardrobeSlot;
@@ -10,28 +11,13 @@ type Point = readonly [number, number];
 type Accessory = {
   cell: number; slot: WardrobeAccessorySlot; pivot: Point;
   bounds: readonly [number, number, number, number];
-  accent?: { cell: number; pivot: Point };
+  fit: Fit; wornCell?: number; accent?: { cell: number; pivot: Point };
 };
 
-const PIECES = {
-  'paper-party-crown': { cell: 0, slot: 'head', pivot: [80,81], bounds: [14,12,131,82] },
-  'stocking-cap': { cell: 1, slot: 'head', pivot: [64,83], bounds: [11,14,134,83], accent: { cell: 13, pivot: [129,48] } },
-  'bauble-crown': { cell: 2, slot: 'head', pivot: [80,82], bounds: [15,14,132,81] },
-  'red-bow-tie': { cell: 3, slot: 'neck', pivot: [80,56], bounds: [9,20,142,72] },
-  'midnight-bandana': { cell: 4, slot: 'neck', pivot: [77,46], bounds: [10,30,144,72] },
-  'evergreen-scarf': { cell: 5, slot: 'neck', pivot: [72,47], bounds: [8,27,141,74] },
-  'jingle-collar': { cell: 6, slot: 'neck', pivot: [80,47], bounds: [8,30,141,61], accent: { cell: 14, pivot: [81,58] } },
-  'crooked-monocle': { cell: 7, slot: 'glasses', pivot: [76,51], bounds: [45,22,72,65] },
-  'lookout-specs': { cell: 8, slot: 'glasses', pivot: [77,52], bounds: [0,25,160,58] },
-  'frost-frames': { cell: 9, slot: 'glasses', pivot: [77,52], bounds: [0,25,160,58] },
-  'peppermint-tail-cuff': { cell: 10, slot: 'tail', pivot: [80,52], bounds: [43,15,74,78] },
-  'gift-ribbon-tail-bow': { cell: 11, slot: 'tail', pivot: [81,56], bounds: [20,19,116,82] },
-  'stolen-star': { cell: 12, slot: 'tail', pivot: [70,26], bounds: [42,17,78,83] },
-} as const satisfies Record<WardrobeItemId, Accessory>;
+const PIECES = WARDROBE_ART satisfies Record<WardrobeItemId, Accessory>;
 
 export type WardrobeAccessoryId = keyof typeof PIECES;
 export type WardrobeAccessoryLoadout = Readonly<Partial<Record<WardrobeAccessorySlot, WardrobeAccessoryId | null>>>;
-const CELLS = 15, WIDTH = 160, HEIGHT = 112;
 let loading: Promise<void> | undefined;
 let frames: Texture[] | undefined;
 
@@ -39,9 +25,10 @@ let frames: Texture[] | undefined;
 export function loadWardrobeAccessoryArt(): Promise<void> {
   if (!loading) {
     loading = Assets.load<Texture>(BAUBLE_ASSETS + 'wardrobe/accessories/bandit-accessories.webp').then(atlas => {
-      frames = Array.from({ length: CELLS }, (_, i) => new Texture({
+      const { columns, cellWidth, cellHeight, cells } = WARDROBE_ATLAS;
+      frames = Array.from({ length: cells }, (_, i) => new Texture({
         source: atlas.source,
-        frame: new Rectangle((i % 4) * WIDTH * 2, Math.floor(i / 4) * HEIGHT * 2, WIDTH * 2, HEIGHT * 2),
+        frame: new Rectangle((i % columns) * cellWidth, Math.floor(i / columns) * cellHeight, cellWidth, cellHeight),
       }));
     }).catch(() => { loading = undefined; });
   }
@@ -59,10 +46,10 @@ function cellSprite(cell: number) {
   return sprite;
 }
 
-function makePiece(id: WardrobeAccessoryId) {
+function makePiece(id: WardrobeAccessoryId, worn = false) {
   const data: Accessory = PIECES[id];
   const root = new Container({ label: 'wardrobe-accessory-' + id, eventMode: 'none' });
-  root.addChild(cellSprite(data.cell));
+  root.addChild(cellSprite(worn ? data.wornCell ?? data.cell : data.cell));
   let accent: Container | undefined;
   if (data.accent) {
     accent = root.addChild(new Container({ eventMode: 'none' }));
@@ -84,32 +71,14 @@ export function createAccessoryThumbnail(id: WardrobeAccessoryId, size: number):
 }
 
 type Fit = readonly [x: number, y: number, scale: number, radians: number];
-type PortraitFit = {
-  width: number; height: number; head: Fit; glasses: Fit; monocle: Fit; neck?: Fit; tail?: Fit; cuff?: Fit;
-};
-// All placements are registered to the original untrimmed source images.
-// The result cards depict the head alone, with the jaw defining the lower edge.
-const FIT: Record<WardrobePortraitView, PortraitFit> = {
-  campaign: {
-    width: 912, height: 1622, head: [553,156,.54,-.24], glasses: [574,233,.89,-.29],
-    monocle: [538,243.5,.79,-.26], neck: [582,303.5,.50,0], tail: [727.5,174.5,.60,.53],
-    cuff: [751,204,.74,1.30],
-  },
-  menu: {
-    width: 680, height: 554, head: [230,128,1.08,-.24], glasses: [272,282,1.78,-.29],
-    monocle: [200,303,1.58,-.26], neck: [288,423,1,0], tail: [579,165,1.20,.53],
-    cuff: [626,224,1.48,1.30],
-  },
-  win: {
-    width: 256, height: 256, head: [106,81,.62,-.24], glasses: [130,169,1.02,-.29],
-    monocle: [89,181,.90,-.26],
-  },
-  loss: {
-    width: 256, height: 256, head: [106,81,.62,-.24], glasses: [130,169,1.02,-.29],
-    monocle: [89,181,.90,-.26],
-  },
-};
-
+// The board contains the half-size cat at (438,92). Both result portraits
+// sample the same 448-pixel square of the master, beginning at (45,-14).
+const PORTRAITS = {
+  menu: { width: 680, height: 554, x: 0, y: 0, scale: 1 },
+  campaign: { width: 912, height: 1622, x: 438, y: 92, scale: .5 },
+  win: { width: 256, height: 256, x: -45*256/448, y: 14*256/448, scale: 256/448 },
+  loss: { width: 256, height: 256, x: -45*256/448, y: 14*256/448, scale: 256/448 },
+} as const;
 const SLOTS: readonly WardrobeAccessorySlot[] = ['tail','neck','head','glasses'];
 type WornPiece = ReturnType<typeof makePiece> & { fit: Fit };
 
@@ -126,7 +95,7 @@ export class WardrobeAttachments {
   }
 
   setEquipped(equipped: WardrobeAccessoryLoadout): void {
-    const model = FIT[this.view];
+    const model = PORTRAITS[this.view];
     for (const [order,slot] of SLOTS.entries()) {
       const old = this.pieces.get(slot);
       const id = equipped[slot];
@@ -134,9 +103,10 @@ export class WardrobeAttachments {
       old?.root.destroy({ children: true });
       this.pieces.delete(slot);
       if (!id || PIECES[id]?.slot !== slot) continue;
-      const fit = id === 'crooked-monocle' ? model.monocle : id === 'peppermint-tail-cuff' ? model.cuff : model[slot];
-      if (!fit) continue;
-      const item = { ...makePiece(id), fit };
+      if ((this.view === 'win' || this.view === 'loss') && (slot === 'neck' || slot === 'tail')) continue;
+      const [x,y,scale,angle] = PIECES[id].fit;
+      const fit: Fit = [model.x + x*model.scale, model.y + y*model.scale, scale*model.scale, angle];
+      const item = { ...makePiece(id, true), fit };
       item.root.zIndex = order;
       this.root.addChild(item.root);
       this.pieces.set(slot,item);
@@ -147,7 +117,7 @@ export class WardrobeAttachments {
   /** Place beside the cat sprite in its parent's local coordinates. */
   fitToSprite(cat: Sprite): void {
     if (this.view === 'campaign') return;
-    const { width, height } = FIT[this.view];
+    const { width, height } = PORTRAITS[this.view];
     this.root.position.copyFrom(cat.position);
     this.root.pivot.set(cat.anchor.x*width, cat.anchor.y*height);
     this.root.rotation = cat.rotation;
@@ -173,12 +143,7 @@ export class WardrobeAttachments {
       item.root.position.set(x, y);
       item.root.scale.set(scale);
       item.root.rotation = angle;
-      if (item.id === 'peppermint-tail-cuff') item.root.scale.x *= .62;
-      if (item.id === 'stolen-star') {
-        item.root.position.x -= 9*scale;
-        item.root.rotation = angle - .49 + this.beat*.27;
-      }
-      if (item.id === 'gift-ribbon-tail-bow') item.root.rotation -= .48;
+      if (item.accent && item.id === 'stolen-star') item.accent.rotation = this.beat*.27;
       if (item.accent && item.id === 'stocking-cap') {
         const bounce = this.winning ? this.beat : 0;
         item.accent.position.y = item.accent.pivot.y - bounce*4;

@@ -1,12 +1,16 @@
 import { expect, test, vi } from 'vitest';
+
+vi.mock('../src/application/campaignFeatures', () => ({ CAT_WARDROBE_ENABLED: true }));
 import { CampaignBoot, type CampaignShell } from '../src/application/CampaignBoot';
-import { decodeCampaignSave, emptyCampaignSave } from '../src/application/CampaignProgress';
+import { OUT_OF_MOVES_HOLD_MS } from '../src/application/CampaignPlayback';
+import { campaignProgress, decodeCampaignSave, emptyCampaignSave } from '../src/application/CampaignProgress';
 import { CampaignSession } from '../src/application/CampaignSession';
 import type { CampaignStore } from '../src/platform/CampaignSave';
 import { attemptCampaignShift, createCampaignAttempt, shiftBoard, type Shift } from '../src/domain';
-import { campaignAttemptRevision } from '../src/domain/campaignDifficulty';
+import { campaignAttemptRevision, preLengthCampaignRevision } from '../src/domain/campaignDifficulty';
 import { projectTiles } from '../src/presentation/playProjection';
 import replays from './domain/campaign-winning-replays.json';
+import { beforeLengthProof } from './domain/campaign-proof-history';
 import preExpansion from './domain/campaign-pre-expansion-level-50.json';
 import preExtension from './domain/campaign-pre-extension-level-100.json';
 
@@ -29,7 +33,7 @@ test('locked booster callbacks leave the board usable without notices or writes'
 });
 
 test.each([
-  ['bomb', 3, 100], ['crossburst', 6, 150], ['color-sweep', 8, 200],
+  ['bomb', 3, 150], ['crossburst', 6, 300], ['color-sweep', 8, 500],
 ] as const)('%s buys once at its first unlocked level', async (kind, level, price) => {
   const state = createCampaignAttempt(level);
   const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: level - 1, revision: 100,
@@ -90,14 +94,84 @@ function swipe(view: ReturnType<ReturnType<typeof fixture>['board']>, shift: Shi
   view.playback.end(1);
 }
 
-test('keeps new offers through menu and pause, then restores the exact active attempt from either Wardrobe entry', async () => {
+test('refresh opens an unlocked active board without reading or writing through the menu', async () => {
   const state = createCampaignAttempt(8);
   const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: 7, revision: 100,
     levelDefinitionVersion: campaignAttemptRevision(state), attempt: { id: 100, state, shifts: [] } }));
   await f.boot.run();
-  const [progress, resume] = f.shell.campaignMenu.mock.lastCall!;
-  expect(progress.wardrobe.unseen).toContain('paper-party-crown');
-  resume();
+  expect(f.shell.campaignMenu).not.toHaveBeenCalled();
+  expect(f.board().playback.state).toEqual(state);
+  expect(f.store.commit).not.toHaveBeenCalled();
+  f.board().pause();
+  f.shell.campaignPause.mock.lastCall![2]!();
+  expect(f.shell.campaignMenu).toHaveBeenCalledOnce();
+  f.shell.campaignMenu.mock.lastCall![1]();
+  expect(f.board().playback.state).toEqual(state);
+  const reopened = f.makeShell();
+  await new CampaignBoot(f.store, reopened).run();
+  expect(reopened.campaignMenu).not.toHaveBeenCalled();
+  expect(reopened.campaignBoard.mock.lastCall![0].playback.state).toEqual(state);
+  expect(f.store.commit).not.toHaveBeenCalled();
+});
+
+test.each(['won', 'parked'] as const)('old terminal %s opens durable campaign results without a new reward', async shape => {
+  let state = createCampaignAttempt(200);
+  const shifts = replays[199].moves as Shift[];
+  for (const shift of shifts) state = attemptCampaignShift(state, shift).state;
+  const save = decodeCampaignSave({ ...legacySaveDefaults, clearedThrough: 200, revision: 1500 + (shape === 'won' ? shifts.length : 0),
+    levelDefinitionVersion: campaignAttemptRevision(state),
+    attempt: shape === 'won' ? { id: 1500, state, shifts } : null });
+  const f = fixture(save);
+  await f.boot.run();
+  expect(f.shell.campaignMenu).not.toHaveBeenCalled();
+  expect(f.shell.campaignEnd).toHaveBeenCalledOnce();
+  const saved = await f.store.read();
+  expect(campaignProgress(saved).coinBalance).toBe(campaignProgress(save).coinBalance);
+  expect(saved.clearedThrough).toBe(200);
+  expect(saved.attempt).toBeNull();
+  const reopened = f.makeShell();
+  const writes = f.store.commit.mock.calls.length;
+  await new CampaignBoot(f.store, reopened).run();
+  expect(reopened.campaignEnd).toHaveBeenCalledOnce();
+  expect(f.store.commit).toHaveBeenCalledTimes(writes);
+  expect(await f.store.read()).toEqual(saved);
+});
+
+test('startup retries a failed read into the saved board', async () => {
+  const state = createCampaignAttempt(8);
+  const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: 7, revision: 100,
+    levelDefinitionVersion: campaignAttemptRevision(state), attempt: { id: 100, state, shifts: [] } }));
+  f.store.read.mockRejectedValueOnce(Error('Offline'));
+  await f.boot.run();
+  expect(f.shell.campaignBoard).not.toHaveBeenCalled();
+  f.shell.error.mock.lastCall![1]();
+  await vi.waitFor(() => expect(f.board().playback.state).toEqual(state));
+  expect(f.shell.campaignMenu).not.toHaveBeenCalled();
+  expect(f.store.commit).not.toHaveBeenCalled();
+});
+
+test('startup reconciles an uncertain legacy win advancement without another credit', async () => {
+  const f = fixture(decodeCampaignSave(preExtension.won100));
+  const balance = campaignProgress(await f.store.read()).coinBalance;
+  const commit = f.store.commit.getMockImplementation()!;
+  f.store.commit.mockImplementationOnce(async (...args) => { await commit(...args); throw Error('Receipt lost'); });
+  await f.boot.run();
+  expect(f.shell.campaignBoard).not.toHaveBeenCalled();
+  f.shell.error.mock.lastCall![1]();
+  await vi.waitFor(() => expect(f.board().playback.state.level).toBe(101));
+  expect(f.board().controls().coinBalance).toBe(balance);
+  expect(f.store.commit).toHaveBeenCalledTimes(2);
+  expect(f.store.commit.mock.calls[0]).toEqual(f.store.commit.mock.calls[1]);
+  expect(f.shell.campaignMenu).not.toHaveBeenCalled();
+});
+
+test('keeps new offers through pause, then restores the exact active attempt from either Wardrobe entry', async () => {
+  const state = createCampaignAttempt(8);
+  const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: 7, revision: 100,
+    levelDefinitionVersion: campaignAttemptRevision(state), attempt: { id: 100, state, shifts: [] } }));
+  await f.boot.run();
+  expect(f.shell.campaignMenu).not.toHaveBeenCalled();
+  expect(f.board().controls().wardrobeNew).toBe(true);
   const board = f.board();
   board.pause();
   const [, , , pauseEntry] = f.shell.campaignPause.mock.lastCall!;
@@ -139,7 +213,7 @@ test('only the newly committed attempt receives the objective cue after recovery
   f.board().pause();
   f.shell.campaignPause.mock.lastCall![1]();
   await vi.waitFor(() => expect(f.board().revealObjectives).toBe(true));
-  await settle(f.board(), row(2, 1));
+  for (const shift of replays[0].moves as Shift[]) await settle(f.board(), shift);
   f.board().advance();
   await vi.waitFor(() => expect(f.board().playback.state.level).toBe(2));
   expect(f.board().revealObjectives).toBe(true);
@@ -156,7 +230,6 @@ test.each(['coins', 'stock'] as const)('presents the hook only on the confirmed 
     ...(payment === 'stock' ? { pouch: { stock, bought: stock } } : {}),
     attempt: { id: 100, state, shifts: [] } }));
   await f.boot.run();
-  f.shell.campaignMenu.mock.lastCall![1]();
   const view = f.board();
   expect(view.arrivingPlacement).toBeUndefined();
   const before = view.controls().coinBalance;
@@ -173,7 +246,7 @@ test.each(['coins', 'stock'] as const)('presents the hook only on the confirmed 
   f.board().selectBooster('bomb');
   view.selectBooster('bomb');
   expect(f.store.commit).toHaveBeenCalledTimes(2);
-  expect(f.board().controls().coinBalance).toBe(before - (payment === 'coins' ? 100 : 0));
+  expect(f.board().controls().coinBalance).toBe(before - (payment === 'coins' ? 150 : 0));
   expect(f.board().playback.state.movesRemaining).toBe(state.movesRemaining);
   expect(f.board().revealObjectives).toBeFalsy();
   f.board().pause();
@@ -181,7 +254,6 @@ test.each(['coins', 'stock'] as const)('presents the hook only on the confirmed 
   expect(f.board().arrivingPlacement).toBeUndefined();
   const reopened = f.makeShell();
   await new CampaignBoot(f.store, reopened).run();
-  reopened.campaignMenu.mock.lastCall![1]();
   expect(reopened.campaignBoard.mock.lastCall![0].arrivingPlacement).toBeUndefined();
   expect(f.shell.campaignBoard.mock.calls.filter(([board]) => board.arrivingPlacement)).toHaveLength(1);
 });
@@ -190,6 +262,7 @@ async function settle(view: ReturnType<ReturnType<typeof fixture>['board']>, mov
   swipe(view, move);
   await vi.waitFor(() => expect(view.playback.replaying).toBe(true));
   view.playback.update(20_000);
+  if (view.playback.outOfMovesAge !== undefined) view.playback.update(OUT_OF_MOVES_HOLD_MS);
 }
 
 test('holds the released Level 1 swipe through a delayed save and hands it off to the shifted clear', async () => {
@@ -229,13 +302,11 @@ test.each([
   { title: 'equivalent negative wrap', level: 1, shift: row(2, -5), from: -5.12, x: 5.7, y: 2.2 },
 ] as const)('settles a $title to its projected canonical shifted positions', async ({ level, shift, from, x, y }) => {
   const state = createCampaignAttempt(level);
-  const revised = level === 47;
   const f = fixture(decodeCampaignSave({
     ...legacySaveDefaults, clearedThrough: level - 1, revision: 1, levelDefinitionVersion: campaignAttemptRevision(state),
-    attempt: { id: 1, state, ...(revised ? { shifts: [] } : {}) },
+    attempt: { id: 1, state, shifts: [] },
   }));
   await f.boot.run();
-  if (revised) f.shell.campaignMenu.mock.lastCall![1]();
   const { playback } = f.board();
   expect(playback.begin(1, x, y)).toBe(true);
   playback.move(1, x + (shift.axis === 'row' ? from : 0), y + (shift.axis === 'column' ? from : 0));
@@ -262,13 +333,15 @@ test.each([-1, 1])('rolls a near-full-turn no-op back through the nearby equival
   const f = fixture();
   await f.boot.run();
   const { playback, controls } = f.board();
+  const reject = vi.spyOn(playback, 'reject');
   const initial = playback.state;
   const x = direction > 0 ? .1 : 5.95;
   expect(playback.begin(1, x, 2.2)).toBe(true);
   playback.move(1, x + direction * 5.85, 2.2);
   playback.end(1);
   expect(playback.frame.preview?.offset).toBeCloseTo(direction * 5.85);
-  await vi.waitFor(() => expect(controls().notice).toBe('No match. No move spent.'));
+  await vi.waitFor(() => expect(reject).toHaveBeenCalledOnce());
+  expect(controls().notice).toBeUndefined();
   expect(playback.frame.preview?.offset).toBeCloseTo(direction * 5.85);
   playback.update(100);
   expect(playback.frame.preview?.offset).toBeCloseTo(direction * 5.925);
@@ -308,7 +381,7 @@ test('resize and background cancel an active pointer and preserve a released swi
   const reopened = f.makeShell();
   await new CampaignBoot(f.store, reopened).run();
   expect(reopened.campaignBoard.mock.lastCall![0].playback.frame.preview).toBeUndefined();
-  expect(reopened.campaignBoard.mock.lastCall![0].playback.state.movesRemaining).toBe(4);
+  expect(reopened.campaignBoard.mock.lastCall![0].playback.state.movesRemaining).toBe(5);
   releaseSave();
   await vi.waitFor(() => expect(playback.replaying).toBe(true));
   expect(playback.frame.preview?.offset).toBeCloseTo(.95);
@@ -316,10 +389,10 @@ test('resize and background cancel an active pointer and preserve a released swi
   expect(playback.begin(2, .5, .5)).toBe(false);
   playback.update(5000);
   expect(playback.frame.preview).toBeUndefined();
-  expect(playback.state.outcome.status).toBe('won');
+  expect(playback.state).toMatchObject({ movesRemaining: 4, outcome: { status: 'playing' } });
   await new CampaignBoot(f.store, reopened).run();
   expect(reopened.campaignBoard.mock.lastCall![0].playback.frame.preview).toBeUndefined();
-  expect(reopened.campaignBoard.mock.lastCall![0].playback.state.outcome.status).toBe('won');
+  expect(reopened.campaignBoard.mock.lastCall![0].playback.state).toEqual(playback.state);
 });
 
 test('a stale commit replaces the released position with the other tab’s saved board', async () => {
@@ -361,9 +434,10 @@ test('Retry save reconciles a superseded receipt on the newer board and clears t
   await vi.waitFor(() => expect(view.controls().error).toBeDefined());
   expect(view.playback.frame.preview).toBeUndefined();
   const other = await CampaignSession.open(f.store);
-  expect((await other.advance()).status).toBe('saved');
+  expect((await other.retryAttempt()).status).toBe('saved');
   view.retrySave();
-  await vi.waitFor(() => expect(f.board().playback.state.level).toBe(2));
+  await vi.waitFor(() => expect(f.board().playback).not.toBe(view.playback));
+  expect(f.board().playback.state).toEqual(createCampaignAttempt(1));
   expect(f.board().playback.frame.preview).toBeUndefined();
   expect(f.board().playback.replaying).toBe(false);
   expect(f.board().controls().notice).toBe('Campaign updated from another tab.');
@@ -419,7 +493,7 @@ test('holds the confirmed board through an ambiguous acknowledgement and retries
   await vi.waitFor(() => expect(loseAcknowledgement).toBeDefined());
   loseAcknowledgement();
   await vi.waitFor(() => expect(view.controls().error).toBe('Campaign storage is unavailable.'));
-  expect(view.playback.state.movesRemaining).toBe(4);
+  expect(view.playback.state.movesRemaining).toBe(5);
   expect(view.playback.replaying).toBe(false);
   expect(view.playback.frame.preview).toBeUndefined();
   view.retrySave();
@@ -430,10 +504,11 @@ test('holds the confirmed board through an ambiguous acknowledgement and retries
   expect(f.store.commit.mock.calls[2]).toEqual(f.store.commit.mock.calls[1]);
   expect(view.playback.state.outcome.status).toBe('playing');
   view.playback.update(5000);
-  expect(view.playback.state.outcome.status).toBe('won');
-  expect(view.playback.state.movesRemaining).toBe(3);
+  expect(view.playback.state.outcome.status).toBe('playing');
+  expect(view.playback.state.movesRemaining).toBe(4);
   expect((await f.store.read()).revision).toBe(2);
 
+  for (const shift of replays[0].moves.slice(1) as Shift[]) await settle(view, shift);
   view.advance();
   await vi.waitFor(() => expect(f.board().playback.state.level).toBe(2));
   await settle(f.board(), column(2, 1));
@@ -450,16 +525,22 @@ test('spends zero on a rejected swipe and exposes Retry only after the terminal 
   await f.boot.run();
   const view = f.board();
   await settle(view, row(0, -1));
-  expect(view.controls().notice).toBe('No match. No move spent.');
+  expect(view.controls().notice).toBeUndefined();
   expect(f.store.commit).toHaveBeenCalledOnce();
 
-  for (const move of [column(3, -1), row(1, -1), row(0, -1)]) await settle(view, move);
-  swipe(view, column(0, -1));
+  for (const move of [column(3, -1), row(1, -1), row(0, -1), column(0, -1)]) await settle(view, move);
+  swipe(view, row(0, 2));
   await vi.waitFor(() => expect(view.playback.replaying).toBe(true));
   expect(view.playback.state.movesRemaining).toBe(1);
   expect(view.playback.state.outcome.status).toBe('playing');
   view.playback.update(20_000);
   expect(view.playback.state.outcome).toEqual({ status: 'retry', reason: 'out-of-moves' });
+  expect(view.playback.outOfMovesAge).toBe(0);
+  expect(view.controls().busy).toBe(true);
+  view.retryAttempt();
+  expect(f.board()).toBe(view);
+  expect(f.store.commit).toHaveBeenCalledTimes(6);
+  view.playback.update(OUT_OF_MOVES_HOLD_MS);
   view.retryAttempt();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(1)));
   expect((await f.store.read()).clearedThrough).toBe(0);
@@ -483,13 +564,13 @@ test('opens the awarded Wardrobe from the settled L5 clear and preserves menu, c
   expect(view.controls().unlocked).toBe(false);
   swipe(view, levelFive.at(-1)!);
   await vi.waitFor(() => expect(view.playback.replaying).toBe(true));
-  expect(view.controls().coinBalance).toBe(172);
+  expect(view.controls().coinBalance).toBe(215);
   expect(view.controls().unlocked).toBe(false);
   expect(view.controls().clearReward).toBeUndefined();
   view.wardrobe();
   expect(f.shell.campaignWardrobe).not.toHaveBeenCalled();
   view.playback.update(20_000);
-  expect(view.controls()).toMatchObject({ unlocked: true, coinBalance: 172, clearReward: { coins: 41, fresh: true } });
+  expect(view.controls()).toMatchObject({ unlocked: true, coinBalance: 215, clearReward: { coins: 46, fresh: true } });
 
   view.wardrobe();
   const [wardrobeSession, back] = f.shell.campaignWardrobe.mock.lastCall!;
@@ -498,23 +579,22 @@ test('opens the awarded Wardrobe from the settled L5 clear and preserves menu, c
   expect(wardrobeSession.snapshot.progress.wardrobe.equipped.neck).toBe('red-bow-tie');
   back();
   expect(f.board().playback.state).toEqual(wonAttempt?.state);
-  expect(f.board().controls().clearReward).toEqual({ coins: 41, fresh: false });
+  expect(f.board().controls().clearReward).toEqual({ coins: 46, fresh: false });
   expect((await f.store.read()).attempt).toEqual(wonAttempt);
 
   const reloaded = fixture(await f.store.read());
   await reloaded.boot.run();
-  const [progress, resume] = reloaded.shell.campaignMenu.mock.lastCall!;
-  expect(progress).toMatchObject({ nextLevel: 6, coinBalance: 72, wardrobe: { bowTieOwned: true, bowTieEquipped: true } });
-  resume();
+  expect(reloaded.shell.campaignMenu).not.toHaveBeenCalled();
+  expect(reloaded.board().controls().coinBalance).toBe(115);
   expect(reloaded.board().playback.state).toEqual(wonAttempt?.state);
-  expect(reloaded.board().controls().clearReward).toEqual({ coins: 41, fresh: false });
+  expect(reloaded.board().controls().clearReward).toEqual({ coins: 46, fresh: false });
   expect(reloaded.store.commit).not.toHaveBeenCalled();
   reloaded.board().advance();
   await vi.waitFor(() => expect(reloaded.board().playback.state).toEqual(createCampaignAttempt(6)));
 
   f.board().advance();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(6)));
-  expect(f.board().controls()).toMatchObject({ unlocked: true, coinBalance: 72 });
+  expect(f.board().controls()).toMatchObject({ unlocked: true, coinBalance: 115 });
   expect(await f.store.read()).toEqual(await reloaded.store.read());
 });
 
@@ -523,10 +603,8 @@ test('opens a parked V2 continuation, retries a failed Level 6 board, and advanc
   const legacy = decodeCampaignSave({ ...legacySaveDefaults, clearedThrough: 5, revision: 32, wardrobe, attempt: null });
   const f = fixture(legacy);
   await f.boot.run();
-  const [progress, resume] = f.shell.campaignMenu.mock.lastCall!;
-  expect(progress).toMatchObject({ clearedThrough: 5, coinBalance: 0, nextLevel: 6, wardrobe });
-  expect(f.store.commit).not.toHaveBeenCalled();
-  resume();
+  expect(f.shell.campaignMenu).not.toHaveBeenCalled();
+  expect(f.store.commit).toHaveBeenCalledOnce();
   const opening = createCampaignAttempt(6);
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(opening));
   const openingId = (await f.store.read()).attempt!.id;
@@ -535,9 +613,16 @@ test('opens a parked V2 continuation, retries a failed Level 6 board, and advanc
   for (const shift of [
     row(2, 1), row(0, 1), column(2, 1), row(0, 1), column(3, -1), row(2, -1),
     row(1, 1), row(1, -1), column(3, 1), column(1, 1), column(1, 1), row(3, -1),
+    row(0, 3), row(0, -1),
   ]) await settle(view, shift);
   expect(view.playback.state.outcome).toEqual({ status: 'retry', reason: 'out-of-moves' });
   expect(view.controls()).toMatchObject({ coinBalance: 0, clearReward: undefined });
+  const reopened = f.makeShell();
+  const failed = await f.store.read();
+  await new CampaignBoot(f.store, reopened).run();
+  expect(reopened.campaignMenu).not.toHaveBeenCalled();
+  expect(reopened.campaignBoard.mock.lastCall![0].playback.state).toEqual(failed.attempt!.state);
+  expect(await f.store.read()).toEqual(failed);
   view.retryAttempt();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(opening));
   expect((await f.store.read()).attempt!.id).toBeGreaterThan(openingId);
@@ -545,21 +630,20 @@ test('opens a parked V2 continuation, retries a failed Level 6 board, and advanc
   await settle(f.board(), moves[0]);
   expect(f.board().playback.state).toEqual(attemptCampaignShift(opening, moves[0]).state);
   for (const shift of moves.slice(1)) await settle(f.board(), shift);
-  expect(f.board().controls()).toMatchObject({ coinBalance: 57, unlocked: true });
+  expect(f.board().controls()).toMatchObject({ coinBalance: 63, unlocked: true });
   f.board().advance();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(7)));
   expect(await f.store.read()).toMatchObject({ clearedThrough: 6, wardrobe: wornBowSave });
 });
 
 test('a later returner sees the first surviving booster cue once across a retry', async () => {
-  const state = createCampaignAttempt(38);
+  const state = createCampaignAttempt(38, preLengthCampaignRevision(38));
   const f = fixture(decodeCampaignSave({
     ...legacySaveDefaults, clearedThrough: 37, revision: 500, levelDefinitionVersion: campaignAttemptRevision(state),
     attempt: { id: 500, state, shifts: [] },
   }));
   await f.boot.run();
-  f.shell.campaignMenu.mock.lastCall![1]();
-  const moves = replays[37].moves.slice(0, 3) as Shift[];
+  const moves = beforeLengthProof(38).moves.slice(0, 3) as Shift[];
   for (const shift of moves.slice(0, -1)) {
     await settle(f.board(), shift);
     expect(f.board().controls().notice).toBeUndefined();
@@ -581,13 +665,12 @@ test('returns from Level 49 to the menu, reloads the exact attempt, and advances
     attempt: { id: 500, state, shifts: [] },
   }));
   await f.boot.run();
-  f.shell.campaignMenu.mock.lastCall![1]();
   const moves49 = replays[48].moves as readonly Shift[];
   await settle(f.board(), moves49[0]);
   const midLevel = await f.store.read();
   f.board().pause();
   f.shell.campaignPause.mock.lastCall![2]!();
-  expect(f.shell.campaignMenu).toHaveBeenCalledTimes(2);
+  expect(f.shell.campaignMenu).toHaveBeenCalledOnce();
   f.shell.campaignMenu.mock.lastCall![1]();
   expect(f.board().playback.state).toEqual(midLevel.attempt?.state);
   expect(await f.store.read()).toEqual(midLevel);
@@ -595,35 +678,32 @@ test('returns from Level 49 to the menu, reloads the exact attempt, and advances
   const reopened = f.makeShell();
   const board = () => reopened.campaignBoard.mock.lastCall![0];
   await new CampaignBoot(f.store, reopened).run();
-  reopened.campaignMenu.mock.lastCall![1]();
   expect(board().playback.state).toEqual(midLevel.attempt?.state);
   const expected = attemptCampaignShift(midLevel.attempt!.state, moves49[1]);
   await settle(board(), moves49[1]);
   expect(board().playback.state).toEqual(expected.state);
   for (const shift of moves49.slice(2)) await settle(board(), shift);
-  expect(board().controls().coinBalance).toBe(909);
+  expect(board().controls().coinBalance).toBe(924);
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(50)));
   for (const shift of replays[49].moves as readonly Shift[]) await settle(board(), shift);
-  expect(board().controls().coinBalance).toBe(976);
+  expect(board().controls().coinBalance).toBe(983);
   board().wardrobe();
   const [wardrobeSession, back] = reopened.campaignWardrobe.mock.lastCall!;
   expect(wardrobeSession.snapshot.progress.wardrobe).toEqual(wornBowSnapshot);
   back();
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(51)));
-  expect(board().controls().coinBalance).toBe(976);
+  expect(board().controls().coinBalance).toBe(983);
 }, 15_000);
 
 test.each(['settled50', 'parked50'] as const)('Continue opens Level 51 from captured %s with Wardrobe intact', async key => {
   const f = fixture(decodeCampaignSave(preExpansion[key]));
   await f.boot.run();
-  const [progress, resume, openWardrobe] = f.shell.campaignMenu.mock.lastCall!;
-  expect(progress).toMatchObject({ clearedThrough: 50, nextLevel: 51, coinBalance: 900, wardrobe: preExpansion[key].wardrobe });
-  expect(f.store.commit).not.toHaveBeenCalled();
-  openWardrobe();
+  expect(f.shell.campaignMenu).not.toHaveBeenCalled();
+  expect(f.board().controls().coinBalance).toBe(900);
+  f.board().wardrobe();
   f.shell.campaignWardrobe.mock.lastCall![1]();
-  resume();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(51)));
   expect(await f.store.read()).toMatchObject({ clearedThrough: 50, wardrobe: wornBowSave });
 });
@@ -635,22 +715,20 @@ test('a current Level 100 win opens Level 101 after the first-clear reward and p
     ...legacySaveDefaults, clearedThrough: 98, revision: 1500, wardrobe, levelDefinitionVersion: campaignAttemptRevision(state),
     attempt: { id: 1500, state, shifts: [] },
   }));
-  const { shell: reopened, board } = f;
+  const { board } = f;
   await f.boot.run();
-  reopened.campaignMenu.mock.lastCall![1]();
   for (const shift of replays[98].moves as readonly Shift[]) await settle(board(), shift);
-  expect(board().controls().coinBalance).toBe(1935);
+  expect(board().controls().coinBalance).toBe(1938);
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(100)));
   for (const shift of replays[99].moves as readonly Shift[]) await settle(board(), shift);
-  expect(board().controls()).toMatchObject({ coinBalance: 2011, clearReward: { coins: 76, fresh: true } });
+  expect(board().controls()).toMatchObject({ coinBalance: 2000, clearReward: { coins: 62, fresh: true } });
   const beforeResults = f.makeShell();
   await new CampaignBoot(f.store, beforeResults).run();
-  beforeResults.campaignMenu.mock.lastCall![1]();
-  expect(beforeResults.campaignBoard.mock.lastCall![0].controls().clearReward).toEqual({ coins: 76, fresh: false });
+  expect(beforeResults.campaignBoard.mock.lastCall![0].controls().clearReward).toEqual({ coins: 62, fresh: false });
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(101)));
-  expect(board().controls().coinBalance).toBe(2011);
+  expect(board().controls().coinBalance).toBe(2000);
   expect(await f.store.read()).toMatchObject({ clearedThrough: 100, wardrobe: wornBowSave });
 }, 15_000);
 
@@ -658,17 +736,15 @@ test.each(['won100', 'completed100'] as const)('archived Level 100 %s continues 
   const archived = decodeCampaignSave(preExtension[key]);
   const f = fixture(archived);
   await f.boot.run();
-  const [progress, resume] = f.shell.campaignMenu.mock.lastCall!;
-  expect(progress).toMatchObject({ clearedThrough: 100, coinBalance: 1900, nextLevel: 101, wardrobe: wornBowSnapshot });
-  expect(f.store.commit).not.toHaveBeenCalled();
-  resume();
+  expect(f.shell.campaignMenu).not.toHaveBeenCalled();
+  expect(f.board().controls().coinBalance).toBe(1900);
+  expect(f.store.commit).toHaveBeenCalledOnce();
   const opening = createCampaignAttempt(101);
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(opening));
   await settle(f.board(), replays[100].moves[0] as Shift);
   const mid = await f.store.read();
   const reopened = f.makeShell();
   await new CampaignBoot(f.store, reopened).run();
-  reopened.campaignMenu.mock.lastCall![1]();
   const board = () => reopened.campaignBoard.mock.lastCall![0];
   expect(board().playback.state).toEqual(mid.attempt!.state);
   expect(await f.store.read()).toEqual(mid);
@@ -687,13 +763,19 @@ test('Levels 199 and 200 lead to durable results with Wardrobe', async () => {
   }));
   const { shell: reopened, board } = f;
   await f.boot.run();
-  reopened.campaignMenu.mock.lastCall![1]();
   for (const shift of replays[198].moves as readonly Shift[]) await settle(board(), shift);
   board().advance();
   await vi.waitFor(() => expect(board().playback.state).toEqual(createCampaignAttempt(200)));
   for (const shift of replays[199].moves as readonly Shift[]) await settle(board(), shift);
   const coinBalance = board().controls().coinBalance;
   expect(coinBalance).toBeGreaterThanOrEqual(3900);
+  const savedWin = await f.store.read();
+  const winReload = f.makeShell();
+  await new CampaignBoot(f.store, winReload).run();
+  expect(winReload.campaignMenu).not.toHaveBeenCalled();
+  expect(winReload.campaignBoard.mock.lastCall![0].playback.state).toEqual(savedWin.attempt!.state);
+  expect(winReload.campaignBoard.mock.lastCall![0].controls().clearReward).toMatchObject({ fresh: false });
+  expect(await f.store.read()).toEqual(savedWin);
   board().advance();
   await vi.waitFor(() => expect(reopened.campaignEnd).toHaveBeenCalledOnce());
 
@@ -705,11 +787,14 @@ test('Levels 199 and 200 lead to durable results with Wardrobe', async () => {
   expect(reopened.campaignEnd).toHaveBeenCalledTimes(2);
   const relaunched = f.makeShell();
   await new CampaignBoot(f.store, relaunched).run();
+  expect(relaunched.campaignMenu).not.toHaveBeenCalled();
+  expect(relaunched.campaignEnd).toHaveBeenCalledOnce();
+  relaunched.campaignEnd.mock.lastCall![0]();
   const [progress, results, openWardrobe] = relaunched.campaignMenu.mock.lastCall!;
   expect(progress).toMatchObject({ coinBalance, clearedThrough: 200, nextLevel: null, wardrobe });
-  openWardrobe();
+  openWardrobe!();
   relaunched.campaignWardrobe.mock.lastCall![1]();
   results();
-  expect(relaunched.campaignEnd).toHaveBeenCalledOnce();
+  expect(relaunched.campaignEnd).toHaveBeenCalledTimes(2);
   expect(await f.store.read()).toEqual(completed);
 }, 15_000);

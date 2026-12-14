@@ -1,6 +1,8 @@
+import { PUBLIC_TITLE } from '../branding';
+
 export const SKINS = ['penguins', 'bubbles', 'soft-penguins', 'bauble-bandit'] as const;
 export type SkinId = typeof SKINS[number];
-export const SKIN_NAMES: Record<SkinId, string> = { penguins: 'Penguins', bubbles: 'Bubbles', 'soft-penguins': 'Soft Penguins', 'bauble-bandit': 'Bauble Bandit' };
+export const SKIN_NAMES: Record<SkinId, string> = { penguins: 'Penguins', bubbles: 'Bubbles', 'soft-penguins': 'Soft Penguins', 'bauble-bandit': PUBLIC_TITLE };
 export const SKIN_KEY = 'rowshift.skin.v1';
 type CosmeticStorage = Pick<Storage, 'getItem' | 'setItem'>;
 

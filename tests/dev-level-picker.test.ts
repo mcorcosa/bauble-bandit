@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/application/campaignFeatures', () => ({ CAT_WARDROBE_ENABLED: true }));
 import { createPracticeCampaign, pickerLevels, selectedPracticeLevel } from '../scripts/dev-level-picker';
 import { createCampaignAttempt, LAST_CAMPAIGN_LEVEL, type Shift } from '../src/domain';
-import { CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STAR_QUOTA_REVISION } from '../src/domain/campaignDifficulty';
+import {
+  CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_LEVEL_80_SCORE_REVISION, CAMPAIGN_LEVEL_86_RELIEF_REVISION, CAMPAIGN_LEVEL_89_RELIEF_REVISION,
+  CAMPAIGN_LEVEL_95_BUDGET_REVISION, CAMPAIGN_LEVEL_106_BUDGET_REVISION, CAMPAIGN_STAR_INCREASE_REVISION,
+} from '../src/domain/campaignDifficulty';
 import type { CampaignShell } from '../src/application/CampaignBoot';
 import type { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { GameSound } from '../src/presentation/GameSound';
@@ -61,13 +66,13 @@ describe('dev level picker', () => {
     expect(level35.shell.campaignMenu).not.toHaveBeenCalled();
     const { playback, pause, controls, advance } = level35.board();
     const opening = playback.state;
-    expect(opening.definitionRevision).toBe(CAMPAIGN_BOOSTERS_REVISION);
-    expect(opening.movesRemaining).toBe(13);
-    expect(opening.goals).toEqual([{ kind: 'stars', target: 2, collected: 0 }]);
+    expect(opening.definitionRevision).toBe(CAMPAIGN_STAR_INCREASE_REVISION);
+    expect(opening.movesRemaining).toBe(14);
+    expect(opening.goals).toEqual([{ kind: 'stars', target: 4, collected: 0 }]);
     expect(Object.values(opening.board.pieces).filter(piece => piece.starred)).toHaveLength(1);
 
     await swipe(playback, { axis: 'column', index: 1, offset: 1 });
-    expect(playback.state.movesRemaining).toBe(12);
+    expect(playback.state.movesRemaining).toBe(13);
     expect(playback.state.goals[0].collected).toBe(1);
     const refillStars = Object.values(playback.state.board.pieces).filter(piece => piece.starred);
     expect(refillStars).toHaveLength(1);
@@ -80,9 +85,9 @@ describe('dev level picker', () => {
     resume();
     expect(level35.board().playback).toBe(playback);
 
-    await swipe(playback, { axis: 'column', index: 2, offset: -1 });
+    for (const move of replays[34].moves.slice(1) as Shift[]) await swipe(playback, move);
     expect(playback.state.outcome.status).toBe('won');
-    expect(playback.state.goals[0].collected).toBe(2);
+    expect(playback.state.goals[0].collected).toBe(4);
     expect(controls().unlocked).toBe(true);
     advance();
     expect(level35.onBoard).toHaveBeenLastCalledWith(35);
@@ -118,18 +123,53 @@ describe('dev level picker', () => {
     expect(first.board().controls().unlocked).toBe(false);
     const finale = originalFinale.board().playback.state;
     expect(finale).toEqual(createCampaignAttempt(100));
-    expect(finale.definitionRevision).toBe(CAMPAIGN_STAR_QUOTA_REVISION);
+    expect(finale.definitionRevision).toBe(CAMPAIGN_STAR_INCREASE_REVISION);
     expect(finale.goals).toEqual(expect.arrayContaining([
-      { kind: 'stars', target: 9, collected: 0 },
-      { kind: 'points', target: 15_000, collected: 0 },
+      { kind: 'stars', target: 13, collected: 0 },
+      { kind: 'points', target: 18_000, collected: 0 },
     ]));
     expect(createCampaignAttempt(100, CAMPAIGN_BOOSTERS_REVISION).goals).toContainEqual({ kind: 'stars', target: 6, collected: 0 });
     expect(extensionEntry.board().playback.state).toEqual(createCampaignAttempt(101));
     const last = currentFinale.board().playback.state;
     expect(last).toEqual(createCampaignAttempt(200));
-    expect(last.definitionRevision).toBe(CAMPAIGN_STAR_QUOTA_REVISION);
-    expect(last.goals).toContainEqual({ kind: 'stars', target: 11, collected: 0 });
+    expect(last.definitionRevision).toBe(CAMPAIGN_STAR_INCREASE_REVISION);
+    expect(last.goals).toContainEqual({ kind: 'stars', target: 14, collected: 0 });
     expect(createCampaignAttempt(200, CAMPAIGN_BOOSTERS_REVISION).goals).toContainEqual({ kind: 'stars', target: 7, collected: 0 });
+  });
+
+  it('starts fresh Level 80 practice with the 20,000-point goal', async () => {
+    const level80 = practice(80);
+    await level80.boot.run();
+    expect(level80.board().playback.state).toMatchObject({ level: 80, definitionRevision: CAMPAIGN_LEVEL_80_SCORE_REVISION,
+      movesRemaining: 27, goals: [{ kind: 'stars', target: 10, collected: 0 }, { kind: 'points', target: 20_000, collected: 0 }] });
+  });
+
+  it('starts fresh Level 86 practice with 31 moves', async () => {
+    const level86 = practice(86);
+    await level86.boot.run();
+    expect(level86.board().playback.state).toMatchObject({ level: 86, definitionRevision: CAMPAIGN_LEVEL_86_RELIEF_REVISION, movesRemaining: 31,
+      goals: [{ color: 'gray', target: 30, collected: 0 }, { color: 'green', target: 27, collected: 0 }, { kind: 'stars', target: 10, collected: 0 }] });
+  });
+
+  it('starts fresh Level 89 practice with 28 moves', async () => {
+    const level89 = practice(89);
+    await level89.boot.run();
+    expect(level89.board().playback.state).toMatchObject({ level: 89, definitionRevision: CAMPAIGN_LEVEL_89_RELIEF_REVISION, movesRemaining: 28,
+      goals: [{ color: 'green', target: 29, collected: 0 }, { color: 'orange', target: 27, collected: 0 }, { color: 'gray', target: 21, collected: 0 }] });
+  });
+
+  it('starts fresh Level 95 practice with 21 moves', async () => {
+    const level95 = practice(95);
+    await level95.boot.run();
+    expect(level95.board().playback.state).toMatchObject({ level: 95, definitionRevision: CAMPAIGN_LEVEL_95_BUDGET_REVISION, movesRemaining: 21,
+      goals: [{ kind: 'stars', target: 12, collected: 0 }, { kind: 'points', target: 13_500, collected: 0 }] });
+  });
+
+  it('starts fresh Level 106 practice with 24 moves', async () => {
+    const level106 = practice(106);
+    await level106.boot.run();
+    expect(level106.board().playback.state).toMatchObject({ level: 106, definitionRevision: CAMPAIGN_LEVEL_106_BUDGET_REVISION, movesRemaining: 24,
+      goals: [{ kind: 'stars', target: 12, collected: 0 }, { kind: 'points', target: 18_000, collected: 0 }] });
   });
 
   it('opens and closes the regular achievement book on the selected practice attempt', async () => {

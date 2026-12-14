@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bauble Bandit Level Picker</title>
+    <title>__PUBLIC_GAME_TITLE__ Level Picker</title>
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; height: 100dvh; display: grid; grid-template-columns: minmax(16rem, 21rem) 1fr;
@@ -36,7 +36,7 @@
   </head>
   <body>
     <aside aria-label="Developer level selector">
-      <h1>Bauble Bandit Level Picker</h1>
+      <h1>__PUBLIC_GAME_TITLE__ Level Picker</h1>
       <a href="/__dev/cat-animations">Cat animations</a>
       <p>Practice resets when you switch levels, restart, or reload.</p>
       <div class="picker-actions">
@@ -46,7 +46,7 @@
       <p id="picker-status" role="status">Loading level picker…</p>
       <div id="levels" role="group" aria-label="Campaign levels"></div>
     </aside>
-    <main id="practice"><canvas id="game" aria-label="Bauble Bandit practice board" hidden></canvas></main>
+    <main id="practice"><canvas id="game" aria-label="__PUBLIC_GAME_TITLE__ practice board" hidden></canvas></main>
     <script type="module" src="/scripts/dev-level-picker.ts"></script>
   </body>
 </html>

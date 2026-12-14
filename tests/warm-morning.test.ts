@@ -38,7 +38,7 @@ it('shows authoritative score/progression and working menu/sound controls withou
   const f = fixture(), nodes = descendants(f.hud.root);
   const text = (label: string) => (nodes.find(c => c.label === label) as Text).text;
   const title = nodes.find(c => c.label === 'public-title') as Text;
-  expect(title.text).toBe('Bauble Bandit'); expect([title.x, title.y]).toEqual([195,20]);
+  expect(title.text).toBe('X-Mas Bandit'); expect([title.x, title.y]).toEqual([195,20]);
   expect(title.style.fontSize).toBe(22); expect(title.style.letterSpacing).toBe(0);
   expect(text('primary-score')).toBe('12,480'); expect(nodes.some(c=>c.label==='score-multiplier')).toBe(false);
   expect(nodes.some(c => c instanceof Text && /Slide to match|Drag a row|Restart|Pause/.test(c.text))).toBe(false);

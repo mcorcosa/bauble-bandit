@@ -1,6 +1,6 @@
 {
   "id": "bauble-bandit",
-  "title": "Bauble Bandit",
+  "title": "X-Mas Bandit",
   "engine": "pixi.js 8.20.0, three 0.187.0",
   "bridgeRevision": null,
   "sources": [
@@ -23,7 +23,8 @@
   ],
   "decisions": [
     "Use the approved soft 3D direction and accepted campaign as the baseline.",
-    "The local campaign booster shop shares the earned coin wallet with Cat Wardrobe. The PM owns shop and pricing decisions, and the Art Director owns visual approval. See docs/handoff/status.md for starting tuning and verification.",
+    "The local campaign booster shop uses the earned coin wallet. The PM owns shop and pricing decisions, and the Art Director owns visual approval. See docs/handoff/status.md for pricing history and verification.",
+    "The owner temporarily paused Cat Wardrobe for CrazyGames preparation on 13 December 2026. Preserve saved purchases, coin balances and gear for later reactivation.",
     "The 11 December 2026 local campaign extends through Level 200. Completed Level 100 saves continue to Level 101. The published 100-level release is recorded separately in docs/handoff/verification.md."
   ],
   "notes": "Read the listed sources for approved controls and decisions. Update this profile when a task establishes a new fact."

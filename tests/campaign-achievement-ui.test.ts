@@ -7,7 +7,8 @@ import { CampaignSession } from '../src/application/CampaignSession';
 import { attemptCampaignShift, createCampaignAttempt, type Shift } from '../src/domain';
 import type { CampaignStore } from '../src/platform/CampaignSave';
 import { BaubleAchievements } from '../src/presentation/BaubleAchievements';
-import replays from './domain/campaign-winning-replays.json';
+import { beforeLengthProof } from './domain/campaign-proof-history';
+import { preLengthCampaignRevision } from '../src/domain/campaignDifficulty';
 import preExtension from './domain/campaign-pre-extension-level-100.json';
 
 function fixture(initial = emptyCampaignSave()) {
@@ -71,8 +72,9 @@ test('preserves the Level 1 board and pause route while the catalog owns input',
 });
 
 test('queues transient unlocks after terminal playback and pays only a manually committed claim', async () => {
-  const moves = replays[2].moves as Shift[];
-  const state = moves.slice(0, -1).reduce((s, move) => attemptCampaignShift(s, move).state, createCampaignAttempt(3));
+  const moves = beforeLengthProof(3).moves as Shift[];
+  const opening = createCampaignAttempt(3, preLengthCampaignRevision(3));
+  const state = moves.slice(0, -1).reduce((s, move) => attemptCampaignShift(s, move).state, opening);
   const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: 2, revision: 10 + moves.length - 1,
     levelDefinitionVersion: state.definitionRevision ?? 1, attempt: { id: 10, state, shifts: moves.slice(0, -1) } }));
   await f.boot.run();
@@ -93,14 +95,14 @@ test('queues transient unlocks after terminal playback and pays only a manually 
   finishCelebration = true;
   board.playback.update(16);
   const won = await f.store.read();
-  const ids = ['group-5', 'follow-ups-1', 'follow-ups-2'];
+  const ids = ['group-5', 'follow-ups-1'];
   expect(won.achievements.pending).toEqual(ids);
   expect(f.view('button').count).toBe(0);
   for (const id of ids) {
     const toast = f.view('button').toast!;
     expect(toast.entry).toMatchObject({id, claimed: false, earned: true});
     toast.finished();
-    expect(f.view('button').count).toBe(3);
+    expect(f.view('button').count).toBe(ids.length);
   }
   expect(f.view('button').toast).toBeUndefined();
   const balance = campaignProgress(won).coinBalance;
@@ -123,14 +125,14 @@ test('queues transient unlocks after terminal playback and pays only a manually 
   expect(f.view('book').collectedId).toBe(ids[0]);
   expect(f.view('book').balance).toBe(balance + 2);
   f.view('book').close();
-  expect(f.view('button')).toMatchObject({count: 2});
+  expect(f.view('button')).toMatchObject({count: ids.length - 1});
   expect(board.controls().coinBalance).toBe(balance + 2);
   const saved = await f.store.read();
   expect(saved.achievements.pending).toEqual(ids.slice(1));
   expect(saved.attempt).toEqual(won.attempt);
   const reopened = fixture(saved);
   await reopened.boot.run();
-  expect(reopened.view('button')).toMatchObject({count: 2, toast: undefined});
+  expect(reopened.view('button')).toMatchObject({count: ids.length - 1, toast: undefined});
   expect(reopened.board().playback.state.outcome.status).toBe('won');
 });
 
@@ -147,7 +149,7 @@ test('older unclaimed milestones reopen silently and reconcile a simultaneous cl
   expect(f.view('book').balance).toBe(1905);
   f.view('book').close();
   expect(f.view('button').count).toBe(4);
-  expect(f.shell.campaignMenu).toHaveBeenCalledOnce();
+  expect(f.shell.campaignMenu).not.toHaveBeenCalled();
 });
 
 test('closing a failed claim leaves no pending write attached to the next campaign action', async () => {
@@ -159,7 +161,6 @@ test('closing a failed claim leaves no pending write attached to the next campai
   await vi.waitFor(() => expect(f.view('book').failed).toBe('level-10'));
   f.view('book').close();
   await vi.waitFor(() => expect(f.view('button').count).toBe(5));
-  f.shell.campaignMenu.mock.lastCall![1]();
   await vi.waitFor(() => expect(f.board().playback.state.level).toBe(101));
   expect((await f.store.read()).achievements.pending).toContain('level-10');
 });
@@ -168,7 +169,7 @@ test('All and category filters sort ready, claimed, then relative progress, and 
   const measure = vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text, style) => ({
     width: text.length * Number(style.fontSize) * .55, height: Number(style.fontSize),
   } as ReturnType<typeof CanvasTextMetrics.measureText>));
-  const entries = achievementBook({ baubles: 200 }, 10, ['baubles-100', 'level-10'])
+  const entries = achievementBook({ baubles: 400 }, 10, ['baubles-100', 'level-10'])
     .map(entry => ({...entry, claimed: entry.id === 'level-10'}));
   const model = {kind: 'book', entries, balance: 5, claim: vi.fn(), close: vi.fn()} as const;
   const ui = new BaubleAchievements(model, () => 1);

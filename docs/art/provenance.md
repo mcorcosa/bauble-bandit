@@ -1,4 +1,4 @@
-# Bauble Bandit art provenance
+# X-Mas Bandit art provenance
 
 The [Art Director handoff](../handoff/art.md) records the approved direction, representative exploratory concepts, and the declined hand-inked treatment. The selected mockups and transparent masters are ImageGen PNGs from the original rework.
 
@@ -15,16 +15,23 @@ The tonal edit was composited into the original sprite. The alpha was identical 
 
 [Original generation and implementation evidence](../handoff/evidence/visual-implementation/verification.json) · [Tonal edit evidence](../handoff/evidence/tonal-baubles/cat-edit.json)
 
+## Current North Pole ribbon masters — 13 December 2026
+
+For the owner's title change, the Logo Concepts artist revised the first word on both ribbon masters in place to read **X-Mas Bandit**. The Art Director verified that all alpha values were identical to the approved 12 December PNGs and that changed pixels stayed within the first-word ribbon region.
+
+- **Horizontal, 1800 × 768 (75:32).** Use the two-line title for wide covers and banners. SHA-256 `cf19fb1e52948c1267b11ec019fcde497778576be996aa1ff1ee512bb3a59b76`. [Horizontal master](../../art/brand/north-pole-ribbon/horizontal.png)
+- **Square, 1200 × 1200 (1:1).** Use the one-line ribbon below the paw for icons and other square assets. SHA-256 `410ae5d38e66248eb7359d242da555df699ac7895cb9d12e2630446637269ba4`. [Square master](../../art/brand/north-pole-ribbon/square.png)
+
+Preserve the title, approved colors, and chosen master's aspect ratio in future brand assets. The runtime derivatives use their existing paths and dimensions. `north-pole-horizontal.webp` is 750 × 320, `north-pole-square.webp` is 512 × 512, and `favicon.png` is 180 × 180. Local browser evidence is in `scratch/x-mas-bandit-art-review/after/`. [Owner's title decision](../handoff/status.md#confirmed-decisions)
+
 ## Approved North Pole ribbon logos — 12 December 2026
 
 The owner approved both North Pole ribbon logos for Bauble Bandit branding. Both use the approved Busted tabby with its paw on the bauble, a cream **Bauble Bandit** title, and a folded teal ribbon.
 
-- **Horizontal, 1800 × 768 (75:32).** The title runs on two lines on the folded ribbon. Use this master for wide covers and banners. [Horizontal master](../../art/brand/north-pole-ribbon/horizontal.png)
-- **Square, 1200 × 1200 (1:1).** The title runs on one line on the ribbon below the paw. Use this master for icons and other square brand assets. [Square master](../../art/brand/north-pole-ribbon/square.png)
+- **Horizontal, 1800 × 768 (75:32).** The title ran on two lines on the folded ribbon, for wide covers and banners.
+- **Square, 1200 × 1200 (1:1).** The title ran on one line on the ribbon below the paw, for icons and other square assets.
 
-Preserve the title, approved colors, and chosen master’s aspect ratio when scaling either variant for future brand assets.
-
-Each full-resolution master matched its approved source PNG byte for byte. The SHA-256 fingerprints are recorded below.
+On 12 December, each full-resolution master matched its approved source PNG byte for byte. The historical SHA-256 fingerprints are recorded below.
 
 - `scratch/bauble-3d/logo-concepts/north-pole-ribbon/bauble-bandit-horizontal.png` · `daf246125b92c627d03750d45b8c0e34bbb350e9059b090794feece8ba1e5e40`
 - `scratch/bauble-3d/logo-concepts/busted-christmas-lettering/ribbon-square.png` · `b9a33f9264ccb3be41853bdaeb611105f75676ca0bb270a61baf648f59bcdb21`

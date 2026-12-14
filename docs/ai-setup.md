@@ -1,8 +1,8 @@
-# Bauble Bandit AI setup
+# X-Mas Bandit AI setup
 
 ## Workspace and authority
 
-Use the owner’s local Bauble Bandit checkout. Confirm its Git remote, branch or commit, and Codex sidebar project before dispatching. See the [new-machine handoff](handoff/README.md) for the source history and [restart instructions](handoff/restart-codex.md) for the active roster. Old checkout locations, workspace bindings, and Codex chat IDs are migration provenance.
+Use the owner’s local checkout and its existing **Bauble Bandit** Codex project binding. Confirm its Git remote, branch or commit, and Codex sidebar project before dispatching. See the [new-machine handoff](handoff/README.md) for the source history and [restart instructions](handoff/restart-codex.md) for the active roster. Old checkout locations, workspace bindings, and Codex chat IDs are migration provenance.
 
 - **Owner** sets product priorities and constraints, resolves escalations, and authorizes release actions.
 - **Project Manager (PM)** sequences assignments, manages dependencies, independently verifies cross-area changes, and reports acceptance and open decisions to the owner.

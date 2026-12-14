@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { attemptCampaignShift, createCampaignAttempt, type Shift } from '../src/domain';
+import { LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import { projectTiles } from '../src/presentation/playProjection';
 
 test('locks to the touched axis, owns one pointer, and releases a one-cell wrap', () => {
@@ -23,7 +24,7 @@ test('locks to the touched axis, owns one pointer, and releases a one-cell wrap'
 });
 
 test('replays the confirmed diffs and exposes goals and outcome only on the settled final board', () => {
-  const opening = createCampaignAttempt(1);
+  const opening = createCampaignAttempt(1, LEGACY_CAMPAIGN_REVISION);
   const shift: Shift = { axis: 'row', index: 2, offset: 1 };
   const turn = attemptCampaignShift(opening, shift);
   if (!turn.accepted) throw new Error('Invalid authored move');

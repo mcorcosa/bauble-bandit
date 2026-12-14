@@ -2,6 +2,7 @@ import { Container, Graphics, type FederatedPointerEvent } from 'pixi.js';
 import { WARDROBE_CATALOG, WARDROBE_SLOTS, RED_BOW_TIE, wardrobeItem, type WardrobeItem, type WardrobeItemId, type WardrobeSlot } from '../application/CampaignWardrobeCatalog';
 import type { CampaignAction, CampaignSession, CampaignSnapshot } from '../application/CampaignSession';
 import type { CampaignWardrobeState } from '../application/CampaignProgress';
+import { CAT_WARDROBE_ENABLED } from '../application/campaignFeatures';
 import { banditVignette } from './BaubleBanditHud';
 import { coinAmount, spokenCoins, walletCoin } from './BaubleCurrency';
 import { createAccessoryThumbnail, createWardrobeAttachments } from './BaubleWardrobeAccessories';
@@ -18,12 +19,15 @@ const VISIBLE_ROWS = 3;
 export function createWardrobeMenuCat(art: PolarArt) {
   const { root, cat } = banditVignette(art);
   root.label = 'wardrobe-menu-cat';
-  const worn = createWardrobeAttachments('menu', {});
-  root.addChild(worn.root);
-  worn.fitToSprite(cat);
+  const worn = CAT_WARDROBE_ENABLED ? createWardrobeAttachments('menu', {}) : undefined;
+  if (worn) {
+    root.addChild(worn.root);
+    worn.fitToSprite(cat);
+  }
   return {
     root,
     setEquipped(wardrobe: CampaignWardrobeState) {
+      if (!worn) return;
       worn.setEquipped(wardrobe.equipped);
       worn.fitToSprite(cat);
     },

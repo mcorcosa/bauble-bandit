@@ -44,6 +44,7 @@ interface ReplayStep {
 
 const DRAG_THRESHOLD = .14; // Board-cell units, independent of screen density.
 const SETTLE_SLIDE_MS = 130;
+export const OUT_OF_MOVES_HOLD_MS = 580;
 
 type BoardAttempt = Pick<CampaignAttempt, 'board' | 'outcome'>;
 type CommittedMove<Attempt> = { readonly state: Attempt; readonly events: readonly ResolutionEvent[] };
@@ -52,6 +53,7 @@ type BoardCue = Pick<NonNullable<ReturnType<typeof campaignOpeningCue>>, 'shift'
 export interface CampaignPlaybackPresentation extends PlaybackObserver {
   start(before: CampaignAttempt, committed: CampaignAttempt, events: readonly ResolutionEvent[]): void;
   readonly waitingForWin: boolean;
+  readonly waitingForObjectiveArrivals?: boolean;
 }
 
 function dragShift(drag: Drag, axis: Shift['axis'], offset: number): Shift {
@@ -323,18 +325,30 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
 
 export class CampaignPlayback extends SlidePlayback<CampaignAttempt> {
   private presentation?: CampaignPlaybackPresentation;
+  private outOfMovesHold?: { age?: number };
 
   constructor(attempt: CampaignAttempt, canInput: () => boolean, submit: (shift: Shift) => void, reducedMotion = false,
     private readonly onSettled?: () => void) {
     super(attempt, canInput, shift => submit(shift), reducedMotion, campaignOpeningCue);
   }
 
-  /** A fresh win may be visually busy after its committed attempt settles. */
-  override get replaying(): boolean { return super.replaying || (this.presentation?.waitingForWin ?? false); }
+  /** Fresh result feedback can hold the input lock after the committed board settles. */
+  override get replaying(): boolean {
+    return super.replaying || !!this.outOfMovesHold || (this.presentation?.waitingForWin ?? false);
+  }
+
+  get outOfMovesAge(): number | undefined { return this.outOfMovesHold?.age; }
 
   override update(milliseconds: number): void {
     const wasReplaying = this.replaying;
     super.update(milliseconds);
+    const hold = this.outOfMovesHold;
+    if (hold && !super.replaying && !this.presentation?.waitingForObjectiveArrivals
+      && Number.isFinite(milliseconds) && milliseconds > 0) {
+      // Start on a rendered frame so a long tail or slow frame cannot consume the cue.
+      hold.age = hold.age === undefined ? 0 : hold.age + milliseconds;
+      if (hold.age >= OUT_OF_MOVES_HOLD_MS) this.outOfMovesHold = undefined;
+    }
     if (wasReplaying && !this.replaying) this.onSettled?.();
   }
 
@@ -356,6 +370,9 @@ export class CampaignPlayback extends SlidePlayback<CampaignAttempt> {
   }
 
   override replay(move: CommittedMove<CampaignAttempt>, shift?: Shift): void {
+    const { outcome, movesRemaining } = move.state;
+    if (shift && this.state.outcome.status === 'playing' && this.state.movesRemaining === 1 && movesRemaining === 0
+      && outcome.status === 'retry' && outcome.reason === 'out-of-moves') this.outOfMovesHold = {};
     this.presentation?.start(this.state, move.state, move.events);
     super.replay(move, shift);
   }

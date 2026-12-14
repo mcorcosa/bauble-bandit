@@ -59,7 +59,7 @@ describe('boot ordering', () => {
   });
   it('introduces the public title while initializing the platform', async () => {
     const f = fixture(TEMPORARY_UI); f.shell.loading = vi.fn();
-    await f.boot.run(); expect(f.shell.loading).toHaveBeenCalledWith('Preparing Bauble Bandit…'); f.boot.destroy();
+    await f.boot.run(); expect(f.shell.loading).toHaveBeenCalledWith('Preparing X-Mas Bandit…'); f.boot.destroy();
   });
   it('draws fresh supplied seeds for first start, end-game New Game, pause New Game and menu start; replay retains its original seed', async () => {
     const seedSource = vi.fn().mockReturnValueOnce(72).mockReturnValueOnce(19).mockReturnValueOnce(98).mockReturnValueOnce(31);

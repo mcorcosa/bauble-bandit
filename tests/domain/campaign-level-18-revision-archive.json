@@ -1,0 +1,21 @@
+[
+  {
+    "level": 18, "budget": 16, "targets": [["cyan",18],["green",15]],
+    "moves": [
+      {"axis":"column","index":5,"offset":3},
+      {"axis":"row","index":2,"offset":2},
+      {"axis":"row","index":1,"offset":3},
+      {"axis":"column","index":1,"offset":1},
+      {"axis":"column","index":4,"offset":-2},
+      {"axis":"row","index":1,"offset":-2},
+      {"axis":"row","index":3,"offset":-2},
+      {"axis":"column","index":3,"offset":1},
+      {"axis":"row","index":3,"offset":-2},
+      {"axis":"column","index":1,"offset":3},
+      {"axis":"column","index":1,"offset":-1},
+      {"axis":"column","index":2,"offset":2},
+      {"axis":"row","index":2,"offset":1}
+    ],
+    "collected": [20,15]
+  }
+]

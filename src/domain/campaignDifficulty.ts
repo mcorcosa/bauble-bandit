@@ -6,6 +6,9 @@ import { CAMPAIGN_STARS } from './campaignStars';
 import { CAMPAIGN_STAR_QUOTAS } from './campaignStarQuotas';
 import { CAMPAIGN_LATE_COLOR_QUOTAS } from './campaignLateColorQuotas';
 import { CAMPAIGN_MOVE_BUDGETS } from './campaignMoveBudgets';
+import { CAMPAIGN_LONG_STAGES } from './campaignLongStages';
+import { CAMPAIGN_LENGTH_TUNING } from './campaignLengthTuning';
+import { CAMPAIGN_STAR_INCREASES } from './campaignStarIncreases';
 import { CAMPAIGN_BOOSTER_OPENINGS } from './campaignBoosterOpenings';
 import { CAMPAIGN_OPENINGS } from './campaignOpenings';
 import { LATE_CAMPAIGN_OPENINGS } from './campaignLateOpenings';
@@ -30,10 +33,26 @@ export const CAMPAIGN_STAR_QUOTA_REVISION = 9;
 export const CAMPAIGN_LATE_COLOR_REVISION = 10;
 export const CAMPAIGN_EARLY_COLOR_REVISION = 11;
 export const CAMPAIGN_MOVE_BUDGET_REVISION = 12;
+export const CAMPAIGN_LONG_STAGE_REVISION = 13;
+export const CAMPAIGN_LENGTH_REVISION = 14;
+export const CAMPAIGN_LEVEL_18_RELIEF_REVISION = 15;
+export const CAMPAIGN_STAR_INCREASE_REVISION = 16;
+export const CAMPAIGN_LEVEL_59_SCORE_REVISION = 17;
+export const CAMPAIGN_LEVEL_69_RELIEF_REVISION = 18;
+export const CAMPAIGN_LEVEL_70_SCORE_REVISION = 19;
+export const CAMPAIGN_LEVEL_80_SCORE_REVISION = 20;
+export const CAMPAIGN_LEVEL_86_RELIEF_REVISION = 21;
+export const CAMPAIGN_LEVEL_89_RELIEF_REVISION = 22;
+export const CAMPAIGN_LEVEL_95_BUDGET_REVISION = 23;
+export const CAMPAIGN_LEVEL_106_BUDGET_REVISION = 24;
 const DEFINITION_REVISIONS = [
   LEGACY_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, CAMPAIGN_DEBUT_REVISION,
   LATE_CAMPAIGN_REVISION, CAMPAIGN_STARS_REVISION, CAMPAIGN_BOOSTERS_REVISION, CAMPAIGN_STAR_QUOTA_REVISION,
-  CAMPAIGN_LATE_COLOR_REVISION, CAMPAIGN_EARLY_COLOR_REVISION, CAMPAIGN_MOVE_BUDGET_REVISION,
+  CAMPAIGN_LATE_COLOR_REVISION, CAMPAIGN_EARLY_COLOR_REVISION, CAMPAIGN_MOVE_BUDGET_REVISION, CAMPAIGN_LONG_STAGE_REVISION,
+  CAMPAIGN_LENGTH_REVISION, CAMPAIGN_LEVEL_18_RELIEF_REVISION, CAMPAIGN_STAR_INCREASE_REVISION, CAMPAIGN_LEVEL_59_SCORE_REVISION,
+  CAMPAIGN_LEVEL_69_RELIEF_REVISION, CAMPAIGN_LEVEL_70_SCORE_REVISION, CAMPAIGN_LEVEL_80_SCORE_REVISION,
+  CAMPAIGN_LEVEL_86_RELIEF_REVISION, CAMPAIGN_LEVEL_89_RELIEF_REVISION, CAMPAIGN_LEVEL_95_BUDGET_REVISION,
+  CAMPAIGN_LEVEL_106_BUDGET_REVISION,
 ] as const;
 export type CampaignDefinitionRevision = typeof DEFINITION_REVISIONS[number];
 
@@ -76,6 +95,26 @@ function isExtensionCampaignLevel(level: CampaignLevelId): level is ExtensionCam
 }
 
 export function currentCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
+  if (level === 18) return CAMPAIGN_LEVEL_18_RELIEF_REVISION;
+  if (level === 59) return CAMPAIGN_LEVEL_59_SCORE_REVISION;
+  if (level === 69) return CAMPAIGN_LEVEL_69_RELIEF_REVISION;
+  if (level === 70) return CAMPAIGN_LEVEL_70_SCORE_REVISION;
+  if (level === 80) return CAMPAIGN_LEVEL_80_SCORE_REVISION;
+  if (level === 86) return CAMPAIGN_LEVEL_86_RELIEF_REVISION;
+  if (level === 89) return CAMPAIGN_LEVEL_89_RELIEF_REVISION;
+  if (level === 95) return CAMPAIGN_LEVEL_95_BUDGET_REVISION;
+  if (level === 106) return CAMPAIGN_LEVEL_106_BUDGET_REVISION;
+  if (Object.hasOwn(CAMPAIGN_STAR_INCREASES, level)) return CAMPAIGN_STAR_INCREASE_REVISION;
+  if (Object.hasOwn(CAMPAIGN_LENGTH_TUNING, level)) return CAMPAIGN_LENGTH_REVISION;
+  return preLengthCampaignRevision(level);
+}
+
+export function preLengthCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
+  if (Object.hasOwn(CAMPAIGN_LONG_STAGES, level)) return CAMPAIGN_LONG_STAGE_REVISION;
+  return preLongStageCampaignRevision(level);
+}
+
+export function preLongStageCampaignRevision(level: CampaignLevelId): CampaignDefinitionRevision {
   if (Object.hasOwn(CAMPAIGN_MOVE_BUDGETS, level)) return CAMPAIGN_MOVE_BUDGET_REVISION;
   return preBudgetCampaignRevision(level);
 }
@@ -102,6 +141,18 @@ function preStarsCampaignRevision(level: CampaignLevelId): Exclude<CampaignDefin
 }
 
 export function hasCampaignDefinition(level: CampaignLevelId, revision: CampaignDefinitionRevision): boolean {
+  if (revision === CAMPAIGN_LEVEL_106_BUDGET_REVISION) return level === 106;
+  if (revision === CAMPAIGN_LEVEL_95_BUDGET_REVISION) return level === 95;
+  if (revision === CAMPAIGN_LEVEL_89_RELIEF_REVISION) return level === 89;
+  if (revision === CAMPAIGN_LEVEL_86_RELIEF_REVISION) return level === 86;
+  if (revision === CAMPAIGN_LEVEL_80_SCORE_REVISION) return level === 80;
+  if (revision === CAMPAIGN_LEVEL_70_SCORE_REVISION) return level === 70;
+  if (revision === CAMPAIGN_LEVEL_69_RELIEF_REVISION) return level === 69;
+  if (revision === CAMPAIGN_LEVEL_59_SCORE_REVISION) return level === 59;
+  if (revision === CAMPAIGN_STAR_INCREASE_REVISION) return Object.hasOwn(CAMPAIGN_STAR_INCREASES, level);
+  if (revision === CAMPAIGN_LEVEL_18_RELIEF_REVISION) return level === 18;
+  if (revision === CAMPAIGN_LENGTH_REVISION) return Object.hasOwn(CAMPAIGN_LENGTH_TUNING, level);
+  if (revision === CAMPAIGN_LONG_STAGE_REVISION) return Object.hasOwn(CAMPAIGN_LONG_STAGES, level);
   if (revision === CAMPAIGN_MOVE_BUDGET_REVISION) return Object.hasOwn(CAMPAIGN_MOVE_BUDGETS, level);
   if (revision === CAMPAIGN_EARLY_COLOR_REVISION) return Object.hasOwn(CAMPAIGN_EARLY_COLOR_QUOTAS, level);
   if (revision === CAMPAIGN_LATE_COLOR_REVISION) return Object.hasOwn(CAMPAIGN_LATE_COLOR_QUOTAS, level);
@@ -127,6 +178,52 @@ export function campaignDefinition(
   level: CampaignLevelId, revision = currentCampaignRevision(level),
 ): CampaignDefinition {
   if (!hasCampaignDefinition(level, revision)) throw new Error('Unknown campaign level or definition revision');
+  if (revision === CAMPAIGN_LEVEL_106_BUDGET_REVISION) {
+    const prior = campaignDefinition(level, CAMPAIGN_STAR_INCREASE_REVISION);
+    return { ...prior, moveBudget: 24 };
+  }
+  if (revision === CAMPAIGN_LEVEL_95_BUDGET_REVISION) {
+    const prior = campaignDefinition(level, CAMPAIGN_STAR_INCREASE_REVISION);
+    return { ...prior, moveBudget: 21 };
+  }
+  if (revision === CAMPAIGN_LEVEL_86_RELIEF_REVISION) {
+    const prior = campaignDefinition(level, CAMPAIGN_STAR_INCREASE_REVISION);
+    return { ...prior, moveBudget: 31 };
+  }
+  if (revision === CAMPAIGN_LEVEL_80_SCORE_REVISION || revision === CAMPAIGN_LEVEL_70_SCORE_REVISION) {
+    const prior = campaignDefinition(level, CAMPAIGN_STAR_INCREASE_REVISION);
+    const target = revision === CAMPAIGN_LEVEL_80_SCORE_REVISION ? 20_000 : 18_000;
+    return { ...prior, goals: prior.goals.map(goal => goal.kind === 'points' ? { ...goal, target } : goal) };
+  }
+  if (revision === CAMPAIGN_LEVEL_89_RELIEF_REVISION || revision === CAMPAIGN_LEVEL_69_RELIEF_REVISION) {
+    const prior = campaignDefinition(level, CAMPAIGN_LENGTH_REVISION);
+    return { ...prior, moveBudget: 28 };
+  }
+  if (revision === CAMPAIGN_LEVEL_59_SCORE_REVISION) {
+    const prior = campaignDefinition(level, CAMPAIGN_LENGTH_REVISION);
+    return { ...prior, goals: [{ kind: 'points', target: 18_000 }] };
+  }
+  if (revision === CAMPAIGN_STAR_INCREASE_REVISION) {
+    const prior = campaignDefinition(level, CAMPAIGN_LENGTH_REVISION);
+    const extra = CAMPAIGN_STAR_INCREASES[level]!;
+    return { ...prior, goals: prior.goals.map(goal => goal.kind === 'stars' ? { ...goal, target: goal.target + extra } : goal) };
+  }
+  if (revision === CAMPAIGN_LEVEL_18_RELIEF_REVISION) {
+    const prior = campaignDefinition(level, CAMPAIGN_LENGTH_REVISION);
+    return { ...prior, moveBudget: prior.moveBudget + 1 };
+  }
+  if (revision === CAMPAIGN_LENGTH_REVISION) {
+    const prior = campaignDefinition(level, preLengthCampaignRevision(level));
+    const { targets, moveBudget } = CAMPAIGN_LENGTH_TUNING[level]!;
+    const goals = prior.goals.map((goal, index) => ({ ...goal, target: targets[index] }));
+    return { ...prior, moveBudget, goals };
+  }
+  if (revision === CAMPAIGN_LONG_STAGE_REVISION) {
+    const prior = campaignDefinition(level, preLongStageCampaignRevision(level));
+    const { goal, target, moveBudget } = CAMPAIGN_LONG_STAGES[level]!;
+    const goals = prior.goals.map(item => (item.color ?? item.kind) === goal ? { ...item, target } : item);
+    return { ...prior, moveBudget, goals };
+  }
   if (revision === CAMPAIGN_MOVE_BUDGET_REVISION) {
     const prior = campaignDefinition(level, preBudgetCampaignRevision(level));
     return { ...prior, moveBudget: CAMPAIGN_MOVE_BUDGETS[level]! };
@@ -188,6 +285,16 @@ export function campaignPolicy(level: CampaignLevelId, revision: CampaignDefinit
   readonly colors: readonly CampaignColor[];
   readonly refillRerolls: RefillRerolls;
 } {
+  if (revision === CAMPAIGN_LEVEL_106_BUDGET_REVISION || revision === CAMPAIGN_LEVEL_95_BUDGET_REVISION || revision === CAMPAIGN_LEVEL_86_RELIEF_REVISION ||
+      revision === CAMPAIGN_LEVEL_80_SCORE_REVISION || revision === CAMPAIGN_LEVEL_70_SCORE_REVISION) {
+    return campaignPolicy(level, CAMPAIGN_STAR_INCREASE_REVISION);
+  }
+  if (revision === CAMPAIGN_LEVEL_89_RELIEF_REVISION || revision === CAMPAIGN_LEVEL_69_RELIEF_REVISION || revision === CAMPAIGN_LEVEL_59_SCORE_REVISION ||
+      revision === CAMPAIGN_STAR_INCREASE_REVISION || revision === CAMPAIGN_LEVEL_18_RELIEF_REVISION) {
+    return campaignPolicy(level, CAMPAIGN_LENGTH_REVISION);
+  }
+  if (revision === CAMPAIGN_LENGTH_REVISION) return campaignPolicy(level, preLengthCampaignRevision(level));
+  if (revision === CAMPAIGN_LONG_STAGE_REVISION) return campaignPolicy(level, preLongStageCampaignRevision(level));
   if (revision === CAMPAIGN_MOVE_BUDGET_REVISION) return campaignPolicy(level, preBudgetCampaignRevision(level));
   if (revision > CAMPAIGN_BOOSTERS_REVISION) return campaignPolicy(level, CAMPAIGN_BOOSTERS_REVISION);
   if (isExtensionCampaignLevel(level)) {
@@ -213,6 +320,16 @@ export function campaignBoosterCeiling(level: CampaignLevelId, revision: Campaig
 }
 
 export function campaignReplenishesStars(level: CampaignLevelId, revision: CampaignDefinitionRevision): boolean {
+  if (revision === CAMPAIGN_LEVEL_106_BUDGET_REVISION || revision === CAMPAIGN_LEVEL_95_BUDGET_REVISION || revision === CAMPAIGN_LEVEL_86_RELIEF_REVISION ||
+      revision === CAMPAIGN_LEVEL_80_SCORE_REVISION || revision === CAMPAIGN_LEVEL_70_SCORE_REVISION) {
+    return campaignReplenishesStars(level, CAMPAIGN_STAR_INCREASE_REVISION);
+  }
+  if (revision === CAMPAIGN_LEVEL_89_RELIEF_REVISION || revision === CAMPAIGN_LEVEL_69_RELIEF_REVISION || revision === CAMPAIGN_LEVEL_59_SCORE_REVISION ||
+      revision === CAMPAIGN_STAR_INCREASE_REVISION || revision === CAMPAIGN_LEVEL_18_RELIEF_REVISION) {
+    return campaignReplenishesStars(level, CAMPAIGN_LENGTH_REVISION);
+  }
+  if (revision === CAMPAIGN_LENGTH_REVISION) return campaignReplenishesStars(level, preLengthCampaignRevision(level));
+  if (revision === CAMPAIGN_LONG_STAGE_REVISION) return campaignReplenishesStars(level, preLongStageCampaignRevision(level));
   if (revision === CAMPAIGN_MOVE_BUDGET_REVISION) return campaignReplenishesStars(level, preBudgetCampaignRevision(level));
   if (revision > CAMPAIGN_BOOSTERS_REVISION) return campaignReplenishesStars(level, CAMPAIGN_BOOSTERS_REVISION);
   if (isExtensionCampaignLevel(level)) {
@@ -233,21 +350,23 @@ export function campaignOpeningCue(state: CampaignAttempt): CampaignCue | undefi
   if (state.outcome.status !== 'playing') return;
   const { level } = state;
   const revision = campaignAttemptRevision(state);
-  if (revision === CAMPAIGN_BOOSTERS_REVISION && CAMPAIGN_BOOSTER_OPENINGS[level]?.lesson) {
-    return boosterLessonCue(state);
+  const lessonRevision = revision === CAMPAIGN_LENGTH_REVISION ? preLengthCampaignRevision(level) : revision;
+  if (lessonRevision === CAMPAIGN_BOOSTERS_REVISION && CAMPAIGN_BOOSTER_OPENINGS[level]?.lesson) {
+    return boosterLessonCue(state, revision);
   }
   const definition = campaignDefinition(level, revision);
   if (state.movesRemaining !== definition.moveBudget || state.nextId !== state.board.cells.length) return;
   return definition.cue ?? LEGACY_CUES[state.level];
 }
 
-const lessonStates = new Map<CampaignLevelId, readonly { before: CampaignAttempt; cue: CampaignCue }[]>();
+const lessonStates = new Map<string, readonly { before: CampaignAttempt; cue: CampaignCue }[]>();
 
 /** Use the authored cue only while the saved attempt is at the corresponding lesson position. */
-function boosterLessonCue(state: CampaignAttempt): CampaignCue | undefined {
-  let steps = lessonStates.get(state.level);
+function boosterLessonCue(state: CampaignAttempt, revision: CampaignDefinitionRevision): CampaignCue | undefined {
+  const key = state.level + '/' + revision;
+  let steps = lessonStates.get(key);
   if (!steps) {
-    let before = createCampaignAttempt(state.level, CAMPAIGN_BOOSTERS_REVISION);
+    let before = createCampaignAttempt(state.level, revision);
     const authoredSteps = [];
     for (const cue of CAMPAIGN_BOOSTER_OPENINGS[state.level]?.lesson ?? []) {
       authoredSteps.push({ before, cue });
@@ -255,7 +374,7 @@ function boosterLessonCue(state: CampaignAttempt): CampaignCue | undefined {
       if (!turn.accepted) break;
       before = turn.state;
     }
-    lessonStates.set(state.level, authoredSteps);
+    lessonStates.set(key, authoredSteps);
     steps = authoredSteps;
   }
   return steps.find(({ before }) => before.movesRemaining === state.movesRemaining && before.rng === state.rng &&

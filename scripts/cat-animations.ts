@@ -8,6 +8,7 @@ import { CAT_GESTURE_ART, CAT_GESTURE_CLIPS } from '../src/presentation/catGestu
 import type { CatTake, PortraitArt } from '../src/presentation/CatPortrait';
 import { createWardrobeAttachments, loadWardrobeAccessoryArt } from '../src/presentation/BaubleWardrobeAccessories';
 import { WARDROBE_CATALOG, WARDROBE_SLOTS, wardrobeItem, type WardrobeLoadout } from '../src/application/CampaignWardrobeCatalog';
+import { CAT_WARDROBE_ENABLED } from '../src/application/campaignFeatures';
 
 type Selection = CatTake | 'blink' | 'milestone' | ResultCatTake;
 const groups = {
@@ -37,7 +38,7 @@ export class CatAnimationPreview {
   readonly root = new Container();
   private readonly board = this.root.addChild(new Container());
   private readonly gestures: CampaignCatGestures;
-  private readonly worn = createWardrobeAttachments('campaign', {});
+  private readonly worn = CAT_WARDROBE_ENABLED ? createWardrobeAttachments('campaign', {}) : undefined;
   private equipped: WardrobeLoadout = {};
   private tree?: CaughtLightsWin;
   private portrait?: BaubleCampaignResultCat;
@@ -57,25 +58,26 @@ export class CatAnimationPreview {
     this.gestures.root.position.set(CAT_GESTURE_ART.x * LIGHTS_SCALE.x, CAT_GESTURE_ART.y * LIGHTS_SCALE.y);
     this.gestures.root.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
     this.gestures.wardrobe = this.worn;
-    this.board.addChild(this.gestures.root, this.worn.root);
+    this.board.addChild(this.gestures.root);
+    if (this.worn) this.board.addChild(this.worn.root);
   }
 
   restart(take: Selection, reduced: boolean, equipped = this.equipped) {
     this.take = take;
     this.reduced = reduced;
     this.age = 0;
-    this.equipped = equipped;
-    this.worn.setEquipped(equipped);
+    this.equipped = CAT_WARDROBE_ENABLED ? equipped : {};
+    this.worn?.setEquipped(this.equipped);
     this.settleAt = Infinity;
     this.tree?.root.destroy({ children: true });
     this.portrait?.root.destroy({ children: true });
     this.tree = this.portrait = undefined;
     this.board.visible = !isResult(take);
     if (isResult(take)) {
-      const hatOnLoss = take === 'loss' && !!equipped.head;
+      const hatOnLoss = take === 'loss' && !!this.equipped.head;
       const size = hatOnLoss ? 120 : take === 'loss' ? 132 : 140;
       const cat = this.portrait = new BaubleCampaignResultCat(take, width / 2, height / 2 + (hatOnLoss ? 12 : 0),
-        size, reduced, this.results[take], equipped);
+        size, reduced, this.results[take], this.equipped);
       // Magnify the result-card portrait and its fitted accessories together.
       cat.root.scale.set(2);
       this.root.addChild(cat.root);
@@ -83,7 +85,8 @@ export class CatAnimationPreview {
       this.gestures.restart(take === 'milestone' ? 'innocent' : take);
       if (take === 'innocent' || take === 'milestone') {
         this.tree = new CaughtLightsWin(this.lights, take === 'milestone');
-        this.board.addChildAt(this.tree.root, this.board.getChildIndex(this.worn.root));
+        if (this.worn) this.board.addChildAt(this.tree.root, this.board.getChildIndex(this.worn.root));
+        else this.board.addChild(this.tree.root);
       } else if (take !== 'blink' && !reduced) {
         const clip = CAT_GESTURE_CLIPS[take];
         this.settleAt = clip.durations.slice(0, clip.reducedFrame + 1).reduce((a, b) => a + b, 0);
@@ -137,7 +140,8 @@ async function openPreview(status: HTMLElement) {
   await app.init({ canvas, width, height, autoStart: false, background: 0xfff4e3, antialias: true,
     resolution: Math.min(2, window.devicePixelRatio || 1) });
   const portraits = loadCampaignResultPortraits();
-  const [background, sheets] = await Promise.all([loadCampaignEvergreen(), Promise.all(Object.values(portraits)), loadWardrobeAccessoryArt()]);
+  const [background, sheets] = await Promise.all([loadCampaignEvergreen(), Promise.all(Object.values(portraits)),
+    CAT_WARDROBE_ENABLED ? loadWardrobeAccessoryArt() : undefined]);
   const art = caughtLightsGestureArt(), lights = caughtLightsWinArt();
   if (!art || !lights || sheets.some(sheet => !sheet)) throw new Error('Campaign cat artwork is unavailable.');
   const scene = new CatAnimationPreview(background(), art, lights, portraits);
@@ -207,7 +211,8 @@ async function openPreview(status: HTMLElement) {
   }
   reduced.checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wardrobe = document.querySelector<HTMLElement>('#slots')!;
-  for (const slot of WARDROBE_SLOTS) {
+  if (CAT_WARDROBE_ENABLED) wardrobe.closest('details')!.hidden = false;
+  for (const slot of CAT_WARDROBE_ENABLED ? WARDROBE_SLOTS : []) {
     const label = document.createElement('label');
     label.textContent = slot[0].toUpperCase() + slot.slice(1);
     const select = document.createElement('select');

@@ -1,11 +1,15 @@
 import './pixi-filter-context';
-import { Container, EventBoundary, FederatedPointerEvent, Sprite, Text, Texture } from 'pixi.js';
+import { Container, EventBoundary, FederatedPointerEvent, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { expect, test, vi } from 'vitest';
+
+vi.mock('../src/application/campaignFeatures', () => ({ CAT_WARDROBE_ENABLED: true }));
 import type { CampaignBoardControls, CampaignBoardView } from '../src/application/CampaignBoot';
 import { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { createCampaignAttempt, type CampaignAttempt } from '../src/domain';
+import { LAST_CAMPAIGN_LEVEL } from '../src/domain/campaignLevels';
 import { BaubleCampaignResult, RewardCoinSparks } from '../src/presentation/BaubleCampaignResult';
 import { BaubleCampaignResultCat, resultCatTake, RESULT_CAT_DURATION } from '../src/presentation/BaubleCampaignResultCat';
+import { LOGICAL_SCREEN, type LayoutRect } from '../src/presentation/layout';
 
 const controls: CampaignBoardControls = {
   busy: false, unlocked: false, coinBalance: 0, stock: { bomb: 0, crossburst: 0, 'color-sweep': 0 },
@@ -19,11 +23,38 @@ function viewFor(attempt: CampaignAttempt): CampaignBoardView {
   };
 }
 
-function makeButton(label: string, run: () => void, _bounds: unknown, parent: Container): Container {
+function makeButton(label: string, run: () => void, bounds: LayoutRect, parent: Container): Container {
   const control = parent.addChild(new Container({ label, eventMode: 'static' }));
+  control.position.set(bounds.x, bounds.y);
+  control.hitArea = new Rectangle(0, 0, bounds.width, bounds.height);
   return control.on('pointertap', run);
 }
 const tap = new FederatedPointerEvent(new EventBoundary());
+
+test.each([
+  [1, false, 'Next Level'], [5, true, 'Continue to Level 6'], [10, true, 'Next Level'], [11, true, 'Next Level'],
+  [LAST_CAMPAIGN_LEVEL, true, 'Campaign Results'],
+] as const)('uses the enlarged progression action for a Level %s win', (level, unlocked, label) => {
+  const attempt = { ...createCampaignAttempt(level), outcome: { status: 'won' as const } };
+  const result = new BaubleCampaignResult(attempt, undefined, true, 1);
+  const view = viewFor(attempt);
+  const actions = result.root.getChildByLabel('campaign-result-actions', true)!;
+  result.setActions({ ...controls, unlocked }, view, makeButton);
+  expect(actions.children.map(child => child.label)).toEqual([label]);
+  const [advance] = actions.children;
+  const area = advance.hitArea as Rectangle;
+  const phoneScale = Math.min(320 / LOGICAL_SCREEN.width, 568 / LOGICAL_SCREEN.height);
+  expect(area.height * phoneScale).toBeGreaterThanOrEqual(44);
+  expect(area.width).toBeGreaterThan(266);
+  advance.emit('pointertap', tap);
+  expect(view.advance).toHaveBeenCalledOnce();
+  result.setActions({ ...controls, unlocked, error: 'Could not save' }, view, makeButton);
+  expect(actions.children.some(child => child.label === label)).toBe(false);
+  actions.getChildByLabel('Retry save')!.emit('pointertap', tap);
+  expect(view.retrySave).toHaveBeenCalledOnce();
+  expect(view.retryAttempt).not.toHaveBeenCalled();
+  result.root.destroy({ children: true });
+});
 
 test.each([
   ['out-of-moves', 'Out of moves'], ['no-legal-shifts', 'No matches available'],

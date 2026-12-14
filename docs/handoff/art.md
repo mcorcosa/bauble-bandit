@@ -8,9 +8,13 @@ The owner selected **Bauble Bandit** from several Christmas-cat themes. Loose sl
 
 The original signed candidate had muted satin baubles with prominent ivory patterns. [Painted clay](../art/concepts/superseded-painted-clay.png) and [two-tone clay](../art/concepts/alternate-two-tone-clay.png) informed the later [approved tonal treatment](../art/references/approved-tonal-baubles.png). The later approved update matched the loose ornament under the cat’s paw to the red board piece. The owner explicitly declined the [hand-inked Christmas storybook exploration](../art/concepts/declined-hand-inked.png) and retained the soft 3D production look. [Runtime art and ImageGen provenance](../art/provenance.md)
 
+## Brand title update — 13 December 2026
+
+The current North Pole ribbon masters read **X-Mas Bandit**. Use the horizontal master for wide covers and banners and the square master for icons. The Art Director checked the title in the local loading screen, board, and menu. [Current logo masters and verification](../art/provenance.md#current-north-pole-ribbon-masters--13-december-2026)
+
 ## Brand approval — 12 December 2026
 
-The owner approved both North Pole ribbon variants with the Busted tabby and bauble. Use the horizontal master with the two-line cream title on folded teal for wide covers and banners, and the square master with the one-line ribbon below the paw for icons. Keep the approved title, colors, and aspect ratios for future brand assets. [Logo masters and provenance](../art/provenance.md#approved-north-pole-ribbon-logos--12-december-2026)
+The owner approved both original North Pole ribbon variants with the Busted tabby and bauble. The horizontal approval used a two-line cream title on folded teal, and the square approval used a one-line ribbon below the paw. [Original approval and fingerprints](../art/provenance.md#approved-north-pole-ribbon-logos--12-december-2026)
 
 ## Acceptance evidence
 

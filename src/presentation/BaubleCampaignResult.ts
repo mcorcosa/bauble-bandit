@@ -9,6 +9,7 @@ import { BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_INK } from './BaubleBanditLayout';
 import { BaubleCampaignResultCat, resultCatTake } from './BaubleCampaignResultCat';
 import type { WardrobeLoadout } from '../application/CampaignWardrobeCatalog';
+import { CAT_WARDROBE_ENABLED } from '../application/campaignFeatures';
 import { CampaignWinRibbon } from './CampaignWinRibbon';
 import { LOGICAL_SCREEN, type LayoutRect } from './layout';
 
@@ -16,10 +17,10 @@ const CENTER = LOGICAL_SCREEN.width / 2;
 const GOLD_INK = 0x75420e;
 const REWARD_X = 257;
 const HERO_COIN_Y = 282;
-const CARD = { x: 44, y: 151, width: 302, height: 427 };
+const CARD = { x: 44, y: 151, width: 302, height: 405 };
 const LOSS_CARD = { x: 44, y: 168, width: 302, height: 344 };
 const PRIMARY_ACTION = { x: 62, y: 473, width: 266, height: 42 };
-const SECONDARY_ACTION = { x: 62, y: 524, width: 266, height: 37 };
+const NEXT_ACTION = { x: 55, y: 472, width: 280, height: 60 };
 const LOSS_ACTION = { x: 62, y: 425, width: 266, height: 53 };
 const COUNT_MS = 460;
 const CELEBRATION_MS = 660;
@@ -153,8 +154,9 @@ export class BaubleCampaignResult {
     this.root.addChild(this.veil, this.paper);
     this.paper.addChild(card);
     // Reserve room below the loss headline for the highest hat and the portrait's settle.
-    this.cat = this.loss ? new BaubleCampaignResultCat('loss', CENTER, equipped?.head ? 327 : 321,
-      equipped?.head ? 120 : 132, reduced, portrait, equipped)
+    const lossHeadwear = CAT_WARDROBE_ENABLED && !!equipped?.head;
+    this.cat = this.loss ? new BaubleCampaignResultCat('loss', CENTER, lossHeadwear ? 327 : 321,
+      lossHeadwear ? 120 : 132, reduced, portrait, equipped)
       : new BaubleCampaignResultCat(resultCatTake(attempt), 128, 321, 140, reduced, portrait, equipped);
     this.paper.addChild(this.cat.root);
 
@@ -226,20 +228,21 @@ export class BaubleCampaignResult {
   setActions(controls: CampaignBoardControls, view: CampaignBoardView, button: ResultButton): void {
     for (const child of this.actions.removeChildren()) child.destroy({ children: true });
     const primary = this.loss ? LOSS_ACTION : PRIMARY_ACTION;
-    const action = (label: string, run: () => void, bounds = primary, secondary = false) => {
-      const control = button(label, run, bounds, this.actions, secondary);
+    const action = (label: string, run: () => void, bounds = primary) => {
+      const control = button(label, run, bounds, this.actions, false);
       control.accessible = true;
       control.accessibleTitle = label;
       control.accessiblePointerEvents = 'none';
       const focus = control.addChild(new Graphics({ eventMode: 'none', visible: false })
         .roundRect(1.5, 1.5, bounds.width - 3, bounds.height - 3, 16)
-        .stroke({ color: secondary ? BANDIT_INK : 0xffe6ad, width: 2.5 }));
+        .stroke({ color: 0xffe6ad, width: 2.5 }));
       control.on('mouseover', () => { focus.visible = true; });
       control.on('mouseout', () => { focus.visible = false; });
+      return control;
     };
     const message = controls.busy ? 'Saving campaign…' : controls.error;
     if (message !== undefined) {
-      const status = this.text(message, CENTER, this.loss ? 493 : 543, 15, 500, BANDIT_INK, this.actions);
+      const status = this.text(message, CENTER, this.loss ? 493 : 530, 15, 500, BANDIT_INK, this.actions);
       status.style.wordWrap = true;
       status.style.wordWrapWidth = primary.width;
       if (!controls.busy) action('Retry save', view.retrySave);
@@ -251,9 +254,12 @@ export class BaubleCampaignResult {
     }
     const { level } = view.playback.state;
     const next = level === LAST_CAMPAIGN_LEVEL ? 'Campaign Results' : level === WARDROBE_UNLOCK_LEVEL ? 'Continue to Level 6' : 'Next Level';
-    action(next, view.advance);
-    action(controls.unlocked ? 'Cat Wardrobe' : 'Retry', controls.unlocked ? view.wardrobe : view.retryAttempt,
-      SECONDARY_ACTION, true);
+    const advance = action(next, view.advance, NEXT_ACTION);
+    const caption = advance.getChildByLabel('control-caption');
+    if (caption instanceof Text) {
+      caption.style.fontSize = 21;
+      caption.style.fontWeight = '600';
+    }
   }
 
   update(milliseconds: number, reduced: boolean): void {

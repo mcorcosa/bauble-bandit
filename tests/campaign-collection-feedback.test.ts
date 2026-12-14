@@ -2,12 +2,13 @@ import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { attemptCampaignShift, createCampaignAttempt, type CampaignAttempt, type Piece, type ResolutionEvent, type Shift } from '../src/domain';
+import { LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import { CollectionFeedback } from '../src/presentation/CollectionFeedback';
 import { SHELL_SPARK_MS } from '../src/presentation/baubleBreakTiming';
 
 const opening: Shift = { axis: 'row', index: 2, offset: 1 };
 
-function fixture(reduced: boolean, attempt = createCampaignAttempt(1)) {
+function fixture(reduced: boolean, attempt = createCampaignAttempt(1, LEGACY_CAMPAIGN_REVISION)) {
   const playback = new CampaignPlayback(attempt, () => true, () => {}, reduced);
   const scene = new Container();
   const board = scene.addChild(new Container());
@@ -368,7 +369,7 @@ describe('baked campaign collection presentation', () => {
   });
 
   it('presents a loaded win immediately', () => {
-    const won = attemptCampaignShift(createCampaignAttempt(1), opening);
+    const won = attemptCampaignShift(createCampaignAttempt(1, LEGACY_CAMPAIGN_REVISION), opening);
     if (!won.accepted) throw new Error('The authored opening shift must win');
     const playback = new CampaignPlayback(won.state, () => true, () => {});
     const feedback = new CollectionFeedback([], false);

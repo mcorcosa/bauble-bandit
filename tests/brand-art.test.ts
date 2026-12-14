@@ -27,6 +27,9 @@ it('loads both approved WebP logos with alpha and matching source dimensions',as
     expect(texture.height).toBe(BRAND_IMAGES[variant].frame.height);
   }
   const logo=brand.logo('horizontal',195,35,260,42),bounds=logo.getBounds();
+  expect(logo.accessibleHint).toBe('X-Mas Bandit');
+  expect(logo.accessible).toBe(true);
+  expect(logo.accessiblePointerEvents).toBe('none');
   expect(bounds.minX).toBeGreaterThan(53);expect(bounds.maxX).toBeLessThan(329);
   expect(bounds.minY).toBeGreaterThanOrEqual(14);expect(bounds.maxY).toBeLessThanOrEqual(56);
   expect(logo.width/logo.height).toBeCloseTo(BRAND_IMAGES.horizontal.frame.width / BRAND_IMAGES.horizontal.frame.height);

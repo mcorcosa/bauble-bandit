@@ -1,8 +1,8 @@
-# Bauble Bandit new-machine handoff
+# X-Mas Bandit new-machine handoff
 
-On **3 December 2026**, the PM accepted the standalone Levels 1–5 campaign and Cat Wardrobe for local play. The published standalone campaign has 100 fixed boards. Human difficulty and physical-device testing remain open. [Play Bauble Bandit on GitHub Pages](https://mcorcosa.github.io/bauble-bandit/) · [Published 100-level verification](verification.md#7-december-2026-verification-through-level-100)
+The local standalone campaign has 200 fixed boards. Human difficulty and physical-device testing remain open. [Local replay and save verification](verification.md#11-december-2026-local-verification-through-level-200) · [Project history and decisions](status.md)
 
-The **11 December 2026** local worktree extends the campaign through Level 200. [Local replay and save verification](verification.md#11-december-2026-local-verification-through-level-200)
+On **3 December 2026**, the PM accepted the standalone Levels 1–5 campaign and Cat Wardrobe for local play. The **7 December 2026** standalone publication had 100 fixed boards under the Bauble Bandit title. [Play the 100-level release on GitHub Pages](https://mcorcosa.github.io/bauble-bandit/) · [Published 100-level verification](verification.md#7-december-2026-verification-through-level-100)
 
 Read the [8 December 2026 project report](2026-12-08-project-report.md) for the published campaign history and the changes being prepared.
 
@@ -16,4 +16,4 @@ The package carries the playable source, lockfile, required assets, tests, and c
 
 The old browser profiles and their saves, servers and processes, temporary bundles, caches, personal account sign-ins, and platform credentials require their own owner-managed setup. Hosted platform access and release permissions must be restored independently. Historical references to a LAN preview are evidence from the original host. On the new machine, use the URL Vite prints or deliberately configure a new LAN listener for phone tests.
 
-The predecessor is [Penguin Pop Party / Project Rowshift](https://github.com/mcorcosa/penguins). Keep its publication and platform history as provenance. The standalone Bauble Bandit root is the current playable entry.
+The predecessor is [Penguin Pop Party / Project Rowshift](https://github.com/mcorcosa/penguins). Keep its publication and platform history as provenance. The standalone repository root is the current playable entry.

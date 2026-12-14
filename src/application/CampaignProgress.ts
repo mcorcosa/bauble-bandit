@@ -13,7 +13,7 @@ import { campaignClearReward, FIRST_CLEAR_BASE_COINS } from './CampaignReward';
 import { achievementBook, isValidAchievementMetrics, totalAchievementMetrics, type AchievementMetrics, type CampaignAchievementEntry } from './CampaignAchievements';
 import { RED_BOW_TIE, wardrobeItem, WARDROBE_CATALOG, type WardrobeItemId, type WardrobeLoadout } from './CampaignWardrobeCatalog';
 
-export const CAMPAIGN_SAVE_VERSION = 6;
+export const CAMPAIGN_SAVE_VERSION = 7;
 
 const LEGACY_LAST_LEVEL = 5;
 export const WARDROBE_UNLOCK_LEVEL = RED_BOW_TIE.unlockAfter;
@@ -22,6 +22,7 @@ export type BoosterStock = Readonly<Record<BoosterKind, number>>;
 export const EMPTY_BOOSTER_STOCK: BoosterStock = Object.freeze({ bomb: 0, 'color-sweep': 0, crossburst: 0 });
 // V2 pouches written before purchase amounts were recorded used these prices.
 const ORIGINAL_BOOSTER_COST = { bomb: 20, crossburst: 30, 'color-sweep': 40 } as const;
+const PREVIOUS_BOOSTER_COST = { bomb: 100, crossburst: 150, 'color-sweep': 200 } as const;
 // Storage ceiling above the maximum reward allowed by the authored move budgets and score validation.
 const MAX_BONUS_COINS_PER_CLEAR = 100_000_000;
 
@@ -62,6 +63,8 @@ export interface CampaignAchievementLedger {
   readonly levelBests: Readonly<Record<string, AchievementMetrics>>;
   readonly currentAttempt: AchievementMetrics;
   readonly earned: readonly string[];
+  /** Tiers earned under V3–V6 requirements before the player reached their retuned targets. */
+  readonly originalGoalIds?: readonly string[];
   /** Earned IDs awaiting a manual claim, in earning order. */
   readonly pending: readonly string[];
   /** Claim writes during this attempt, including any historical V3 notice dismissals. */
@@ -80,7 +83,13 @@ export interface CampaignSave {
   readonly clearedThrough: 0 | CampaignLevelId;
   /** Coins earned above the historical 20 per clear. Older saves omit this field. */
   readonly bonusCoins?: number;
-  readonly pouch?: { readonly stock: BoosterStock; readonly bought: BoosterStock; readonly spent?: BoosterStock };
+  readonly pouch?: {
+    readonly stock: BoosterStock;
+    readonly bought: BoosterStock;
+    readonly spent?: BoosterStock;
+    /** Counts of purchases at the 150/300/500 price schedule. Absent in older saves. */
+    readonly currentBought?: BoosterStock;
+  };
   readonly attempt: SavedCampaignAttempt | null;
   readonly wardrobe: SavedWardrobe;
   /** Cosmetic writes since this attempt was created. Its identity and state stay intact. */
@@ -137,7 +146,7 @@ function reachedLevel(save: CampaignSave): number {
 export function campaignAchievementBook(save: CampaignSave): readonly CampaignAchievementBookEntry[] {
   const { levelBests, earned, pending } = save.achievements;
   const unclaimed = new Set(pending);
-  return achievementBook(totalAchievementMetrics(Object.values(levelBests)), reachedLevel(save), earned)
+  return achievementBook(totalAchievementMetrics(Object.values(levelBests)), reachedLevel(save), earned, save.achievements.originalGoalIds)
     .map(entry => ({ ...entry, claimed: entry.earned && !unclaimed.has(entry.id) }));
 }
 
@@ -378,7 +387,7 @@ function validateBoard(
   return board;
 }
 
-function validateAchievementLedger(value: unknown, reached: number, activeLevel: number | undefined): CampaignAchievementLedger {
+function validateAchievementLedger(value: unknown, reached: number, activeLevel: number | undefined, originalCatalog: boolean): CampaignAchievementLedger {
   if (!isRecord(value) || !isRecord(value.levelBests) || !isValidAchievementMetrics(value.currentAttempt) ||
       !Array.isArray(value.earned) || !Array.isArray(value.pending) || value.earned.length > achievementCoins.size ||
       value.pending.length > value.earned.length) corrupt();
@@ -399,8 +408,18 @@ function validateAchievementLedger(value: unknown, reached: number, activeLevel:
     if (ledger.pending[nextPending] === id) nextPending++;
   }
   if (nextPending !== ledger.pending.length) corrupt();
-  const book = achievementBook(totalAchievementMetrics(Object.values(ledger.levelBests)), reached, ledger.earned);
+  const { originalGoalIds } = ledger;
+  if (originalGoalIds !== undefined && (originalCatalog || !Array.isArray(originalGoalIds) ||
+      originalGoalIds.length > earned.size || new Set(originalGoalIds).size !== originalGoalIds.length ||
+      originalGoalIds.some(id => !earned.has(id)))) corrupt();
+  const totals = totalAchievementMetrics(Object.values(ledger.levelBests));
+  const book = achievementBook(totals, reached, ledger.earned, originalCatalog ? 'all' : originalGoalIds);
   if (book.some(entry => earned.has(entry.id) !== (entry.progress >= entry.target))) corrupt();
+  if (originalCatalog) {
+    const carried = achievementBook(totals, reached, ledger.earned)
+      .filter(entry => entry.earned && entry.progress < entry.target).map(entry => entry.id);
+    if (carried.length) return { ...ledger, originalGoalIds: carried };
+  }
   return ledger;
 }
 
@@ -461,7 +480,7 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
   const activeLevel = isRecord(state) && isInteger(state.level, 1, LAST_CAMPAIGN_LEVEL) ? state.level : undefined;
   const hasLedger = value.version >= 3;
   const sourceLedger = hasLedger
-    ? validateAchievementLedger(value.achievements, Math.max(value.clearedThrough, activeLevel ?? 0), activeLevel)
+    ? validateAchievementLedger(value.achievements, Math.max(value.clearedThrough, activeLevel ?? 0), activeLevel, value.version <= 6)
     : emptyCampaignSave().achievements;
   if (!hasLedger && value.achievements !== undefined) corrupt();
   // V3 paid every earned tier immediately. Unread notices can already have funded purchases.
@@ -475,6 +494,9 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
     if (legacy || !isRecord(pouch) || !isRecord(pouch.bought) || !isRecord(pouch.stock)) corrupt();
     const spent = pouch.spent;
     if (spent !== undefined && (!isRecord(spent) || Object.keys(spent).length !== BOOSTER_KINDS.length)) corrupt();
+    const currentBought = pouch.currentBought;
+    if (currentBought !== undefined &&
+        (!isRecord(currentBought) || Object.keys(currentBought).length !== BOOSTER_KINDS.length)) corrupt();
     for (const kind of BOOSTER_KINDS) {
       const count = pouch.stock[kind], bought = pouch.bought[kind];
       const { cost, level } = CAMPAIGN_BOOSTERS[kind];
@@ -484,13 +506,19 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
       const originalTotal = bought * oldCost;
       const paid = spent === undefined ? originalTotal : spent[kind];
       if (!isInteger(paid, originalTotal, remaining)) corrupt();
-      // Only old purchases could add stock. Each current-price purchase placed its booster immediately.
-      const currentPricePurchases = (paid - originalTotal) / (cost - oldCost);
-      if (!isInteger(currentPricePurchases, 0, bought - count)) corrupt();
+      const currentCount = currentBought === undefined ? 0 : currentBought[kind];
+      if (!isInteger(currentCount, 0, bought - count) || (currentCount > 0 && spent === undefined)) corrupt();
+      // Remove the explicitly recorded newest cohort before inferring the two older prices.
+      // Only original stock purchases could leave charges or fund historical direct activations.
+      const olderBought = bought - currentCount;
+      const previousPurchases = (paid - currentCount * cost - olderBought * oldCost) /
+        (PREVIOUS_BOOSTER_COST[kind] - oldCost);
+      if (!isInteger(previousPurchases, 0, olderBought - count)) corrupt();
+      const paidPlacements = previousPurchases + currentCount;
       remaining -= paid;
-      historicalPurchases += bought - currentPricePurchases;
+      historicalPurchases += bought - paidPlacements;
       used[kind] = bought - count;
-      historicalUses[kind] = used[kind] - currentPricePurchases;
+      historicalUses[kind] = used[kind] - paidPlacements;
     }
   }
 

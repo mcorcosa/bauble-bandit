@@ -169,9 +169,9 @@ test('a current Level 49 board displays stars and points with the same per-goal 
   const hud = new BaubleCampaignHud(opening, art);
   expect(hud.root.getChildByLabel('campaign-goal:gray', true)).toBeNull();
   const goals = ['stars', 'points'].map(key => readGoal(hud, key));
-  expect(goals.map(({ count }) => count.text)).toEqual(['0/6', '0/12,500']);
+  expect(goals.map(({ count }) => count.text)).toEqual(['0/10', '0/19,750']);
   hud.update(won);
-  expect(goals.map(({ count }) => count.text)).toEqual(['6/6', '12,500/12,500']);
+  expect(goals.map(({ count }) => count.text)).toEqual(['10/10', '19,750/19,750']);
   expect(goals.every(({ count, check }) => count.style.fill !== BANDIT_INK && check?.visible)).toBe(true);
   hud.root.destroy({ children: true });
 });
@@ -180,13 +180,13 @@ test('a current Level 129 board shows both color quotas, and revision 8 still sh
   const { opening, won } = play(129);
   const hud = new BaubleCampaignHud(opening, art);
   const colors = ['cyan', 'gray'].map(key => readGoal(hud, key));
-  expect(colors.map(({ count }) => count.text)).toEqual(['0/19', '0/19']);
+  expect(colors.map(({ count }) => count.text)).toEqual(['0/23', '0/23']);
   expect(hud.root.getChildByLabel('campaign-goal:points', true)).toBeNull();
   hud.update(won);
-  expect(colors.map(({ count }) => count.text)).toEqual(['19/19', '19/19']);
+  expect(colors.map(({ count }) => count.text)).toEqual(['23/23', '23/23']);
   expect(colors.every(({ check }) => check?.visible)).toBe(true);
   hud.update(retryCampaignAttempt(won));
-  expect(colors.map(({ count }) => count.text)).toEqual(['0/19', '0/19']);
+  expect(colors.map(({ count }) => count.text)).toEqual(['0/23', '0/23']);
   expect(colors.every(({ check }) => !check?.visible)).toBe(true);
   hud.root.destroy({ children: true });
 
@@ -245,7 +245,7 @@ test('a late campaign level and its move count fit the narrowed header badges', 
   hud.root.destroy({ children: true });
 });
 
-test.each([[172, undefined, '18,100'], [200, undefined, '20,250'], [199, CAMPAIGN_BOOSTERS_REVISION, '20,750']] as const)(
+test.each([[172, undefined, '21,750'], [200, undefined, '24,250'], [199, CAMPAIGN_BOOSTERS_REVISION, '20,750']] as const)(
   'reserves the entire grouped points fraction on Level %i revision %s', (level, revision, target) => {
     const attempt = createCampaignAttempt(level, revision);
     const hud = new BaubleCampaignHud(attempt, art);
@@ -294,11 +294,11 @@ test('labels the collected star and points badge with their current progress', (
   expect(stars.icon.label).toBe('campaign-star-badge');
   expect(points.icon.label).toBe('campaign-points-badge');
   expect(points.icon.children.some(node => node instanceof Text && node.text === 'PTS')).toBe(true);
-  expect(stars.count.accessibleHint).toBe('Stars, 0 of 10');
-  expect(points.count.accessibleHint).toBe('Points, 0 of 18,100');
+  expect(stars.count.accessibleHint).toBe('Stars, 0 of 13');
+  expect(points.count.accessibleHint).toBe('Points, 0 of 21,750');
   hud.update(won);
-  expect(stars.count.accessibleHint).toBe('Stars, 10 of 10, complete');
-  expect(points.count.accessibleHint).toBe('Points, 18,100 of 18,100, complete');
+  expect(stars.count.accessibleHint).toBe('Stars, 13 of 13, complete');
+  expect(points.count.accessibleHint).toBe('Points, 21,750 of 21,750, complete');
   hud.root.destroy({ children: true });
 });
 

@@ -2,7 +2,9 @@ import {
   attemptCampaignTurn, createCampaignAttempt, LAST_CAMPAIGN_LEVEL, retryCampaignAttempt,
   type CampaignAttempt, type CampaignShiftResult, type Shift,
 } from '../domain/index';
-import { campaignAttemptRevision, campaignDefinition, LEGACY_CAMPAIGN_REVISION } from '../domain/campaignDifficulty';
+import {
+  campaignAttemptRevision, campaignDefinition, CAMPAIGN_LENGTH_REVISION, CAMPAIGN_STAR_INCREASE_REVISION, LEGACY_CAMPAIGN_REVISION,
+} from '../domain/campaignDifficulty';
 import type { CampaignStore } from '../platform/CampaignSave';
 import { BOOSTER_KINDS, CAMPAIGN_BOOSTERS, placeRandomBooster, type BoosterKind } from '../domain/boosters';
 import {
@@ -10,6 +12,7 @@ import {
   type CampaignAchievementBookEntry, type CampaignProgress, type CampaignResume, type CampaignSave, type CampaignSaveError, type SavedWardrobe,
 } from './CampaignProgress';
 import { WARDROBE_CATALOG, wardrobeItem, type WardrobeItemId } from './CampaignWardrobeCatalog';
+import { CAT_WARDROBE_ENABLED } from './campaignFeatures';
 import { campaignClearReward } from './CampaignReward';
 import { achievementMoveMetrics, mergeAchievementMetrics } from './CampaignAchievements';
 
@@ -120,10 +123,12 @@ export class CampaignSession {
     const afterTurn = budget - state.movesRemaining + (attempt.boosterUses ?? 0);
     const bought = this.save.pouch?.bought ?? EMPTY_BOOSTER_STOCK;
     const spent = boosterCoinsSpent(this.save.pouch);
+    const currentBought = this.save.pouch?.currentBought ?? EMPTY_BOOSTER_STOCK;
     return this.write({
       ...this.save, revision: this.save.revision + 1,
-      pouch: payment === 'coins' ? { stock, bought: { ...bought, [kind]: bought[kind] + 1 },
-        spent: { ...spent, [kind]: spent[kind] + cost } }
+      pouch: payment === 'coins' ? { ...this.save.pouch, stock, bought: { ...bought, [kind]: bought[kind] + 1 },
+        spent: { ...spent, [kind]: spent[kind] + cost },
+        currentBought: { ...currentBought, [kind]: currentBought[kind] + 1 } }
         : { ...this.save.pouch, bought, stock: { ...stock, [kind]: stock[kind] - 1 } },
       attempt: { ...attempt, state: { ...state, board: placed.board },
         placements: [...placements, { afterTurn, kind, id: placed.id }] },
@@ -166,7 +171,14 @@ export class CampaignSession {
     if (blocked) return blocked;
     const attempt = this.save.attempt;
     if (!attempt || this.save.clearedThrough === LAST_CAMPAIGN_LEVEL) return { status: 'not-applicable' };
-    return this.replaceAttempt(retryCampaignAttempt(attempt.state));
+    const { state } = attempt;
+    const revision = campaignAttemptRevision(state);
+    // Explicit Retry can claim extra moves from the affected prior definition only.
+    if (((state.level === 18 || state.level === 69 || state.level === 89) && revision === CAMPAIGN_LENGTH_REVISION) ||
+        (state.level === 86 && revision === CAMPAIGN_STAR_INCREASE_REVISION)) {
+      return this.replaceAttempt(createCampaignAttempt(state.level));
+    }
+    return this.replaceAttempt(retryCampaignAttempt(state));
   }
 
   /** Advances a settled win or exits the final board to the campaign results. */
@@ -180,6 +192,7 @@ export class CampaignSession {
 
   /** Settles the purchase and equips the item in the same save. */
   async buyWardrobeItem(id: WardrobeItemId): Promise<CampaignAction> {
+    if (!CAT_WARDROBE_ENABLED) return { status: 'wardrobe-locked' };
     const blocked = this.blockedAction();
     if (blocked) return blocked;
     const { clearedThrough, coinBalance, unlocks } = campaignProgress(this.save);
@@ -198,6 +211,7 @@ export class CampaignSession {
 
   /** Pass the entry snapshot's clearance if this visit can retry after a stale save. */
   async acknowledgeWardrobeUnlocks(through: number = this.save.clearedThrough): Promise<CampaignAction> {
+    if (!CAT_WARDROBE_ENABLED) return { status: 'wardrobe-locked' };
     const blocked = this.blockedAction();
     if (blocked) return blocked;
     const { clearedThrough, wardrobe } = campaignProgress(this.save);
@@ -210,6 +224,7 @@ export class CampaignSession {
   }
 
   async setWardrobeItemEquipped(id: WardrobeItemId, equipped: boolean): Promise<CampaignAction> {
+    if (!CAT_WARDROBE_ENABLED) return { status: 'wardrobe-locked' };
     const blocked = this.blockedAction();
     if (blocked) return blocked;
     const { wardrobe, unlocks } = campaignProgress(this.save);

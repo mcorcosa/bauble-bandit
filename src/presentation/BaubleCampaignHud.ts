@@ -8,7 +8,9 @@ import { caughtLightsBackground, caughtLightsGestureArt, caughtLightsStage, caug
 import { CampaignCatGestures, type CatActivity } from './CampaignCatGestures';
 import { CAT_GESTURE_ART } from './catGestureFrames';
 import { CaughtLightsWin } from './CaughtLightsWin';
+import { OUT_OF_MOVES_HOLD_MS } from '../application/CampaignPlayback';
 import type { WardrobeLoadout } from '../application/CampaignWardrobeCatalog';
+import { CAT_WARDROBE_ENABLED } from '../application/campaignFeatures';
 import { createWardrobeAttachments } from './BaubleWardrobeAccessories';
 import { CollectibleStarArt } from './CollectibleStarArt';
 import { campaignUiPanel, campaignUiX } from './BaubleCampaignPerspective';
@@ -54,6 +56,7 @@ export class BaubleCampaignHud {
   readonly root = new Container();
   private readonly meters = new Graphics({ label: 'campaign-meters' });
   private readonly moveBadge = new Graphics({ label: 'campaign-move-ribbon' });
+  private readonly movesExhausted = new Graphics({ label: 'campaign-out-of-moves-cue', visible: false, eventMode: 'none' });
   private readonly bar = new Graphics({ label: 'campaign-goals-panel' });
   private readonly stage = caughtLightsStage();
   private readonly title?: Container;
@@ -75,7 +78,7 @@ export class BaubleCampaignHud {
     this.root.label = 'campaign-hud';
     this.root.eventMode = 'none';
     if (this.stage) {
-      const worn = createWardrobeAttachments('campaign', equipped);
+      const worn = CAT_WARDROBE_ENABLED ? createWardrobeAttachments('campaign', equipped) : undefined;
       // The reference plate includes the resting pose. The animated crop registers
       // to that pose exactly, including its lit tail and the neighboring tree.
       if (!stageMounted) this.root.addChild(caughtLightsBackground(this.stage));
@@ -88,14 +91,14 @@ export class BaubleCampaignHud {
         expression.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
         this.root.addChild(expression);
       }
-      this.root.addChild(worn.root);
+      if (worn) this.root.addChild(worn.root);
       this.title = brand?.logo('horizontal', 112, 72, 157, 67) ?? caption(PUBLIC_TITLE.replace(' ', '\n'), 112, 72, 26);
       this.root.addChild(this.title);
     } else {
       const vignette = banditVignette(art);
       const cat = vignette.root;
       vignette.cat.label = 'campaign-cat-fallback';
-      if (Object.keys(equipped).length) {
+      if (CAT_WARDROBE_ENABLED && Object.keys(equipped).length) {
         const worn = createWardrobeAttachments('menu', equipped);
         cat.addChild(worn.root);
         worn.fitToSprite(vignette.cat);
@@ -112,11 +115,12 @@ export class BaubleCampaignHud {
     this.moves.label = 'campaign-moves';
     this.movesLabel = caption('Moves', 336.5, 174.5, 12.5, 0x765030);
     this.movesLabel.label = 'campaign-moves-label';
-    this.root.addChild(this.bar, this.meters, this.moveBadge,
+    this.root.addChild(this.bar, this.meters, this.moveBadge, this.movesExhausted,
       caption('Level', 53.5, 174.5, 12.5, BANDIT_CREAM), this.movesLabel,
       this.level, this.moves);
     this.drawRibbon(this.meters, 26, this.stage ? levelRibbon : BANDIT_TEAL, 0x245a50, 0x8db6a3);
     this.drawRibbon(this.moveBadge, 309, this.stage ? movesRibbon : 0xf6d499, 0xc49b63, 0xffebbe);
+    this.drawRibbon(this.movesExhausted, 309, 0x85283e, 0xffdb9c, 0xf4a771, 2);
     const starArt = attempt.goals.some(goal => goal.kind === 'stars') ? new CollectibleStarArt() : undefined;
     if (starArt) this.root.once('destroyed', () => starArt.destroy());
     const fields = attempt.goals.map(({ color, kind, target }) => {
@@ -206,12 +210,12 @@ export class BaubleCampaignHud {
 
   get checklistSlots() { return this.goalViews; }
 
-  private drawRibbon(graphics: Graphics, x: number, face: number | FillGradient, edge: number, highlight: number): void {
+  private drawRibbon(graphics: Graphics, x: number, face: number | FillGradient, edge: number, highlight: number, rim = 1): void {
     graphics.moveTo(x + 2, 163).lineTo(x + 53, 163).quadraticCurveTo(x + 55, 163, x + 55, 166)
       .lineTo(x + 55, 200).quadraticCurveTo(x + 55, 203, x + 52, 203.5)
       .lineTo(x + 27.5, 209).lineTo(x + 3, 203.5).quadraticCurveTo(x, 203, x, 200)
       .lineTo(x, 166).quadraticCurveTo(x, 163, x + 2, 163).closePath()
-      .fill(face).stroke({ width: 1, color: edge })
+      .fill(face).stroke({ width: rim, color: edge })
       .moveTo(x + 5, 166).lineTo(x + 50, 166).stroke({ width: .9, color: highlight });
   }
 
@@ -265,5 +269,19 @@ export class BaubleCampaignHud {
     }
     const crest = Math.sin(Math.PI * this.pulseAge / duration) ** 2;
     this.moves.scale.set(1 + (this.remaining === 1 ? .23 : .16) * crest);
+  }
+
+  showOutOfMoves(age: number | undefined, reduced: boolean): void {
+    if (age === undefined || this.remaining !== 0) {
+      if (this.movesExhausted.visible) {
+        this.movesExhausted.visible = false;
+        this.moves.scale.set(1);
+      }
+      return;
+    }
+    this.movesExhausted.visible = true;
+    const progress = Math.min(1, age / (OUT_OF_MOVES_HOLD_MS * .75));
+    const crest = reduced ? 0 : Math.sin(Math.PI * progress) ** 2;
+    this.moves.scale.set(1.19 + .18 * crest);
   }
 }

@@ -1,6 +1,8 @@
 import { Assets, CanvasTextMetrics, Container, FillGradient, Rectangle, Text, Texture, TextureSource } from 'pixi.js';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { decodeCampaignSave } from '../src/application/CampaignProgress';
+
+vi.mock('../src/application/campaignFeatures', () => ({ CAT_WARDROBE_ENABLED: true }));
+import { decodeCampaignSave, type CampaignSave } from '../src/application/CampaignProgress';
 import { CampaignSession } from '../src/application/CampaignSession';
 import { WARDROBE_CATALOG, type WardrobeItemId, type WardrobeSlot } from '../src/application/CampaignWardrobeCatalog';
 import { createCampaignAttempt, type CampaignLevelId } from '../src/domain';
@@ -15,19 +17,19 @@ const art = new PolarArt({ version: 1, nominalDensity: 2, assets: [
   { id: 'companion_bandit', file: '', width: 680, height: 554, anchor: [.5, .5] },
 ] }, { companion_bandit: Texture.EMPTY });
 beforeEach(() => {
-  vi.spyOn(Assets, 'load').mockResolvedValue({ source: new TextureSource({ width: 1280, height: 896 }) });
+  vi.spyOn(Assets, 'load').mockResolvedValue({ width: 1280, height: 1344, source: new TextureSource({ width: 1280, height: 1344 }) });
   vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text, style) => ({
     width: text.length * Number(style.fontSize) * .55, height: Number(style.fontSize),
   } as ReturnType<typeof CanvasTextMetrics.measureText>));
 });
 afterEach(() => vi.restoreAllMocks());
 
-async function fixture(clearedThrough: number, loseAcknowledgement = false) {
+async function fixture(clearedThrough: number, loseAcknowledgement = false, seenThrough = 5, bonusCoins = 0) {
   const state = createCampaignAttempt((clearedThrough + 1) as CampaignLevelId);
   const migrated = decodeCampaignSave({ version: 2, levelDefinitionVersion: campaignAttemptRevision(state),
     revision: 320, clearedThrough, attempt: { id: 320, state, shifts: [] },
     wardrobe: { bowTieOwned: true, bowTieEquipped: true }, attemptCosmeticWrites: 0 });
-  let saved = { ...migrated, wardrobe: { ...migrated.wardrobe, seenThrough: 5 } };
+  let saved: CampaignSave = { ...migrated, bonusCoins, wardrobe: { ...migrated.wardrobe, seenThrough } };
   let receipt = '';
   const store: CampaignStore = {
     read: async () => structuredClone(saved),
@@ -199,6 +201,43 @@ test('scrolls the Wardrobe with row snapping and a drag never unequips the item 
     expect(cards.y).toBeCloseTo(0);
     expect(f.widget('control:Close').y).toBeGreaterThan(viewport.y);
     expect(f.widget('wardrobe-wallet').x).toBeGreaterThan(195);
+  } finally { f.view.root.destroy({ children: true }); }
+});
+
+test.each([
+  [8, 'glasses', 'bandit-eye-mask', 'Black Bandit Mask', 90, 'frost-frames'],
+  [12, 'head', 'black-beanie', 'Black Beanie', 95, 'bauble-crown'],
+] as const)('Level %i shows a new offer and makes all four %s rows reachable', async (level, slot, id, label, price, lastId) => {
+  const f = await fixture(level, false, level - 1, 50);
+  try {
+    expect(f.category()).toBe(slot);
+    const newCard = f.widget('item:' + id);
+    const last = f.widget('item:' + lastId);
+    const viewport = f.widget('wardrobe-scroll');
+    const cards = viewport.children[0];
+    expect(cards.children.filter(card => card.visible)).toHaveLength(4);
+    expect(newCard.accessible).toBe(true);
+    expect(newCard.accessibleTitle).toBe(`${label}, Unlocked, ${price} coins, New, Selected`);
+    expect(newCard.getChildByLabel('wardrobe-new')?.visible).toBe(true);
+    expect(last.accessible).toBe(false);
+    viewport.emit('wheel', { deltaY: 100, deltaMode: 0 } as never);
+    expect(cards.y).toBe(-86);
+    expect(last.accessible).toBe(true);
+    f.tap('item:' + lastId);
+    expect(last.accessibleTitle).toContain('Locked, Selected');
+    viewport.emit('wheel', { deltaY: -100, deltaMode: 0 } as never);
+    f.tap('item:' + id);
+    f.view.acknowledgeVisit();
+    await vi.waitFor(() => expect(f.view.savePending).toBe(false));
+    expect(f.session.snapshot.progress.wardrobe.unseen).toEqual([]);
+    expect(newCard.getChildByLabel('wardrobe-new')?.visible).toBe(true);
+    const balance = f.session.snapshot.progress.coinBalance;
+    await f.commit();
+    expect(f.session.snapshot.progress.coinBalance).toBe(balance - price);
+    expect(newCard.accessibleTitle).toContain('Equipped');
+    const reloaded = await CampaignSession.open(f.store);
+    expect(reloaded.snapshot.progress.wardrobe.equipped[slot]).toBe(id);
+    expect(reloaded.snapshot.progress.wardrobe.unseen).toEqual([]);
   } finally { f.view.root.destroy({ children: true }); }
 });
 
