@@ -4,7 +4,7 @@ import { selectCampaignHint } from '../src/application/CampaignHint';
 import { FROZEN_BUBBLE_MS } from '../src/application/BlockedLinePlayback';
 import { attemptCampaignShift, createCampaignAttempt, isLineLocked, shiftBoard, SIZE, type Shift } from '../src/domain';
 import { LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
-import { projectTiles } from '../src/presentation/playProjection';
+import { campaignHintAlpha, projectTiles } from '../src/presentation/playProjection';
 
 test('locks to the touched axis, owns one pointer, and releases a one-cell wrap', () => {
   const submit = vi.fn();
@@ -38,12 +38,55 @@ test.each([[1, 3000], [15, 3000], [16, 5000], [200, 5000]] as const)(
     playback.update(1);
     expect(playback.frame.hint).toMatchObject({ boardOnly: true, elapsed: 0 });
     playback.update(330);
-    expect(projectTiles(playback.frame)).toEqual(settled);
+    expect(projectTiles(playback.frame, true)).toEqual(settled);
     expect(playback.frame.preview).toBeUndefined();
     expect(playback.state).toBe(state);
     expect(submit).not.toHaveBeenCalled();
   },
 );
+
+test.each([
+  { axis: 'row', index: 2, offset: 2 },
+  { axis: 'column', index: 2, offset: -3 },
+] as const)('campaign hint ripples along the signed $axis, then settles and repeats', shift => {
+  const state = createCampaignAttempt(1);
+  const frame = new CampaignPlayback(state, () => true, vi.fn()).frame;
+  const row = shift.axis === 'row';
+  const cell = (lane: number, along: number) => row ? lane * SIZE + along : along * SIZE + lane;
+  const along = shift.offset > 0 ? 1 : 4;
+  const source = cell(shift.index, along);
+  const destination = cell(shift.index, along + shift.offset);
+  const neighbour = cell(shift.index, along + Math.sign(shift.offset));
+  const still = projectTiles(frame);
+  const sample = (elapsed: number, reduced = false) => projectTiles({ ...frame, hint: {
+    shift, source, destination, piece: state.board.cells[source]!, elapsed, boardOnly: true,
+  } }, reduced);
+  const displacement = (tiles: ReturnType<typeof sample>, index: number) => row
+    ? tiles[index].x - still[index].x : tiles[index].y - still[index].y;
+
+  const first = sample(185), second = sample(1105);
+  expect(displacement(first, source) * Math.sign(shift.offset)).toBeGreaterThan(.09);
+  expect(Math.abs(displacement(first, neighbour))).toBeLessThan(Math.abs(displacement(first, source)));
+  expect(Math.abs(displacement(sample(220), neighbour))).toBeGreaterThan(Math.abs(displacement(first, neighbour)));
+  expect(displacement(second, source) * Math.sign(shift.offset)).toBeGreaterThan(.05);
+  expect(Math.abs(displacement(second, source))).toBeLessThan(Math.abs(displacement(first, source)));
+  expect(first[source].scale).toBeGreaterThan(first[neighbour].scale);
+  expect(first[cell(3, along)]).toEqual(still[cell(3, along)]);
+  expect(first.map(tile => tile.id)).toEqual(still.map(tile => tile.id));
+  expect(sample(0)).toEqual(still);
+  expect(sample(185, true)).toEqual(still);
+  expect(sample(2000)).toEqual(still);
+  expect(sample(2705)).toEqual(first);
+});
+
+test('the campaign arrow and destination fade with the two repeated beats', () => {
+  const idle = campaignHintAlpha(0);
+  expect(idle).toBeGreaterThan(0);
+  expect(campaignHintAlpha(310)).toBeGreaterThan(campaignHintAlpha(1230));
+  expect(campaignHintAlpha(1230)).toBeGreaterThan(idle);
+  expect(campaignHintAlpha(1800)).toBe(idle);
+  expect(campaignHintAlpha(2830)).toBe(campaignHintAlpha(310));
+});
 
 test('no-match rollbacks and taps preserve time, while a committed match restarts it after settling', () => {
   const state = createCampaignAttempt(1);

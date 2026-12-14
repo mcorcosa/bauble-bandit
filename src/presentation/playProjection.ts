@@ -25,6 +25,23 @@ export interface TileProjection {
 const WRAP_DESCENT_CELLS = .49;
 const WRAP_SHRINK_CELLS = .19;
 const MATCH_PREVIEW_RANGE = .14;
+const CAMPAIGN_HINT_CYCLE_MS = 2520;
+const CAMPAIGN_HINT_BEAT_MS = 620;
+const CAMPAIGN_HINT_SECOND_BEAT_MS = 920;
+const CAMPAIGN_HINT_TILE_LAG_MS = 34;
+
+function campaignHintBeat(age: number) {
+  const second = age >= CAMPAIGN_HINT_SECOND_BEAT_MS;
+  const progress = (age - (second ? CAMPAIGN_HINT_SECOND_BEAT_MS : 0)) / CAMPAIGN_HINT_BEAT_MS;
+  if (progress <= 0 || progress >= 1) return;
+  const strength = second ? .72 : 1;
+  return { progress, envelope: strength * Math.sin(Math.PI * progress) ** 2 };
+}
+
+export function campaignHintAlpha(elapsed: number): number {
+  const beat = campaignHintBeat(elapsed % CAMPAIGN_HINT_CYCLE_MS);
+  return .38 + .60 * (beat?.envelope ?? 0);
+}
 
 function smoothStep(value: number): number {
   return value * value * (3 - 2 * value);
@@ -71,6 +88,7 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
   const positions = transition
     ? new Map(transition.after.cells.flatMap((id, i) => id ? [[id, i] as const] : []))
     : undefined;
+  const idleHint = !reduced && !preview && !transition && !terminal && !blocked && !boosterStrike ? hint : undefined;
   board.cells.forEach((id, index) => {
     if (!id) return;
     const consumed = earlyRemoved?.has(id);
@@ -92,6 +110,28 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
       else {
         const offset = blockedLinePose(blocked.elapsed, reduced).offset * blocked.direction / 60;
         if (blocked.axis === 'row') x += offset; else y += offset;
+      }
+    }
+    if (idleHint?.boardOnly && !piece.locked) {
+      const { shift, elapsed, source, piece: keyPiece } = idleHint;
+      const row = shift.axis === 'row';
+      if ((row ? y : x) === shift.index) {
+        const from = row ? source % SIZE : Math.floor(source / SIZE);
+        const lag = Math.abs((row ? x : y) - from) * CAMPAIGN_HINT_TILE_LAG_MS;
+        const beat = campaignHintBeat(elapsed % CAMPAIGN_HINT_CYCLE_MS - lag);
+        if (beat) {
+          const { progress, envelope } = beat;
+          const push = Math.sin(progress * Math.PI * 2) * envelope * (1 - .55 * progress);
+          const swing = push * Math.sign(shift.offset);
+          const key = id === keyPiece;
+          const travel = swing * (key ? .26 : .13);
+          if (row) x += travel; else y += travel;
+          rotation = swing * (key ? .18 : .08);
+          scale = 1 + envelope * (key ? .062 : .016);
+          const stretch = 1 + push * (key ? .085 : .036);
+          stretchX = row ? stretch : 1 / stretch;
+          stretchY = 1 / stretchX;
+        }
       }
     }
     if (hint && !hint.boardOnly && !reduced && !preview && !transition && !terminal && !blocked) {

@@ -16,7 +16,7 @@ import type { PlaySession } from '../application/PlaySession';
 import type { BoosterKind } from '../domain/boosters';
 import { BOARD_CELL, GAME_LAYOUT, type LayoutRect } from './layout';
 import { WARM_LAYOUT } from './WarmLayout';
-import { projectBaublePreview, projectTiles, TILE_POOL_SIZE, type TileProjection } from './playProjection';
+import { campaignHintAlpha, projectBaublePreview, projectTiles, TILE_POOL_SIZE, type TileProjection } from './playProjection';
 import type { CampaignBoardLayer } from './CampaignBoardLayer';
 import type { BoardProjection } from './BaubleBoardPerspective';
 import type { PolarArt } from './PolarArt';
@@ -357,8 +357,9 @@ export class PixiBoard {
       fleck.rotation = (i % 2 ? 1 : -1) * Math.PI / 4;
     }
   }
-  private draw(delta = 0): void {
-    const frame = this.session.frame;
+  private draw(delta = 0, skipHint = false): void {
+    const current = this.session.frame;
+    const frame = current.hint && (skipHint || this.arrivals?.root.visible) ? { ...current, hint: undefined } : current;
     const impact = this.session.boardImpact.pose(this.reduced);
     const layout = this.boardLayout;
     const half = EDGE / 2, cosine = Math.cos(impact.rotation), sine = Math.sin(impact.rotation);
@@ -376,14 +377,15 @@ export class PixiBoard {
       ...frame, preview: { ...preview, offset: shownOffset },
       potentialMatches: Math.round(shownOffset) === Math.round(preview.offset) ? potential : undefined,
     } : frame;
-    const projectedTiles = projectTiles(depthFrame, this.reduced);
+    const reducedHint = frame.hint?.boardOnly ? this.motionPreference?.matches ?? this.reduced : this.reduced;
+    const projectedTiles = projectTiles(depthFrame, reducedHint);
     let depthTiles = this.campaignLayer ? projectBaublePreview(projectedTiles, depthFrame, this.reduced) : projectedTiles;
     if (this.arrivals && this.campaignLayer) {
       depthTiles = this.arrivals.update(frame, depthTiles, this.root, this.campaignLayer.projection, this.reduced, delta);
     }
     const usingCampaignLayer = this.campaignLayer?.update(frame, depthTiles, this.parent.scale.x * this.app.renderer.resolution,
       this.reduced, this.scores.labels(), this.session.blockerBreaks) ?? false;
-    const tiles = usingCampaignLayer ? depthTiles : depthFrame === frame ? projectedTiles : projectTiles(frame, this.reduced);
+    const tiles = usingCampaignLayer ? depthTiles : depthFrame === frame ? projectedTiles : projectTiles(frame, reducedHint);
     this.applyProjection(usingCampaignLayer ? this.campaignLayer?.projection : undefined);
     this.boosterEffects?.update(frame, this.reduced, this.projection);
     if (this.campaignLayerView) {
@@ -413,8 +415,8 @@ export class PixiBoard {
       this.hintArrow.rotation = Math.atan2(to.y - from.y, to.x - from.x);
       const hintColor = this.bandit ? 0xffe7a5 : potentialWingColor(this.art?.skin ?? 'penguins', frame.board.pieces[hint.piece].color);
       this.hintShaft.tint = this.hintHead.tint = this.hintRing.tint = hintColor;
-      const reducedHint = hint.boardOnly ? this.motionPreference?.matches ?? this.reduced : this.reduced;
-      this.hintArrow.alpha = reducedHint ? 1 : .6 + .4 * (.5 - .5 * Math.cos(hint.elapsed / 850 * Math.PI * 2));
+      this.hintArrow.alpha = reducedHint ? 1 : hint.boardOnly ? campaignHintAlpha(hint.elapsed)
+        : .6 + .4 * (.5 - .5 * Math.cos(hint.elapsed / 850 * Math.PI * 2));
       this.hintDestination.alpha = this.hintArrow.alpha;
     }
     const mask = frame.terminal && frame.terminal.elapsed >= END_GAME_FALL_MS && !this.reduced ? null : this.mask;
@@ -428,7 +430,7 @@ export class PixiBoard {
     for (let i = 0; i < this.pool.length; i++) {
       if (i < tiles.length) this.tile(this.pool[i], tiles[i], potential?.includes(tiles[i].id) === true, usingCampaignLayer); else this.pool[i].view.visible = false;
     }
-    this.onFrame(this.projection, this.root, delta, tiles);
+    if (!skipHint) this.onFrame(this.projection, this.root, delta, tiles);
     this.campaignLayer?.flush?.();
   }
   private updatePerf(): void {
@@ -447,7 +449,9 @@ export class PixiBoard {
 
   hideHint(): boolean {
     if (!this.hintArrow.visible) return false;
-    this.hintArrow.visible = this.hintDestination.visible = false;
+    // The ticker can stop immediately when the page is hidden. Put the baked
+    // tiles back in their settled pose before the last render.
+    this.draw(0, true);
     return true;
   }
 
