@@ -1,5 +1,5 @@
 import { PUBLIC_TITLE } from '../branding';
-import type { CampaignAttempt, ResolutionEvent, Shift } from '../domain';
+import type { Shift } from '../domain';
 import { CAMPAIGN_BOOSTERS, type BoosterKind } from '../domain/boosters';
 import type { CampaignStore } from '../platform/CampaignSave';
 import { WARDROBE_UNLOCK_LEVEL, type CampaignAchievementBookEntry, type CampaignProgress } from './CampaignProgress';
@@ -65,12 +65,6 @@ interface Command {
 type CampaignScreen = 'startup' | 'board' | 'pause' | 'menu' | 'wardrobe' | 'end';
 type WardrobeReturn = 'menu' | 'board' | 'pause';
 
-const BOOSTER_NOTICES: Readonly<Record<BoosterKind, string>> = {
-  bomb: 'Match the Bomb to blast nearby baubles.',
-  crossburst: 'Match the Crossburst to clear its row and column.',
-  'color-sweep': 'Match the Sweep to clear every bauble of its color.',
-};
-
 /** Standalone routes backed by the same committed session used by the Wardrobe. */
 export class CampaignBoot {
   private session?: CampaignSession;
@@ -89,7 +83,6 @@ export class CampaignBoot {
   private wardrobeReturnTo: WardrobeReturn = 'menu';
   private badgeCount = 0;
   private toastClock?: { id: string; elapsed: number };
-  private readonly seenBoosters = new Set<BoosterKind>();
   private readonly freshAchievementIds = new Set<string>();
 
   constructor(
@@ -150,6 +143,7 @@ export class CampaignBoot {
         shift => { void this.execute({ action: () => session.shift(shift), shift }); },
         this.reducedMotion,
         () => { if (this.playback === playback) this.checkAchievements(); },
+        cues.arrivingPlacement ? this.playback?.hintElapsed : undefined,
       );
       this.playback = playback;
       if (paused && playback.state.outcome.status === 'playing') this.showPause();
@@ -163,6 +157,7 @@ export class CampaignBoot {
     this.screen = 'board';
     const generation = ++this.boardGeneration;
     let boosterArriving = !!cues.arrivingPlacement;
+    playback.setHintSuspended('booster-arrival', boosterArriving);
     const canAct = () => generation === this.boardGeneration && this.playback === playback && this.canAct('board');
     this.shell.campaignBoard({
       playback,
@@ -187,7 +182,10 @@ export class CampaignBoot {
         const stocked = this.progress!.stock[kind] > 0;
         void this.execute({ action: () => stocked ? session.useStoredBooster(kind) : session.buyBooster(kind), placement: kind });
       },
-      finishBoosterArrival: () => { boosterArriving = false; },
+      finishBoosterArrival: () => {
+        boosterArriving = false;
+        playback.setHintSuspended('booster-arrival', false);
+      },
       pause: () => {
         if (!canAct() || playback.state.outcome.status !== 'playing') return;
         playback.cancel();
@@ -429,10 +427,9 @@ export class CampaignBoot {
       const { resume } = result.snapshot;
       const receipt = resume.kind === 'attempt' ? resume.attempt.clearReceipt : undefined;
       this.clearReward = receipt && { coins: receipt.coins, fresh: true };
-      this.notice = this.firstBoosterNotice(result.move.state, result.move.events);
       this.playback?.replay(result.move, command.shift);
     } else if (result.status === 'saved' && command.placement) {
-      this.notice = CAMPAIGN_BOOSTERS[command.placement].name + ' placed. Match it to activate.';
+      this.notice = CAMPAIGN_BOOSTERS[command.placement].name + ' placed.';
       const { resume } = result.snapshot;
       const placed = resume.kind === 'attempt' ? resume.attempt.placements?.at(-1) : undefined;
       await this.showResume({ arrivingPlacement: placed });
@@ -441,20 +438,6 @@ export class CampaignBoot {
       if (result.status === 'saved' || result.status === 'stale' || result.status === 'superseded') {
         if (result.status !== 'saved') this.notice = 'Campaign updated from another tab.';
         await this.showResume({ revealObjectives: result.status === 'saved' && command.startsAttempt });
-      }
-    }
-  }
-
-  private firstBoosterNotice(state: CampaignAttempt, events: readonly ResolutionEvent[]): string | undefined {
-    for (const event of events) {
-      if (event.type !== 'clear') continue;
-      for (const { id, booster } of event.added) {
-        if (!booster || this.seenBoosters.has(booster)) continue;
-        if (state.level <= 10) this.seenBoosters.add(booster);
-        else if (state.outcome.status === 'playing' && state.board.pieces[id]) {
-          this.seenBoosters.add(booster);
-          return BOOSTER_NOTICES[booster];
-        }
       }
     }
   }

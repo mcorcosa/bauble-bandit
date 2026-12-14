@@ -94,7 +94,7 @@ export function projectTiles({ board, preview, transition, terminal, blocked, hi
         if (blocked.axis === 'row') x += offset; else y += offset;
       }
     }
-    if (hint && !reduced && !preview && !transition && !terminal && !blocked) {
+    if (hint && !hint.boardOnly && !reduced && !preview && !transition && !terminal && !blocked) {
       const row = hint.shift.axis === 'row', coordinate = row ? index % SIZE : Math.floor(index / SIZE);
       if ((row ? Math.floor(index / SIZE) : index % SIZE) === hint.shift.index) {
         // Two short, softly enveloped wiggles. A small ripple leads out from the key mover.

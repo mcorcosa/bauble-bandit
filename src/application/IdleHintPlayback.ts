@@ -12,7 +12,7 @@ export const HINT_ATTENTION_MIN_RAMP_MS = 5000;
 export interface IdleHintMove {
   readonly shift: Shift; readonly piece: string; readonly source: number; readonly destination: number;
 }
-export interface IdleHintFrame extends IdleHintMove { readonly elapsed: number }
+export interface IdleHintFrame extends IdleHintMove { readonly elapsed: number; readonly boardOnly?: boolean }
 /** Choose an actual matched mover and a direct source-to-destination path, never a wrapped screen arrow. */
 export function idleHintCandidates(board: Board): IdleHintMove[] {
   return legalMoves(board).map(original => {

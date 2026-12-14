@@ -1,6 +1,8 @@
 import { expect, test, vi } from 'vitest';
 import { CampaignPlayback } from '../src/application/CampaignPlayback';
-import { attemptCampaignShift, createCampaignAttempt, type Shift } from '../src/domain';
+import { selectCampaignHint } from '../src/application/CampaignHint';
+import { FROZEN_BUBBLE_MS } from '../src/application/BlockedLinePlayback';
+import { attemptCampaignShift, createCampaignAttempt, isLineLocked, shiftBoard, SIZE, type Shift } from '../src/domain';
 import { LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import { projectTiles } from '../src/presentation/playProjection';
 
@@ -8,6 +10,8 @@ test('locks to the touched axis, owns one pointer, and releases a one-cell wrap'
   const submit = vi.fn();
   const state = createCampaignAttempt(1);
   const playback = new CampaignPlayback(state, () => true, submit);
+  expect(playback.frame.hint).toBeUndefined();
+  playback.update(3000);
   expect(playback.frame.hint?.shift).toEqual({ axis: 'row', index: 2, offset: 1 });
   expect(playback.begin(1, 4.5, 2.5)).toBe(true);
   expect(playback.begin(2, 4.5, 2.5)).toBe(false);
@@ -21,6 +25,166 @@ test('locks to the touched axis, owns one pointer, and releases a one-cell wrap'
   playback.end(1);
   expect(submit).toHaveBeenCalledExactlyOnceWith({ axis: 'row', index: 2, offset: 1 });
   expect(playback.state).toBe(state);
+});
+
+test.each([[1, 3000], [15, 3000], [16, 5000], [200, 5000]] as const)(
+  'Level %i shows a board-only hint after exactly %i ms of actionable time', (level, wait) => {
+    const state = createCampaignAttempt(level);
+    const submit = vi.fn();
+    const playback = new CampaignPlayback(state, () => true, submit);
+    const settled = projectTiles(playback.frame);
+    playback.update(wait - 1);
+    expect(playback.frame.hint).toBeUndefined();
+    playback.update(1);
+    expect(playback.frame.hint).toMatchObject({ boardOnly: true, elapsed: 0 });
+    playback.update(330);
+    expect(projectTiles(playback.frame)).toEqual(settled);
+    expect(playback.frame.preview).toBeUndefined();
+    expect(playback.state).toBe(state);
+    expect(submit).not.toHaveBeenCalled();
+  },
+);
+
+test('no-match rollbacks and taps preserve time, while a committed match restarts it after settling', () => {
+  const state = createCampaignAttempt(1);
+  const playback = new CampaignPlayback(state, () => true, () => {});
+  const noMatch = { axis: 'row', index: 0, offset: 1 } as const;
+  expect(attemptCampaignShift(state, noMatch)).toMatchObject({ accepted: false, reason: 'no-match' });
+  playback.update(2900);
+  for (let pointer = 1; pointer <= 2; pointer++) {
+    expect(playback.begin(pointer, .5, .5)).toBe(true);
+    playback.update(3000);
+    playback.move(pointer, 1.5, .5);
+    playback.end(pointer);
+    playback.update(3000);
+    expect(playback.frame.hint).toBeUndefined();
+    playback.reject(noMatch, 'no-match');
+    playback.update(199);
+    expect(playback.frame.hint).toBeUndefined();
+    playback.update(1);
+  }
+  expect(playback.begin(3, .5, .5)).toBe(true);
+  playback.end(3);
+  playback.update(99);
+  expect(playback.frame.hint).toBeUndefined();
+  playback.update(1);
+  const shift = playback.frame.hint!.shift;
+  const move = attemptCampaignShift(state, shift);
+  if (!move.accepted) throw new Error('Rejected campaign hint');
+  playback.replay(move, shift);
+  expect(playback.frame.hint).toBeUndefined();
+  while (playback.replaying) {
+    playback.update(1);
+    expect(playback.frame.hint).toBeUndefined();
+  }
+  expect(playback.hintElapsed).toBe(0);
+  expect(playback.state).toBe(move.state);
+  playback.update(2999);
+  expect(playback.frame.hint).toBeUndefined();
+  playback.update(1);
+  expect(playback.frame.hint).toBeDefined();
+});
+
+test('the frozen reaction and availability gates hide the hint and pause actionable time', () => {
+  let canInput = true;
+  const state = createCampaignAttempt(21);
+  const playback = new CampaignPlayback(state, () => canInput, () => {});
+  const frozen = state.board.cells.findIndex(id => id && state.board.pieces[id].locked);
+  const shift = { axis: 'row', index: Math.floor(frozen / SIZE), offset: 1 } as const;
+  playback.update(4950);
+  playback.reject(shift, 'locked');
+  playback.update(FROZEN_BUBBLE_MS - 1);
+  expect(playback.frame.hint).toBeUndefined();
+  playback.update(1);
+  canInput = false;
+  playback.update(5000);
+  expect(playback.frame.hint).toBeUndefined();
+  canInput = true;
+  playback.update(49);
+  expect(playback.frame.hint).toBeUndefined();
+  playback.update(1);
+  expect(playback.frame.hint?.shift).toBeDefined();
+  expect(isLineLocked(state.board, playback.frame.hint!.shift)).toBe(false);
+  canInput = false;
+  expect(playback.frame.hint).toBeUndefined();
+  canInput = true;
+  expect(playback.frame.hint?.elapsed).toBe(0);
+});
+
+test('objective intro and booster arrival each suspend hint time without disabling board input', () => {
+  const playback = new CampaignPlayback(createCampaignAttempt(1), () => true, () => {});
+  playback.setHintSuspended('objective-intro', true);
+  playback.update(3000);
+  expect(playback.frame.hint).toBeUndefined();
+  expect(playback.hintElapsed).toBe(0);
+  expect(playback.begin(1, .5, .5)).toBe(true);
+  playback.cancel(1);
+  playback.setHintSuspended('booster-arrival', true);
+  playback.setHintSuspended('objective-intro', false);
+  playback.update(3000);
+  expect(playback.hintElapsed).toBe(0);
+  playback.setHintSuspended('booster-arrival', false);
+  playback.update(3000);
+  expect(playback.frame.hint).toBeDefined();
+});
+
+test('campaign hints use deterministic legal row and column shifts with direct shortest paths', () => {
+  const shifts: Shift[] = [];
+  for (const level of [1, 2, 6, 8, 15, 16, 21, 24, 35, 40, 45, 49, 104, 170] as const) {
+    const state = createCampaignAttempt(level);
+    const hint = selectCampaignHint(state)!;
+    expect(selectCampaignHint(structuredClone(state))).toEqual(hint);
+    const { shift, piece, source, destination } = hint;
+    shifts.push(shift);
+    expect(Math.abs(shift.offset)).toBeLessThanOrEqual(SIZE / 2);
+    expect(Math.abs(shift.offset)).toBeGreaterThan(0);
+    expect(state.board.cells[source]).toBe(piece);
+    expect(shiftBoard(state.board, shift).cells[destination]).toBe(piece);
+    expect(destination).toBe(source + shift.offset * (shift.axis === 'row' ? 1 : SIZE));
+    expect(source).toBeGreaterThanOrEqual(0);
+    expect(destination).toBeLessThan(SIZE * SIZE);
+    expect(isLineLocked(state.board, shift)).toBe(false);
+    expect(attemptCampaignShift(state, shift).accepted).toBe(true);
+  }
+  expect(shifts.some(shift => shift.axis === 'row')).toBe(true);
+  expect(shifts.some(shift => shift.axis === 'column')).toBe(true);
+  expect(shifts.some(shift => shift.offset < -1)).toBe(true);
+});
+
+test.each([15, 24, 35, 40, 45] as const)('Level %i hint advances an unfinished objective when possible', level => {
+  const state = createCampaignAttempt(level);
+  const hint = selectCampaignHint(state)!;
+  const move = attemptCampaignShift(state, hint.shift);
+  expect(move.accepted).toBe(true);
+  expect(move.state.goals.some((goal, index) => goal.collected > state.goals[index].collected)).toBe(true);
+});
+
+test('a goal-helping alternative beats an authored no-progress swipe, with a legal fallback for an absent color', () => {
+  const opening = createCampaignAttempt(1);
+  const blue = { ...opening, goals: [{ color: 'blue' as const, target: 20, collected: 0 }] };
+  const cue = attemptCampaignShift(blue, { axis: 'row', index: 2, offset: 1 });
+  expect(cue).toMatchObject({ accepted: true, state: { goals: [{ collected: 0 }] } });
+  const helpful = attemptCampaignShift(blue, selectCampaignHint(blue)!.shift);
+  expect(helpful.accepted).toBe(true);
+  expect(helpful.state.goals[0].collected).toBeGreaterThan(0);
+
+  const gray = { ...opening, goals: [{ color: 'gray' as const, target: 20, collected: 0 }] };
+  const fallback = attemptCampaignShift(gray, selectCampaignHint(gray)!.shift);
+  expect(fallback).toMatchObject({ accepted: true, state: { goals: [{ collected: 0 }] } });
+});
+
+test('a hint avoids a known dead refill while a playable outcome exists', () => {
+  const opening = createCampaignAttempt(1, LEGACY_CAMPAIGN_REVISION);
+  const colors = { R: 'red', O: 'orange', Y: 'yellow', G: 'green', B: 'blue', P: 'purple' } as const;
+  const layout = 'ORRGBPYYGBPRGGBPROBBPROYPPROYGRROYGB';
+  const pieces = Object.fromEntries(opening.board.cells.map((id, index) => [id!, {
+    ...opening.board.pieces[id!], color: colors[layout[index] as keyof typeof colors],
+  }]));
+  const state = { ...opening, board: { ...opening.board, pieces }, rng: 12, goals: [{ color: 'red' as const, target: 20, collected: 0 }] };
+  const dead = attemptCampaignShift(state, { axis: 'column', index: 0, offset: 1 });
+  expect(dead).toMatchObject({ accepted: true, state: { goals: [{ collected: 3 }], outcome: { status: 'retry', reason: 'no-legal-shifts' } } });
+  const hint = attemptCampaignShift(state, selectCampaignHint(state)!.shift);
+  expect(hint).toMatchObject({ accepted: true, state: { outcome: { status: 'playing' } } });
 });
 
 test('replays the confirmed diffs and exposes goals and outcome only on the settled final board', () => {

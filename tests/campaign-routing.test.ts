@@ -51,6 +51,60 @@ test.each([
   expect(f.store.commit).toHaveBeenCalledOnce();
 });
 
+test('a paid arrival preserves the hint clock and shows only a placement confirmation', async () => {
+  const state = createCampaignAttempt(3);
+  const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: 2, revision: 100,
+    levelDefinitionVersion: campaignAttemptRevision(state), bonusCoins: 1000,
+    attempt: { id: 100, state, shifts: [] } }));
+  await f.boot.run();
+  f.board().playback.update(2900);
+  f.board().selectBooster('bomb');
+  await vi.waitFor(() => expect(f.board().arrivingPlacement?.kind).toBe('bomb'));
+  const view = f.board();
+  expect(view.controls().notice).toBe('Blast Bell placed.');
+  expect(view.controls().boosterArriving).toBe(true);
+  view.playback.update(3000);
+  expect(view.playback.hintElapsed).toBe(2900);
+  expect(view.playback.frame.hint).toBeUndefined();
+  view.finishBoosterArrival!();
+  view.playback.update(99);
+  expect(view.playback.frame.hint).toBeUndefined();
+  view.playback.update(1);
+  expect(view.playback.frame.hint).toBeDefined();
+  expect(f.store.commit).toHaveBeenCalledOnce();
+});
+
+test('Pause and browser inactivity pause hints on a kept board, while menu re-entry restarts the delay', async () => {
+  const state = createCampaignAttempt(8);
+  const f = fixture(decodeCampaignSave({ ...emptyCampaignSave(), clearedThrough: 7, revision: 100,
+    levelDefinitionVersion: campaignAttemptRevision(state), attempt: { id: 100, state, shifts: [] } }));
+  await f.boot.run();
+  const view = f.board();
+  const before = await f.store.read();
+  view.playback.update(2900);
+  view.pause();
+  view.playback.update(4000);
+  expect(view.playback.frame.hint).toBeUndefined();
+  f.shell.campaignPause.mock.lastCall![0]();
+  expect(f.board().playback).toBe(view.playback);
+  f.boot.background(true);
+  view.playback.update(4000);
+  expect(view.playback.frame.hint).toBeUndefined();
+  f.boot.background(false);
+  view.playback.update(99);
+  expect(view.playback.frame.hint).toBeUndefined();
+  view.playback.update(1);
+  expect(view.playback.frame.hint).toBeDefined();
+  f.board().pause();
+  expect(view.playback.frame.hint).toBeUndefined();
+  f.shell.campaignPause.mock.lastCall![2]!();
+  f.shell.campaignMenu.mock.lastCall![1]();
+  expect(f.board().playback.frame.hint).toBeUndefined();
+  expect(f.board().playback.hintElapsed).toBe(0);
+  expect(await f.store.read()).toEqual(before);
+  expect(f.store.commit).not.toHaveBeenCalled();
+});
+
 const legacySaveDefaults = { version: 2, levelDefinitionVersion: 1, attemptCosmeticWrites: 0,
   wardrobe: { bowTieOwned: false, bowTieEquipped: false } };
 const wornBowSave = { purchases: [{ id: 'red-bow-tie', paid: 100 }], equipped: { neck: 'red-bow-tie' } };
@@ -636,7 +690,7 @@ test('opens a parked V2 continuation, retries a failed Level 6 board, and advanc
   expect(await f.store.read()).toMatchObject({ clearedThrough: 6, wardrobe: wornBowSave });
 });
 
-test('a later returner sees the first surviving booster cue once across a retry', async () => {
+test('crafting a surviving booster never adds footer instructions, including after Retry', async () => {
   const state = createCampaignAttempt(38, preLengthCampaignRevision(38));
   const f = fixture(decodeCampaignSave({
     ...legacySaveDefaults, clearedThrough: 37, revision: 500, levelDefinitionVersion: campaignAttemptRevision(state),
@@ -649,7 +703,7 @@ test('a later returner sees the first surviving booster cue once across a retry'
     expect(f.board().controls().notice).toBeUndefined();
   }
   await settle(f.board(), moves.at(-1)!);
-  expect(f.board().controls().notice).toBe('Match the Bomb to blast nearby baubles.');
+  expect(f.board().controls().notice).toBeUndefined();
   f.board().pause();
   f.shell.campaignPause.mock.lastCall![1]();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(state));

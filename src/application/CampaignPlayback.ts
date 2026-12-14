@@ -1,5 +1,6 @@
 import { findMatches, isLineLocked, shiftBoard, SIZE, type Board, type CampaignAttempt, type CampaignShiftResult, type ResolutionEvent, type Shift } from '../domain';
-import { campaignOpeningCue } from '../domain/campaignDifficulty';
+import { selectCampaignHint } from './CampaignHint';
+import type { IdleHintMove } from './IdleHintPlayback';
 import { BlockerBreakPlayback, eventAnticipationMs } from './BlockerBreakPlayback';
 import { FROZEN_BUBBLE_MS, type BlockedLineReaction } from './BlockedLinePlayback';
 import { BoardImpactPlayback } from './BoardImpactPlayback';
@@ -48,7 +49,7 @@ export const OUT_OF_MOVES_HOLD_MS = 580;
 
 type BoardAttempt = Pick<CampaignAttempt, 'board' | 'outcome'>;
 type CommittedMove<Attempt> = { readonly state: Attempt; readonly events: readonly ResolutionEvent[] };
-type BoardCue = Pick<NonNullable<ReturnType<typeof campaignOpeningCue>>, 'shift' | 'source' | 'destination'>;
+type BoardCue = Pick<IdleHintMove, 'shift' | 'source' | 'destination'>;
 
 export interface CampaignPlaybackPresentation extends PlaybackObserver {
   start(before: CampaignAttempt, committed: CampaignAttempt, events: readonly ResolutionEvent[]): void;
@@ -94,8 +95,13 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
     return !!this.released || this.replaying || this.settled.outcome.status !== 'playing' || !this.canInput();
   }
 
+  protected get settledActionable(): boolean {
+    return !this.drag && !this.blocked && !this.committed && !this.locked;
+  }
+
   protected slideProgress(progress: number): number { return progress; }
   protected boosterStrike(_board: Board, _event: ResolutionEvent, _reduced: boolean): BoosterStrike | undefined { return; }
+  protected advanceSettled(_milliseconds: number): void {}
 
   get frame(): PlayFrame {
     const step = this.steps[0];
@@ -261,7 +267,9 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
         this.settled = this.committed;
         this.committed = undefined;
       }
+      const blockedTime = this.blocked ? FROZEN_BUBBLE_MS - this.blocked.elapsed : 0;
       this.advanceEffects(remaining);
+      if (remaining > blockedTime && this.settledActionable) this.advanceSettled(remaining - blockedTime);
     }
   }
 
@@ -326,10 +334,35 @@ export class SlidePlayback<Attempt extends BoardAttempt> {
 export class CampaignPlayback extends SlidePlayback<CampaignAttempt> {
   private presentation?: CampaignPlaybackPresentation;
   private outOfMovesHold?: { age?: number };
+  private readonly hintWait: number;
+  private hint?: IdleHintMove | null;
+  private readonly hintSuspensions = new Set<'booster-arrival' | 'objective-intro'>();
 
   constructor(attempt: CampaignAttempt, canInput: () => boolean, submit: (shift: Shift) => void, reducedMotion = false,
-    private readonly onSettled?: () => void) {
-    super(attempt, canInput, shift => submit(shift), reducedMotion, campaignOpeningCue);
+    private readonly onSettled?: () => void, private actionableTime = 0) {
+    super(attempt, canInput, shift => submit(shift), reducedMotion);
+    this.hintWait = attempt.level <= 15 ? 3000 : 5000;
+  }
+
+  get hintElapsed(): number { return this.actionableTime; }
+
+  setHintSuspended(reason: 'booster-arrival' | 'objective-intro', suspended: boolean): void {
+    if (suspended) this.hintSuspensions.add(reason);
+    else this.hintSuspensions.delete(reason);
+  }
+
+  override get frame(): PlayFrame {
+    const frame = super.frame;
+    if (!this.hint || this.hintSuspensions.size || !this.settledActionable) return frame;
+    return { ...frame, hint: { ...this.hint, elapsed: this.actionableTime - this.hintWait, boardOnly: true } };
+  }
+
+  protected override advanceSettled(milliseconds: number): void {
+    if (this.hintSuspensions.size) return;
+    this.actionableTime += milliseconds;
+    if (this.actionableTime >= this.hintWait && this.hint === undefined) {
+      this.hint = selectCampaignHint(this.state) ?? null;
+    }
   }
 
   /** Fresh result feedback can hold the input lock after the committed board settles. */
@@ -370,6 +403,10 @@ export class CampaignPlayback extends SlidePlayback<CampaignAttempt> {
   }
 
   override replay(move: CommittedMove<CampaignAttempt>, shift?: Shift): void {
+    if (move.events.some(event => event.type === 'clear')) {
+      this.actionableTime = 0;
+      this.hint = undefined;
+    }
     const { outcome, movesRemaining } = move.state;
     if (shift && this.state.outcome.status === 'playing' && this.state.movesRemaining === 1 && movesRemaining === 0
       && outcome.status === 'retry' && outcome.reason === 'out-of-moves') this.outOfMovesHold = {};

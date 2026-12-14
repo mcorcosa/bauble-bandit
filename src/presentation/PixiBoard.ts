@@ -75,7 +75,8 @@ export class PixiBoard {
   private readonly interaction = () => { this.session.interact(); this.draw(); };
   private readonly pointerMotion = (event: FederatedPointerEvent) => { if (event.buttons) this.interaction(); };
   private readonly frozenBubble = new FrozenBubble();
-  private readonly reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  private readonly motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  private readonly reduced = this.motionPreference?.matches ?? false;
   private readonly swipeMotion?: BaubleSwipeMotion;
   private swipePointer?: number;
   private releasedSwipe?: number;
@@ -412,7 +413,8 @@ export class PixiBoard {
       this.hintArrow.rotation = Math.atan2(to.y - from.y, to.x - from.x);
       const hintColor = this.bandit ? 0xffe7a5 : potentialWingColor(this.art?.skin ?? 'penguins', frame.board.pieces[hint.piece].color);
       this.hintShaft.tint = this.hintHead.tint = this.hintRing.tint = hintColor;
-      this.hintArrow.alpha = this.reduced ? 1 : .6 + .4 * (.5 - .5 * Math.cos(hint.elapsed / 850 * Math.PI * 2));
+      const reducedHint = hint.boardOnly ? this.motionPreference?.matches ?? this.reduced : this.reduced;
+      this.hintArrow.alpha = reducedHint ? 1 : .6 + .4 * (.5 - .5 * Math.cos(hint.elapsed / 850 * Math.PI * 2));
       this.hintDestination.alpha = this.hintArrow.alpha;
     }
     const mask = frame.terminal && frame.terminal.elapsed >= END_GAME_FALL_MS && !this.reduced ? null : this.mask;
@@ -441,6 +443,12 @@ export class PixiBoard {
   cancelInput(): void {
     this.finishSwipe();
     this.session.cancel();
+  }
+
+  hideHint(): boolean {
+    if (!this.hintArrow.visible) return false;
+    this.hintArrow.visible = this.hintDestination.visible = false;
+    return true;
   }
 
   detachScores(): MatchScores {

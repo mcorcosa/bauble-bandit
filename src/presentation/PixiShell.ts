@@ -11,7 +11,6 @@ import type { CampaignAchievementView, CampaignBoardControls, CampaignBoardView,
 import type { CampaignProgress } from '../application/CampaignProgress';
 import type { CampaignSession } from '../application/CampaignSession';
 import { LAST_CAMPAIGN_LEVEL } from '../domain/campaignLevels';
-import { campaignOpeningCue } from '../domain/campaignDifficulty';
 import type { BoosterKind } from '../domain/boosters';
 import { TEMPORARY_UI, type UiFeatures } from '../application/features';
 import { CAT_WARDROBE_ENABLED } from '../application/campaignFeatures';
@@ -462,8 +461,11 @@ export class PixiShell implements Shell, CampaignShell {
     const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, !!(baked && this.createCampaignEvergreen), equipped);
     if (hud.gestures) {
       hud.gestures.onIdle = take => this.sound.campaignIdle(take);
-      this.interruptCampaignIdle = () => hud.gestures?.interruptIdle(this.reducedMotion);
     }
+    this.interruptCampaignIdle = () => {
+      hud.gestures?.interruptIdle(this.reducedMotion);
+      if (this.playView?.hideHint()) this.app.render();
+    };
     const footer = new Container({ label: 'campaign-controls' });
     this.content.addChild(hud.root);
     const boardAudio = new CampaignBoardAudio(playback, this.sound, () => !footer.destroyed, event => {
@@ -479,9 +481,11 @@ export class PixiShell implements Shell, CampaignShell {
       ? new CampaignObjectiveIntro(hud, playback.state.level) : undefined;
     const finishIntro = () => intro?.finish();
     if (intro) {
+      playback.setHintSuspended('objective-intro', true);
       window.addEventListener('pointerdown', finishIntro, true);
       window.addEventListener('keydown', finishIntro, true);
       intro.root.once('destroyed', () => {
+        playback.setHintSuspended('objective-intro', false);
         window.removeEventListener('pointerdown', finishIntro, true);
         window.removeEventListener('keydown', finishIntro, true);
       });
@@ -575,8 +579,7 @@ export class PixiShell implements Shell, CampaignShell {
       status(controls.error);
       action('Retry save', 35, 320, view.retrySave);
     } else {
-      const message = controls.busy ? (view.playback.replaying ? undefined : 'Saving campaign…') :
-        controls.notice ?? campaignOpeningCue(view.playback.state)?.message;
+      const message = controls.busy ? (view.playback.replaying ? undefined : 'Saving campaign…') : controls.notice;
       if (typeof message === 'object') {
         const { shortfall, item } = message;
         const cue = this.label(`${coinAmount(shortfall)} more needed for ${item}.`, BANDIT_CAMPAIGN_LAYOUT.cueY, BANDIT_INK, 14, footer);
