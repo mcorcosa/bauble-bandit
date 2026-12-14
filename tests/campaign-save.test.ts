@@ -34,6 +34,7 @@ import earlyScoreArchive from './domain/campaign-early-color-revision-archive.js
 import moveBudgetArchive from './domain/campaign-move-budget-archive.json';
 import longStageArchive from './domain/campaign-long-stage-archive.json';
 import { applyEvent } from '../src/application/PlaySession';
+import { withRetryGift } from '../src/application/CampaignRetryGift';
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
@@ -71,6 +72,207 @@ class TestCampaignStorage {
     };
   }
 }
+
+async function loseFirstLevel(session: CampaignSession) {
+  for (const shift of [column(3, -1), row(1, -1), row(0, -1), column(0, -1), row(0, 2)]) {
+    expect(await session.shift(shift)).toMatchObject({ status: 'saved' });
+  }
+  expect(active(session).state.outcome).toEqual({ status: 'retry', reason: 'out-of-moves' });
+}
+
+test('only actual losses unlock the fourth opening, stable reloads and assisted manual restarts until a win', async () => {
+  const storage = stockedFixture(1);
+  let session = await CampaignSession.open(storage.connect());
+  for (let losses = 1; losses <= 3; losses++) {
+    await loseFirstLevel(session);
+    expect(storage.save.retryStreak).toMatchObject({ level: 1, losses, lastLossAttempt: active(session).id });
+    const saved = structuredClone(storage.save);
+    session = await CampaignSession.open(storage.connect());
+    expect(storage.save).toEqual(saved);
+    expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+    expect(!!active(session).openingGift).toBe(losses === 3);
+    if (losses < 3) {
+      expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+      expect(storage.save.retryStreak?.losses).toBe(losses);
+    }
+  }
+  const before = structuredClone(storage.save);
+  for (const streak of [
+    { ...before.retryStreak!, losses: 0 }, { ...before.retryStreak!, losses: 2.5 },
+    { ...before.retryStreak!, level: 2 }, { ...before.retryStreak!, lastLossAttempt: before.revision + 1 },
+    { ...before.retryStreak!, lastLossAttempt: before.attempt!.id }, { ...before.retryStreak!, extra: 1 },
+  ]) expect(() => decodeCampaignSave({ ...before, retryStreak: streak })).toThrow();
+  expect(() => decodeCampaignSave({ ...before, attempt: { ...before.attempt!, openingGift: undefined } })).toThrow();
+  expect((await CampaignSession.open(storage.connect())).snapshot).toEqual(session.snapshot);
+  expect(storage.save).toEqual(before);
+  const moves = active(session).state.movesRemaining;
+  const rolls = new Set<string>();
+  for (let i = 0; i < 12; i++) {
+    const gift = active(session).openingGift!;
+    rolls.add(gift.kind + '/' + gift.id);
+    expect(storage.save.retryStreak?.losses).toBe(3);
+    expect(active(session).state.movesRemaining).toBe(moves);
+    expect(active(session).state.rng).toBe(createCampaignAttempt(1).rng);
+    expect(active(session).state.score).toBe(0);
+    expect(storage.save.pouch).toBeUndefined();
+    expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  }
+  expect(rolls.size).toBeGreaterThan(1);
+  for (const shift of solutions[0]) {
+    if (active(session).state.outcome.status !== 'playing') break;
+    expect(await session.shift(shift)).toMatchObject({ status: 'saved' });
+  }
+  expect(active(session).state.outcome.status).toBe('won');
+  expect(storage.save.retryStreak).toBeUndefined();
+  expect(await session.advance()).toMatchObject({ status: 'saved' });
+  expect(active(session).state.level).toBe(2);
+  expect(active(session).openingGift).toBeUndefined();
+  expect(storage.save.retryStreak).toBeUndefined();
+});
+
+test('pre-feature terminal losses do not count merely through reload and Retry', async () => {
+  const storage = stockedFixture(1);
+  let session = await CampaignSession.open(storage.connect());
+  await loseFirstLevel(session);
+  const { retryStreak: _streak, ...old } = storage.save;
+  storage.save = decodeCampaignSave(old);
+  session = await CampaignSession.open(storage.connect());
+  expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  expect(storage.save.retryStreak).toBeUndefined();
+  expect(active(session).openingGift).toBeUndefined();
+});
+
+test('a loss after replaying a cleared level remains a valid save', async () => {
+  const storage = stockedFixture(1);
+  const session = await CampaignSession.open(storage.connect());
+  await play(session, solutions[0]);
+  expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  await loseFirstLevel(session);
+  expect(storage.save.clearedThrough).toBe(1);
+  expect(storage.save.retryStreak).toMatchObject({ level: 1, losses: 1 });
+  expect((await CampaignSession.open(storage.connect())).snapshot).toEqual(session.snapshot);
+});
+
+test.each([1, 2, 3, 6, 8] as const)('gift preserves the complete authored Level %i cue sequence and earned identities', level => {
+  for (const revision of [level < 3 ? LEGACY_CAMPAIGN_REVISION : CAMPAIGN_BOOSTERS_REVISION, currentCampaignRevision(level)] as const) {
+    const opening = createCampaignAttempt(level, revision);
+    for (let id = 100; id < 112; id++) {
+      let normal = opening, assisted = withRetryGift(opening, id).state;
+      const gift = withRetryGift(opening, id).gift!;
+      expect(gift).toBeDefined();
+      for (let cue = campaignOpeningCue(normal); cue; cue = campaignOpeningCue(normal)) {
+        expect(campaignOpeningCue(assisted)).toEqual(cue);
+        const plain = attemptCampaignShift(normal, cue.shift), helped = attemptCampaignShift(assisted, cue.shift);
+        expect(helped.accepted).toBe(true);
+        expect(helped.events).toEqual(plain.events);
+        normal = plain.state;
+        assisted = helped.state;
+        expect(assisted.board.pieces[gift.id]).toEqual({ ...normal.board.pieces[gift.id], booster: gift.kind });
+        expect(assisted.rng).toBe(normal.rng);
+        expect(assisted.nextId).toBe(normal.nextId);
+      }
+    }
+  }
+});
+
+test.each(BOOSTER_KINDS)('%s fires natively before its shop unlock without creating a crafting reward', kind => {
+  let fired = false;
+  for (let id = 10; id < 150 && !fired; id++) {
+    const { state, gift } = withRetryGift(createCampaignAttempt(1), id);
+    if (gift?.kind !== kind) continue;
+    for (const shift of legalMoves(state.board)) {
+      const move = attemptCampaignShift(state, shift);
+      if (!move.events.some(event => event.boosterBlasts?.some(blast => blast.kind === kind))) continue;
+      expect(move.accepted).toBe(true);
+      expect(move.events.flatMap(event => event.added.filter(piece => piece.booster))).toHaveLength(0);
+      fired = true;
+      break;
+    }
+  }
+  expect(fired).toBe(true);
+});
+
+test.each([LEGACY_CAMPAIGN_REVISION, currentCampaignRevision(8)] as const)('gift history mixes with old stock and paid placements on revision %i', async revision => {
+  const storage = stockedFixture(8, revision);
+  const opening = withRetryGift(active(await CampaignSession.open(storage.connect())).state, 100);
+  const stock = { bomb: 1, crossburst: 0, 'color-sweep': 0 };
+  storage.save = decodeCampaignSave({ ...storage.save, bonusCoins: 1000,
+    retryStreak: { level: 8, losses: 3, lastLossAttempt: 99 },
+    attempt: { ...storage.save.attempt!, state: opening.state, openingGift: opening.gift },
+    pouch: { stock, bought: stock } });
+  const session = await CampaignSession.open(storage.connect());
+  const before = session.snapshot.progress.coinBalance;
+  expect(await session.useStoredBooster('bomb')).toMatchObject({ status: 'saved' });
+  expect(await session.buyBooster('color-sweep')).toMatchObject({ status: 'saved' });
+  expect(session.snapshot.progress.coinBalance).toBe(before - 500);
+  const shift = legalMoves(active(session).state.board)[0];
+  expect(await session.shift(shift)).toMatchObject({ status: 'saved' });
+  expect((await CampaignSession.open(storage.connect())).snapshot).toEqual(session.snapshot);
+  const save = structuredClone(storage.save), gift = active(session).openingGift!;
+  for (const openingGift of [{ ...gift, id: 'p999' }, { ...gift, kind: 'bad' }, { ...gift, extra: 1 }]) {
+    expect(() => decodeCampaignSave({ ...save, attempt: { ...save.attempt!, openingGift } })).toThrow();
+  }
+  if (active(session).state.outcome.status !== 'won') {
+    expect(() => decodeCampaignSave({ ...save, retryStreak: undefined })).toThrow();
+  }
+});
+
+test.each([false, true])('terminal and gift saves recover atomically when commit happened=%s', async committed => {
+  const storage = stockedFixture(1);
+  let session = await CampaignSession.open(storage.connect());
+  await loseFirstLevel(session);
+  await session.retryAttempt();
+  await loseFirstLevel(session);
+  await session.retryAttempt();
+  const last = [column(3, -1), row(1, -1), row(0, -1), column(0, -1), row(0, 2)];
+  for (const shift of last.slice(0, -1)) await session.shift(shift);
+  const backing = storage.connect();
+  let fail = true;
+  const uncertain = { read: backing.read, commit: async (...args: Parameters<CampaignStore['commit']>) => {
+    if (fail) { fail = false; if (committed) await backing.commit(...args); throw Error('Interrupted'); }
+    return backing.commit(...args);
+  } };
+  const stale = await CampaignSession.open(backing);
+  session = await CampaignSession.open(uncertain);
+  expect(await session.shift(last.at(-1)!)).toMatchObject({ status: 'save-failed' });
+  expect(await session.retryPendingSave()).toMatchObject({ status: 'saved' });
+  expect(storage.save.retryStreak?.losses).toBe(3);
+  expect(await stale.shift(last.at(-1)!)).toMatchObject({ status: 'stale' });
+  fail = true;
+  expect(await session.retryAttempt()).toMatchObject({ status: 'save-failed' });
+  const roll = structuredClone(storage.save);
+  expect(await session.retryPendingSave()).toMatchObject({ status: 'saved' });
+  expect(active(session).openingGift).toBeDefined();
+  if (committed) expect(storage.save).toEqual(roll);
+  expect(storage.save.retryStreak?.losses).toBe(3);
+  expect((await CampaignSession.open(backing)).snapshot).toEqual(session.snapshot);
+});
+
+test('a no-legal-shifts loss counts once and keeps its revision-specific Retry', async () => {
+  const storage = stockedFixture(192, CAMPAIGN_LENGTH_REVISION);
+  const session = await CampaignSession.open(storage.connect());
+  const shifts = [
+    row(5, 1), row(5, -2), row(0, 2), column(2, -2), column(2, -1), row(1, 2),
+    row(0, 3), row(1, 2), row(1, 2), column(2, 3), row(4, 2), column(5, -2),
+    column(4, -2), row(5, 2), row(0, -1), column(2, -1), row(0, 2), row(4, -1),
+    column(4, 1), row(1, -2), row(1, 2), row(2, 2), row(1, 3), column(4, -2),
+    row(2, -2), column(4, 1),
+  ];
+  await play(session, shifts);
+  expect(active(session).state.outcome).toEqual({ status: 'retry', reason: 'no-legal-shifts' });
+  expect(storage.save.retryStreak).toMatchObject({ level: 192, losses: 1 });
+  expect((await CampaignSession.open(storage.connect())).snapshot).toEqual(session.snapshot);
+  expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  expect(active(session).state).toEqual(createCampaignAttempt(192, CAMPAIGN_LENGTH_REVISION));
+  expect(storage.save.retryStreak?.losses).toBe(1);
+});
+
+test('no eligible opening leaves the attempt and refill RNG untouched', () => {
+  const opening = createCampaignAttempt(1);
+  const locked = { ...opening, board: { ...opening.board, pieces: Object.fromEntries(
+    Object.entries(opening.board.pieces).map(([id, piece]) => [id, { ...piece, locked: true }])) } };
+  expect(withRetryGift(locked, 100)).toEqual({ state: locked });
+});
 
 function stockedFixture(level: CampaignLevelId, revision = currentCampaignRevision(level)) {
   const storage = new TestCampaignStorage();

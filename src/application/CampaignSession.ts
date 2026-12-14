@@ -15,6 +15,7 @@ import { WARDROBE_CATALOG, wardrobeItem, type WardrobeItemId } from './CampaignW
 import { CAT_WARDROBE_ENABLED } from './campaignFeatures';
 import { campaignClearReward } from './CampaignReward';
 import { achievementMoveMetrics, mergeAchievementMetrics } from './CampaignAchievements';
+import { withRetryGift } from './CampaignRetryGift';
 
 export interface CampaignSnapshot {
   readonly revision: number;
@@ -150,9 +151,14 @@ export class CampaignSession {
     const currentAttempt = mergeAchievementMetrics(ledger.currentAttempt, achievementMoveMetrics(move), 'accumulate');
     const level = move.state.level;
     const best = mergeAchievementMetrics(ledger.levelBests[level] ?? {}, currentAttempt, 'best');
+    const retryStreak = move.state.outcome.status === 'won' ? undefined : move.state.outcome.status === 'retry'
+      ? { level, losses: (this.save.retryStreak?.level === level ? this.save.retryStreak.losses : 0) + 1,
+        lastLossAttempt: attempt.id }
+      : this.save.retryStreak;
     return this.write(awardCampaignAchievements({
       ...this.save,
       revision: revision + 1,
+      retryStreak,
       achievements: { ...ledger, currentAttempt, levelBests: { ...ledger.levelBests, [level]: best } },
       attempt: {
         ...attempt, state: move.state,
@@ -284,12 +290,15 @@ export class CampaignSession {
 
   private replaceAttempt(state: CampaignAttempt | null): Promise<CampaignAction> {
     const revision = this.save.revision + 1;
+    const retryStreak = state?.level === this.save.retryStreak?.level ? this.save.retryStreak : undefined;
+    const opening = state && retryStreak && retryStreak.losses >= 3 ? withRetryGift(state, revision) : undefined;
     const levelDefinitionVersion = state ? campaignAttemptRevision(state) : this.save.levelDefinitionVersion;
     const attempt = state ? {
-      id: revision, state, ...(levelDefinitionVersion !== LEGACY_CAMPAIGN_REVISION ? { shifts: [] } : {}),
+      id: revision, state: opening?.state ?? state, ...(opening?.gift ? { openingGift: opening.gift } : {}),
+      ...(levelDefinitionVersion !== LEGACY_CAMPAIGN_REVISION ? { shifts: [] } : {}),
     } : null;
     return this.write(awardCampaignAchievements({
-      ...this.save, revision, levelDefinitionVersion, attempt, attemptCosmeticWrites: 0,
+      ...this.save, revision, retryStreak, levelDefinitionVersion, attempt, attemptCosmeticWrites: 0,
       achievements: { ...this.save.achievements, currentAttempt: {}, attemptAcknowledgements: 0 },
     }));
   }

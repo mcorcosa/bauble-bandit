@@ -12,6 +12,7 @@ import { PRE_EXPANSION_LAST_LEVEL, PRE_EXTENSION_LAST_LEVEL } from '../domain/ca
 import { campaignClearReward, FIRST_CLEAR_BASE_COINS } from './CampaignReward';
 import { achievementBook, isValidAchievementMetrics, totalAchievementMetrics, type AchievementMetrics, type CampaignAchievementEntry } from './CampaignAchievements';
 import { RED_BOW_TIE, wardrobeItem, WARDROBE_CATALOG, type WardrobeItemId, type WardrobeLoadout } from './CampaignWardrobeCatalog';
+import { withRetryGift, type OpeningRetryGift } from './CampaignRetryGift';
 
 export const CAMPAIGN_SAVE_VERSION = 7;
 
@@ -29,6 +30,7 @@ const MAX_BONUS_COINS_PER_CLEAR = 100_000_000;
 interface SavedPlacement { readonly afterTurn: number; readonly kind: BoosterKind; readonly id: string }
 
 export interface SavedCampaignAttempt {
+  readonly openingGift?: OpeningRetryGift;
   /** The committed revision that created this attempt. */
   readonly id: number;
   readonly state: CampaignAttempt;
@@ -76,6 +78,7 @@ export interface CampaignAchievementBookEntry extends CampaignAchievementEntry {
 }
 
 export interface CampaignSave {
+  readonly retryStreak?: { readonly level: CampaignLevelId; readonly losses: number; readonly lastLossAttempt: number };
   readonly version: typeof CAMPAIGN_SAVE_VERSION;
   readonly levelDefinitionVersion: CampaignDefinitionRevision;
   readonly revision: number;
@@ -240,6 +243,13 @@ function validateAttempt(
   const clearedPieces = state.nextId - SIZE * SIZE;
   const spent = definition.moveBudget - state.movesRemaining;
   const placedPieces = new Map<string, BoosterKind>();
+  const openingGift = value.openingGift;
+  if (openingGift !== undefined) {
+    const expected = withRetryGift(createCampaignAttempt(level, definitionRevision), value.id).gift;
+    if (!isRecord(openingGift) || Object.keys(openingGift).length !== 2 ||
+        !expected || openingGift.kind !== expected.kind || openingGift.id !== expected.id) corrupt();
+    placedPieces.set(expected.id, expected.kind);
+  }
   const remainingUses = { ...used };
   let lastTurn = 0;
   for (const placement of placements) {
@@ -275,7 +285,7 @@ function validateAttempt(
       state.score < clearedPieces * 100 || state.score > clearedPieces * 10_000) corrupt();
   if (revised) {
     validateRevisedReplay(level, definitionRevision, value.shifts, spent, boosterUses, remainingUses,
-      state as unknown as CampaignAttempt, value.id, placements);
+      state as unknown as CampaignAttempt, value.id, placements, openingGift as OpeningRetryGift | undefined);
   } else {
     if (spent + boosterUses === 0 && board.cells.some((id, index) => id !== 'p' + index)) corrupt();
     validateLegacyRng(definition.refillSeed, state.rng, clearedPieces, policy.refillRerolls);
@@ -312,10 +322,11 @@ function validateLegacyRng(seed: number, saved: number, pieces: number, rerolls:
 
 function validateRevisedReplay(
   level: CampaignLevelId, definitionRevision: CampaignDefinitionRevision, shifts: unknown, spent: number, boosterUses: number,
-  used: BoosterStock, state: CampaignAttempt, attemptId: number, placements: readonly SavedPlacement[],
+  used: BoosterStock, state: CampaignAttempt, attemptId: number, placements: readonly SavedPlacement[], openingGift?: OpeningRetryGift,
 ): void {
   if (!Array.isArray(shifts) || shifts.length !== spent + boosterUses) corrupt();
   let replayed = createCampaignAttempt(level, definitionRevision);
+  if (openingGift) replayed = withRetryGift(replayed, attemptId).state;
   let uses = 0;
   const remainingUses = { ...used };
   let ordinal = 0;
@@ -478,6 +489,22 @@ export function decodeCampaignSave(value: unknown): CampaignSave {
   let historicalPurchases = 0;
   const state = isRecord(value.attempt) ? value.attempt.state : null;
   const activeLevel = isRecord(state) && isInteger(state.level, 1, LAST_CAMPAIGN_LEVEL) ? state.level : undefined;
+  const activeOutcome = isRecord(state) && isRecord(state.outcome) ? state.outcome : undefined;
+  const streak = value.retryStreak;
+  if (streak !== undefined) {
+    if (!isRecord(streak) || Object.keys(streak).length !== 3 || streak.level !== activeLevel ||
+        !isInteger(streak.level, Math.max(1, value.clearedThrough), LAST_CAMPAIGN_LEVEL) ||
+        !isInteger(streak.losses, 1, value.revision) || !isInteger(streak.lastLossAttempt, 1, value.revision) ||
+        !isRecord(value.attempt) || !isInteger(value.attempt.id, streak.lastLossAttempt, value.revision) ||
+        (streak.lastLossAttempt === value.attempt.id && activeOutcome?.status !== 'retry')) corrupt();
+  }
+  if (isRecord(value.attempt) && value.attempt.openingGift !== undefined &&
+      activeOutcome?.status !== 'won' &&
+      (!isRecord(streak) || !isInteger(streak.losses, 3))) corrupt();
+  if (isRecord(streak) && isInteger(streak.losses, 3) && isRecord(value.attempt) &&
+      isInteger(value.attempt.id, 1) && isInteger(streak.lastLossAttempt, 1) && value.attempt.id > streak.lastLossAttempt &&
+      value.attempt.openingGift === undefined && activeOutcome?.status !== 'won' &&
+      activeLevel !== undefined && withRetryGift(createCampaignAttempt(activeLevel as CampaignLevelId, definitionRevision), value.attempt.id).gift) corrupt();
   const hasLedger = value.version >= 3;
   const sourceLedger = hasLedger
     ? validateAchievementLedger(value.achievements, Math.max(value.clearedThrough, activeLevel ?? 0), activeLevel, value.version <= 6)
