@@ -33,13 +33,17 @@ it('uses the document fetch path at Facebook startup and rejects its HTTP failur
   vi.spyOn(Application.prototype, 'init').mockImplementation(async function (this: Application) {
     Object.defineProperty(this, 'renderer', { value: { on: vi.fn() } });
   });
+  vi.spyOn(PixiShell.prototype, 'loading').mockImplementation(() => {});
   vi.spyOn(PixiShell.prototype, 'preload').mockImplementation(() => {
     atPreload = load();
     void atPreload.catch(() => {});
     return new Promise(() => {});
   });
-  vi.stubGlobal('document', { querySelector: () => ({}) });
-  vi.stubGlobal('window', { devicePixelRatio: 1 });
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { querySelector: () => ({}), hidden: false }));
+  vi.stubGlobal('window', Object.assign(new EventTarget(), {
+    devicePixelRatio: 1, matchMedia: () => ({ matches: false }),
+    FBInstant: { initializeAsync: async () => {}, setLoadingProgress() {}, onPause() {} },
+  }));
   vi.stubGlobal('__FACEBOOK__', true);
   await import('../src/main');
   await vi.waitFor(() => expect(atPreload).toBeDefined());

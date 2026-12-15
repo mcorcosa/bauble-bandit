@@ -43,9 +43,9 @@ export class CampaignEvergreen extends Container {
     this.fitViewport(LOGICAL_SCREEN.width, LOGICAL_SCREEN.height);
   }
 
-  fitViewport(width: number, height: number): void {
+  fitViewport(width: number, height: number, centerX = LOGICAL_SCREEN.width / 2, centerY = LOGICAL_SCREEN.height / 2): void {
     const w = width / LIGHTS_SCALE.x, h = height / LIGHTS_SCALE.y;
-    const x = (912 - w) / 2, y = (1622 - h) / 2;
+    const x = centerX / LIGHTS_SCALE.x - w / 2, y = centerY / LIGHTS_SCALE.y - h / 2;
     this.paper.position.set(x, y);
     this.paper.setSize(w, h);
     this.paper.tilePosition.set(-x, -y);
@@ -53,7 +53,7 @@ export class CampaignEvergreen extends Container {
     this.left.position.set(x, y + h);
     this.right.position.set(x + w, y + h);
     this.accent.position.set(x + w, y);
-    const accentRoom = Math.max((-x - 24) / 100, (-y - 36) / 110);
+    const accentRoom = Math.max((w - 912 - 48) / 200, (h - 1622 - 72) / 220);
     this.accent.alpha = Math.max(0, Math.min(1, accentRoom));
     this.end.position.set(x, y + 273);
   }

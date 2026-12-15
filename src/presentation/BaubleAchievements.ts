@@ -12,7 +12,7 @@ import { BaublePopupScroll } from './BaublePopupScroll';
 
 const PAPER = 0xfff8e9, EDGE = 0xd8bc90, GOLD = 0x86551b;
 const COLUMNS = 2, COLUMN_STEP = 176, ROW_STEP = 166, CARD_WIDTH = 169;
-const LIST_TOP = 112, VISIBLE_ROWS = 3, LIST_HEIGHT = ROW_STEP * VISIBLE_ROWS;
+const LIST_TOP = 112, VISIBLE_ROWS = 3;
 const COMPLETE_EDGE = 0x80a888, COMPLETE_PAPER = 0xe9f3df, CHECK_GREEN = 0x247449;
 const rank = (entry: CampaignAchievementBookEntry) => entry.claimed ? 1 : entry.earned ? 0 : 2;
 function compareEntries(a: CampaignAchievementBookEntry, b: CampaignAchievementBookEntry): number {
@@ -55,6 +55,7 @@ export class BaubleAchievements {
   private rows: readonly CampaignAchievementBookEntry[] = [];
   private filter = 'All';
   private firstVisible = -1;
+  private visibleRows = VISIBLE_ROWS;
   private book?: Extract<CampaignAchievementView, { kind: 'book' }>;
   private claimOrigin?: ClaimOrigin;
   private collectionLayer!: Container;
@@ -107,6 +108,22 @@ export class BaubleAchievements {
       globalThis.addEventListener?.('keydown', this.keyDown);
       this.root.once('destroyed', () => globalThis.removeEventListener?.('keydown', this.keyDown));
     }
+  }
+
+  static frameHeight(landscape: boolean): number {
+    return landscape ? LIST_TOP + ROW_STEP + 76 : LOGICAL_SCREEN.height;
+  }
+
+  layout(landscape: boolean, viewport: Rectangle): void {
+    if (!this.popup || !this.scroll) return;
+    const rows = landscape ? 1 : VISIBLE_ROWS;
+    if (rows !== this.visibleRows) {
+      this.visibleRows = rows;
+      this.firstVisible = -1;
+      for (const card of this.scroll.content.removeChildren()) card.destroy({ children: true });
+      this.scroll.setVisibleRows(rows);
+    }
+    this.popup.layout(BaubleAchievements.frameHeight(landscape), viewport);
   }
 
   private text(parent: Container, value: string, x: number, y: number, size: number, color = BANDIT_INK,
@@ -276,7 +293,7 @@ export class BaubleAchievements {
     if (first !== this.firstVisible) {
       const previous = Math.max(0, this.firstVisible);
       const previousEnd = previous + cards.children.length;
-      const end = Math.min(this.rows.length, first + (VISIBLE_ROWS + 1) * COLUMNS);
+      const end = Math.min(this.rows.length, first + (this.visibleRows + 1) * COLUMNS);
       for (let i = previousEnd - 1; i >= previous; i--) {
         if (i < first || i >= end) cards.children[i - previous].destroy({children:true});
       }
@@ -324,7 +341,8 @@ export class BaubleAchievements {
         if (!this.scroll!.acceptsTap(event)) return;
         const coin = button.getChildByLabel('wallet-coin');
         const origin = coin ? this.root.toLocal({x:0,y:0}, coin) : this.root.toLocal({x:60,y:21.5}, button);
-        this.claimOrigin = {id:entry.id, coins:entry.coins, x:origin.x, y:Math.max(LIST_TOP, Math.min(LIST_TOP + LIST_HEIGHT, origin.y))};
+        const bottom = LIST_TOP + ROW_STEP * this.visibleRows;
+        this.claimOrigin = {id:entry.id, coins:entry.coins, x:origin.x, y:Math.max(LIST_TOP, Math.min(bottom, origin.y))};
         book.claim(entry.id);
       } : undefined, true, 16);
     button.label = 'claim:' + entry.id;

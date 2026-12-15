@@ -12,7 +12,7 @@ const lanternStamps = new Map<string, Texture>();
 let loadingStamps = false;
 
 function loadLanternStamps(): void {
-  if (loadingStamps || typeof document === 'undefined') return;
+  if (loadingStamps || typeof window === 'undefined') return;
   loadingStamps = true;
   const base = BAUBLE_ASSETS + 'baked/';
   void Promise.all([

@@ -76,7 +76,10 @@ it('registers eight distinct silhouettes with transparent padding at the common 
 it('pins the approved source stage and keeps unrelated art and the original ice overlay intact', () => {
   const stage = manifest.characterOverride;
   expect(stage.authority).toBe('CHZ-018');
-  expect(hash(readFileSync(stage.manifest))).toBe(stage.manifestSha256);
+  // The approved digest was made with CRLF; Git checks this text out with LF.
+  // Reconstruct those exact bytes so any content change still fails the pin.
+  const approvalText = readFileSync(stage.manifest, 'utf8').replace(/\r?\n/g, '\r\n');
+  expect(hash(Buffer.from(approvalText))).toBe(stage.manifestSha256);
   expect(hash(readFileSync(stage.archive))).toBe(stage.archiveSha256);
   expect(stage.stage).toContain('no sheet fallback');
   const shapes = Object.fromEntries(manifest.assets.filter((a: { approvedSet: string }) => a.approvedSet)

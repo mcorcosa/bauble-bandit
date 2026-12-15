@@ -22,6 +22,7 @@ export class GameSound {
   private music?: { element: HTMLAudioElement; source: MediaElementAudioSourceNode; gain: GainNode; duckFactor: number };
   private song: 6 | 7 = 6;
   private interrupted = false;
+  private hostMuted = false;
   private readonly abort = new AbortController();
   private destroyed = false;
   private epoch = 0;
@@ -31,7 +32,11 @@ export class GameSound {
   private readonly fadingIdles = new WeakSet<AudioBufferSourceNode>();
   constructor(private readonly preferenceStorage: PreferenceStorage = () => globalThis.localStorage,
     private campaign = false) {
+    this.reloadPreference();
+  }
+  reloadPreference(): void {
     try { this.enabled = this.preferenceStorage()?.getItem(SOUND_KEY) !== 'off'; } catch { /* Optional preference. */ }
+    if (!this.enabled) this.stop();
   }
   useCampaign(): void {
     if (this.campaign) return;
@@ -41,7 +46,7 @@ export class GameSound {
     if (this.context) this.unlock();
   }
   unlock(): void {
-    if (this.destroyed || this.interrupted || !this.enabled || typeof AudioContext === 'undefined') return;
+    if (this.destroyed || this.interrupted || this.hostMuted || !this.enabled || typeof AudioContext === 'undefined') return;
     try {
       if (!this.context) {
         this.context = new AudioContext(); this.gain = this.context.createGain();
@@ -84,7 +89,7 @@ export class GameSound {
     } catch { /* Retry missing assets on the next ordinary gesture. */ }
   }
   private playMusic(): void {
-    if (!this.campaign || !this.context || !this.gain || this.destroyed || !this.enabled || this.interrupted) return;
+    if (!this.campaign || !this.context || !this.gain || this.destroyed || !this.enabled || this.interrupted || this.hostMuted) return;
     if (!this.music) {
       const element = new Audio();
       const source = this.context.createMediaElementSource(element), gain = this.context.createGain();
@@ -109,6 +114,12 @@ export class GameSound {
     this.interrupted = interrupted;
     if (interrupted) this.stop();
     else if (this.campaign && this.context) this.unlock();
+  }
+  setHostMuted(muted: boolean): void {
+    if (this.hostMuted === muted) return;
+    this.hostMuted = muted;
+    if (muted) this.stop();
+    else if (this.context) this.unlock();
   }
   toggle(): void {
     this.enabled = !this.enabled;
@@ -164,10 +175,10 @@ export class GameSound {
   starCollect(current: () => boolean): void { void this.play(['star-collect'], current); }
   private async play(colors: readonly string[], current: () => boolean = () => true, glassPitch = 1): Promise<void> {
     const epoch = this.epoch, ctx = this.context;
-    if (!this.enabled || this.destroyed || this.interrupted || !ctx) return;
+    if (!this.enabled || this.destroyed || this.interrupted || this.hostMuted || !ctx) return;
     if (colors.some(id => this.loading.has(id))) await Promise.all(colors.map(id => this.loading.get(id)));
     if (this.resuming) await this.resuming;
-    if (!this.enabled || this.destroyed || epoch !== this.epoch || !current() || ctx.state !== 'running' || !this.gain) return;
+    if (!this.enabled || this.destroyed || this.interrupted || this.hostMuted || epoch !== this.epoch || !current() || ctx.state !== 'running' || !this.gain) return;
     const prepared: AudioBufferSourceNode[] = [];
     for (const color of colors) {
       if (this.campaign && !Object.hasOwn(campaignGains, color)) continue;

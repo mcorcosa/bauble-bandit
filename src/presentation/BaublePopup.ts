@@ -13,14 +13,14 @@ export class BaublePopup {
   private readonly balance: Text;
   private readonly coin = walletCoin();
   private readonly closeButton: Container;
+  private readonly backdrop: Graphics;
+  private readonly frame: Graphics;
   private closeEnabled = true;
 
-  constructor(root: Container, title: string, resolution: number, walletLabel: string, close: () => void) {
+  constructor(private readonly root: Container, title: string, resolution: number, walletLabel: string, close: () => void) {
     root.eventMode = 'static';
-    root.hitArea = new Rectangle(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height);
-    root.addChild(new Graphics({ eventMode: 'none' })
-      .rect(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height).fill({ color: 0x113c36, alpha: .78 })
-      .roundRect(8, 10, 374, 660, 23).fill(POPUP_PAPER).stroke({ color: POPUP_EDGE, width: 1.5 }));
+    this.backdrop = root.addChild(new Graphics({ eventMode: 'none' }));
+    this.frame = root.addChild(new Graphics({ eventMode: 'none' }));
     const heading = this.text(title, 26, BANDIT_INK, resolution);
     heading.position.set(23, 30);
     root.addChild(heading, new Graphics({ eventMode: 'none' }).roundRect(245, 16, 119, 32, 16).fill(0xf6e5c4));
@@ -53,6 +53,14 @@ export class BaublePopup {
     globalThis.addEventListener?.('keydown', escape);
     root.once('destroyed', () => globalThis.removeEventListener?.('keydown', escape));
     this.setCloseEnabled(true);
+    this.layout(LOGICAL_SCREEN.height);
+  }
+
+  layout(height: number, viewport = new Rectangle(0, 0, LOGICAL_SCREEN.width, height)): void {
+    this.root.hitArea = viewport;
+    this.backdrop.clear().rect(viewport.x, viewport.y, viewport.width, viewport.height).fill({ color: 0x113c36, alpha: .78 });
+    this.frame.clear().roundRect(8, 10, 374, height - 20, 23).fill(POPUP_PAPER).stroke({ color: POPUP_EDGE, width: 1.5 });
+    this.closeButton.y = height - 68;
   }
 
   setBalance(balance: number): void {

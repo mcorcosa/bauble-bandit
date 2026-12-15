@@ -4,13 +4,13 @@ import type { CampaignBoardControls, CampaignBoardView } from '../application/Ca
 import { CAMPAIGN_BOOSTERS, type BoosterKind } from '../domain/boosters';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import { BANDIT_FONT } from './BaubleBanditHud';
-import { BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
+import { BANDIT_INK, BANDIT_TEAL, PORTRAIT_BOOSTER_TRAY } from './BaubleBanditLayout';
+import type { LayoutRect } from './layout';
 import { campaignWardrobeEntry } from './WardrobeEntry';
 
 const ORDER: readonly BoosterKind[] = ['bomb', 'crossburst', 'color-sweep'];
-const DRAWER = { x: 20, y: 590, width: 350, height: 60 };
-export function boosterTrayCenter(kind: BoosterKind) {
-  return { x: DRAWER.x + (ORDER.indexOf(kind) + .5) * DRAWER.width / 3, y: DRAWER.y + 23 };
+export function boosterTrayCenter(kind: BoosterKind, { x, y, width }: LayoutRect = PORTRAIT_BOOSTER_TRAY) {
+  return { x: x + (ORDER.indexOf(kind) + .5) * width / 3, y: y + 23 };
 }
 const COLORS = { bomb: 'red', 'color-sweep': 'purple', crossburst: 'blue' };
 const PAPER = 0xfff4df, EDGE = 0xcda879;
@@ -65,13 +65,13 @@ function icon(parent: Container, kind: BoosterKind, art: Art | undefined, y: num
   parent.addChild(piece);
 }
 
-export function campaignCoinMeter(parent: Container, balance: number, resolution: number): Container {
+export function campaignCoinMeter(parent: Container, balance: number, resolution: number, x = 195, y = 665): Container {
   const amount = coinAmount(balance);
   const meter = parent.addChild(new Container({ label: 'campaign-coin-meter', eventMode: 'none' }));
   describeAmount(meter, `Wallet balance, ${spokenCoins(balance)}`);
   const label = caption(meter, amount, 32, 0, 21, 0x76522d, resolution);
   label.anchor.x = 0;
-  meter.position.set(195 - (4 + label.x + label.width) / 2, 665);
+  meter.position.set(x - (4 + label.x + label.width) / 2, y);
   const coin = meter.addChildAt(walletCoin(), 0);
   coin.scale.set(1.35);
   coin.x = 14;
@@ -79,20 +79,25 @@ export function campaignCoinMeter(parent: Container, balance: number, resolution
 }
 
 export function campaignTopControls(parent: Container, pause: () => void, soundOn: () => boolean, toggle: () => void,
-  enabled: boolean, wardrobe?: { hasNew: boolean; open: () => void }) {
+  enabled: boolean, wardrobe?: { hasNew: boolean; open: () => void }, y = 0, landscape = false) {
   const width = wardrobe ? 162 : 108;
   const utilities = parent.addChild(new Container({ label: 'campaign-utilities' }));
-  const pill = utilities.addChild(new Graphics({ eventMode: 'none' }).roundRect(213, 3.5, width, 30, 15)
-    .fill({ color: 0x8c653c, alpha: .22 }).roundRect(213, 2, width, 30, 15)
+  utilities.y = y;
+  const top = landscape ? 4 : 2;
+  const height = landscape ? 46 : 30;
+  const pill = utilities.addChild(new Graphics({ eventMode: 'none' }).roundRect(213, top + 1.5, width, height, 15)
+    .fill({ color: 0x8c653c, alpha: .22 }).roundRect(213, top, width, height, 15)
     .fill(drawerPaper).stroke({ color: EDGE, width: 1 })
-    .moveTo(267, 9).lineTo(267, 25).stroke({ color: EDGE, width: 1 }));
-  if (wardrobe) pill.moveTo(321, 9).lineTo(321, 25).stroke({ color: EDGE, width: 1 });
+    .moveTo(267, top + 7).lineTo(267, top + height - 7).stroke({ color: EDGE, width: 1 }));
+  if (wardrobe) pill.moveTo(321, top + 7).lineTo(321, top + height - 7).stroke({ color: EDGE, width: 1 });
   const menu = control(utilities, 'Pause', 'Pause game', 240, 27, 54, 54, enabled ? pause : undefined);
   const sound = control(utilities, 'Sound', 'Sound', 294, 27, 54, 54, enabled ? toggleSound : undefined);
   if (wardrobe) campaignWardrobeEntry(utilities, 348, 27, wardrobe.hasNew, enabled ? wardrobe.open : undefined);
-  menu.addChild(new Graphics().roundRect(-6, -16, 4.5, 13, 1.6).roundRect(1.6, -16, 4.5, 13, 1.6).fill(BANDIT_TEAL));
+  const glyphOffset = landscape ? 10 : 0;
+  menu.addChild(new Graphics().roundRect(-6, -16 + glyphOffset, 4.5, 13, 1.6)
+    .roundRect(1.6, -16 + glyphOffset, 4.5, 13, 1.6).fill(BANDIT_TEAL));
   const speaker = sound.addChild(new Graphics());
-  speaker.y = -2;
+  speaker.y = -2 + glyphOffset;
   function drawSound() {
     const on = soundOn();
     sound.label = 'control:Sound ' + (on ? 'on' : 'off');
@@ -107,8 +112,8 @@ export function campaignTopControls(parent: Container, pause: () => void, soundO
 }
 
 export function campaignBoosterTray(parent: Container, view: CampaignBoardView, controls: CampaignBoardControls,
-  art: Art | undefined, resolution: number) {
-  const { y, width, height } = DRAWER;
+  art: Art | undefined, resolution: number, bounds = PORTRAIT_BOOSTER_TRAY, landscape = false) {
+  const { y, width, height } = bounds;
   ORDER.forEach(kind => {
     const { name, level, cost } = CAMPAIGN_BOOSTERS[kind];
     const count = controls.stock[kind];
@@ -117,9 +122,12 @@ export function campaignBoosterTray(parent: Container, view: CampaignBoardView, 
     const hint = locked ? `${name}. Locked.` : count
       ? `Use ${name}, ${count} owned. Place one on a random bauble.`
       : `Buy ${name} for ${spokenCoins(cost)}. ${short ? 'Insufficient funds. ' : ''}Place one on a random bauble.`;
-    const center = boosterTrayCenter(kind);
+    const center = boosterTrayCenter(kind, bounds);
     const button = control(parent, name, hint, center.x, y + height / 2, width / 3, height,
       locked || controls.busy || controls.boosterArriving ? undefined : () => view.selectBooster(kind));
+    if (landscape) button.addChild(new Graphics({ eventMode: 'none' })
+      .roundRect(-width / 6 + 3, 1 - height / 2, width / 3 - 6, height + 1, 12).fill(drawerPaper)
+      .stroke({ color: EDGE, width: 1 }));
     icon(button, kind, art, center.y - button.y, 44, count && !locked ? 1 : .48);
     if (locked) {
       button.accessible = true;
@@ -133,22 +141,22 @@ export function campaignBoosterTray(parent: Container, view: CampaignBoardView, 
         .roundRect(-.8, 3.5, 1.6, 4, .6).fill(PAPER));
       lock.position.set(19, 0);
     } else if (count) {
-      const badgeWidth = Math.max(15, String(count).length * 7 + 4);
-      button.addChild(new Graphics({ eventMode: 'none' }).roundRect(19 - badgeWidth / 2, -1.5, badgeWidth, 15, 7.5)
+      const badgeWidth = Math.max(19, String(count).length * 9 + 5);
+      button.addChild(new Graphics({ eventMode: 'none' }).roundRect(19 - badgeWidth / 2, -3, badgeWidth, 18, 9)
         .fill(BANDIT_TEAL).stroke({ color: PAPER, width: 1.2 }));
-      caption(button, String(count), 19, 6, 12, 0xffffff, resolution);
+      caption(button, String(count), 19, 6, 16, 0xffffff, resolution);
     } else {
-      button.addChild(new Graphics({ label: 'booster-buy-badge', eventMode: 'none' }).roundRect(9, -5, 44, 17, 8.5)
+      button.addChild(new Graphics({ label: 'booster-buy-badge', eventMode: 'none' }).roundRect(9, -6.5, 44, 20, 10)
         .fill(short ? 0xc52c3b : BANDIT_TEAL).stroke({ color: PAPER, width: 1.2 }));
       const coin = button.addChild(walletCoin());
       coin.scale.set(.74);
       const bounds = coin.getLocalBounds();
       coin.position.set(18, 3.5 - (bounds.y + bounds.height / 2) * coin.scale.y);
-      const price = caption(button, coinAmount(cost), 37, 3.5, 13, 0xffffff, resolution);
+      const price = caption(button, coinAmount(cost), 37, 3.5, 16, 0xffffff, resolution);
       price.label = 'booster-price';
       // Centre the loaded font's visible ink, excluding its reserved line space.
       price.style.trim = true;
     }
-    caption(button, name, 0, 24, 13.5, BANDIT_INK, resolution);
+    caption(button, name, 0, landscape ? 21 : 23, 16, BANDIT_INK, resolution).label = 'booster-name';
   });
 }

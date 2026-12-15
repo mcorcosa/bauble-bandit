@@ -27,8 +27,8 @@ function devPageNotFound(response: ServerResponse): void {
 export default defineConfig(({ command, mode }) => ({
   base: './',
   server: { port: 5173, strictPort: true },
-  build: { outDir: mode === 'facebook' ? 'dist-facebook' : 'dist' },
-  define: { __FACEBOOK__: JSON.stringify(mode === 'facebook') },
+  build: { outDir: mode === 'facebook' ? 'dist-facebook' : mode === 'crazygames' ? 'dist-crazygames' : 'dist' },
+  define: { __FACEBOOK__: JSON.stringify(mode === 'facebook'), __CRAZYGAMES__: JSON.stringify(mode === 'crazygames') },
   plugins: [{
     name: 'loopback-dev-pages',
     configureServer(server) {
@@ -108,6 +108,7 @@ export default defineConfig(({ command, mode }) => ({
   }, {
     name: 'facebook-sdk-host',
     transformIndexHtml: (html) => html.replaceAll('__PUBLIC_GAME_TITLE__', PUBLIC_TITLE).replace('<!-- platform-sdk -->', mode === 'facebook'
-      ? '<script id="facebook-sdk" async src="https://connect.facebook.net/en_US/fbinstant.8.0.js"></script>' : ''),
+      ? '<script id="facebook-sdk" async src="https://connect.facebook.net/en_US/fbinstant.8.0.js"></script>'
+      : mode === 'crazygames' ? '<script id="crazygames-sdk" async src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>' : ''),
   }],
 }));

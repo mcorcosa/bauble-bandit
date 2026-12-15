@@ -90,6 +90,7 @@ export class CampaignBoot {
     private readonly shell: CampaignShell,
     private readonly reducedMotion = false,
     private readonly observeSavedAttempt?: CampaignSaveObserver,
+    private readonly onPlaying?: (playing: boolean) => void,
   ) {}
 
   async run(): Promise<void> {
@@ -134,6 +135,7 @@ export class CampaignBoot {
     } else if (resume.kind === 'complete') {
       this.playback = undefined;
       this.screen = 'end';
+      this.onPlaying?.(false);
       this.shell.campaignEnd(() => { if (this.canAct('end')) this.showMenu(); });
       this.mountAchievements();
     } else {
@@ -142,7 +144,7 @@ export class CampaignBoot {
         () => this.playback === playback && this.canAct('board'),
         shift => { void this.execute({ action: () => session.shift(shift), shift }); },
         this.reducedMotion,
-        () => { if (this.playback === playback) this.checkAchievements(); },
+        () => { if (this.playback === playback) { this.reportPlaying(); this.checkAchievements(); } },
         cues.arrivingPlacement ? this.playback?.hintElapsed : undefined,
       );
       this.playback = playback;
@@ -211,6 +213,7 @@ export class CampaignBoot {
       },
     });
     this.mountAchievements();
+    this.reportPlaying();
   }
 
   private showMenu(): void {
@@ -218,6 +221,7 @@ export class CampaignBoot {
     const { progress } = session.snapshot;
     if (!progress.unlocks.mainMenu) return;
     this.screen = 'menu';
+    this.onPlaying?.(false);
     this.playback = undefined;
     this.shell.campaignMenu(progress, () => {
       if (!this.canAct('menu')) return;
@@ -230,6 +234,7 @@ export class CampaignBoot {
   private showPause(): void {
     const progress = this.progress!;
     this.screen = 'pause';
+    this.onPlaying?.(false);
     this.shell.campaignPause(
       () => { if (this.canAct('pause')) this.showBoard(); },
       () => {
@@ -250,6 +255,7 @@ export class CampaignBoot {
     const session = this.session!;
     if (!CAT_WARDROBE_ENABLED || !session.snapshot.progress.unlocks.catWardrobe) return;
     this.screen = 'wardrobe';
+    this.onPlaying?.(false);
     this.achievementView = undefined;
     this.wardrobeReturnTo = returnTo;
     this.wardrobeSavePending = false;
@@ -271,6 +277,13 @@ export class CampaignBoot {
   private presentAchievements(view: CampaignAchievementView): void {
     this.achievementView = view;
     this.shell.campaignAchievements?.(view);
+    this.reportPlaying();
+  }
+
+  private reportPlaying(): void {
+    // Focus is owned by the host. A browser interruption never changes this signal.
+    this.onPlaying?.(this.screen === 'board' && this.playback?.state.outcome.status === 'playing'
+      && !this.pending && this.achievementView?.kind !== 'book');
   }
 
   private mountAchievements(): void {
@@ -407,6 +420,7 @@ export class CampaignBoot {
       this.playback?.discardReleasedSwipe();
       const error = result.status === 'save-failed' ? result.error.message : 'A campaign save is pending.';
       this.pending = { command, error };
+      this.onPlaying?.(false);
       if (this.screen !== 'board') this.shell.error(error, () => { void this.retrySave(); });
       return;
     }

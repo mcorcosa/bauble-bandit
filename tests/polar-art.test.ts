@@ -2,8 +2,8 @@ import { lockPose } from '../src/presentation/lockFeedback';
 import { readFileSync } from 'node:fs';
 import './pixi-filter-context';
 import { brandFixture } from './brand-fixture';
-import { Application, ColorMatrixFilter, Container, Graphics, NineSliceSprite, Sprite, Text, Texture, TextureSource, type FederatedPointerEvent, type Ticker } from 'pixi.js';
-import { describe, expect, it, vi } from 'vitest';
+import { Application, CanvasTextMetrics, ColorMatrixFilter, Container, Graphics, NineSliceSprite, Sprite, Text, Texture, TextureSource, type FederatedPointerEvent, type Ticker } from 'pixi.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadPolarArt, PolarArt, POLAR_IDS, PENGUIN_TEXTURES, type PolarManifest } from '../src/presentation/PolarArt';
 import { PixiBoard, TILE_POOL_SIZE } from '../src/presentation/PixiBoard';
 import { PixiShell } from '../src/presentation/PixiShell';
@@ -11,6 +11,11 @@ import { PlaySession, type PlayFrame } from '../src/application/PlaySession';
 import { DEFAULT_COLORS, type ResolutionEvent } from '../src/domain';
 
 const manifest = JSON.parse(readFileSync('public/assets/good-v1/manifest.json', 'utf8')) as PolarManifest;
+// CPU scene construction has no browser canvas; raster checks are browser-owned.
+beforeEach(() => { vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text, style) => ({
+  width: String(text).length * Number(style.fontSize) * .6, height: Number(style.fontSize) * 1.2,
+} as ReturnType<typeof CanvasTextMetrics.measureText>)); });
+afterEach(() => { vi.mocked(CanvasTextMetrics.measureText).mockRestore(); });
 function fixture(skin: 'penguins' | 'bubbles' = 'penguins') {
   const textures = Object.fromEntries(manifest.assets.map(spec => [spec.id, new Texture({ source: new TextureSource({ width: spec.width, height: spec.height }) })]));
   const art = new PolarArt(manifest, textures, skin);
@@ -27,7 +32,8 @@ describe('good-v1 runtime contract', () => {
     const after={...before,pieces:{...before.pieces,[id]:replacement}};
     const event:ResolutionEvent={type:'lock',cascade:1,cells:[],movements:[],removed:[original],added:[replacement],scoreDelta:0};
     let frame:PlayFrame={board:before,transition:{event,after,progress:0}};
-    const session={get frame(){return frame;},update:vi.fn(),cancel:vi.fn(),observePlayback:()=>()=>{}} as unknown as PlaySession;
+    const session = new PlaySession();
+    vi.spyOn(session, 'frame', 'get').mockImplementation(() => frame);
     const board=new PixiBoard(f.app,parent,session,()=>{},f.art);
     const pool=parent.children[0].children.find(c=>c.label==='tile-pool')!, slot=pool.children[0];
     const shadow=slot.children[0] as Sprite,body=slot.children[1] as Sprite,ice=slot.children.find(child=>child.label==='lock_overlay_ice') as Sprite;
@@ -198,7 +204,8 @@ it('uses immediate vivid ice and only a static edgefade under system reduced mot
     const after={...before,pieces:{...before.pieces,[id]:{...before.pieces[id],locked:true}}};
     const event={type:'lock'} as ResolutionEvent;
     let frame:PlayFrame={board:before,transition:{event,after,progress:0}};
-    const session={get frame(){return frame;},update:vi.fn(),cancel:vi.fn(),observePlayback:()=>()=>{}} as unknown as PlaySession;
+    const session = new PlaySession();
+    vi.spyOn(session, 'frame', 'get').mockImplementation(() => frame);
     const board=new PixiBoard(f.app,parent,session,()=>{},f.art),pool=parent.children[0].children.find(c=>c.label==='tile-pool')!,slot=pool.children[0];
     const body=slot.children[1] as Sprite,ice=slot.children.find(child=>child.label==='lock_overlay_ice') as Sprite;
     expect(ice.width).toBe(64);expect(ice.alpha).toBe(1);expect(body.width).toBe(60);

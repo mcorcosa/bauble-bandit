@@ -72,6 +72,8 @@ export class PixiBoard {
   private readonly hintDestination = new Container();
   private readonly hintRingHalo = new Graphics().circle(0, 0, 22).stroke({ color: 0xffffff, width: 7 });
   private readonly hintRing = new Graphics().circle(0, 0, 22).stroke({ color: 0xffffff, width: 3.5 });
+  private readonly hintLane = new Graphics({ label: 'campaign-hint-lane', eventMode: 'none', visible: false, zIndex: 2.9 });
+  private hintLaneKey?: string;
   private readonly interaction = () => { this.session.interact(); this.draw(); };
   private readonly pointerMotion = (event: FederatedPointerEvent) => { if (event.buttons) this.interaction(); };
   private readonly frozenBubble = new FrozenBubble();
@@ -110,10 +112,11 @@ export class PixiBoard {
     if (this.perfText) { this.perfFrames++; this.perfDrawMs += performance.now() - started; this.perfElapsed += ticker.deltaMS; this.updatePerf(); }
   };
   constructor(private readonly app: Application, private readonly parent: Container, private readonly session: BoardPlayback,
-    private readonly onFrame: (projection: BoardProjection | undefined, board: Container, deltaMS: number, tiles: readonly TileProjection[]) => void = () => {},
+    private readonly onFrame: (projection: BoardProjection | undefined, board: Container, deltaMS: number,
+      tiles: readonly TileProjection[], hint: BoardPlayback['frame']['hint']) => void = () => {},
     private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect,
     private readonly boosterTextures?: Readonly<Record<BoosterKind, Texture>>, private readonly campaignLayer?: CampaignBoardLayer,
-    private readonly arrivals?: BoosterArrivalFx) {
+    private readonly arrivals?: BoosterArrivalFx, private readonly showHintLane = false) {
     this.bandit = art?.skin === 'bauble-bandit';
     this.boardLayout = layout ?? (this.bandit ? BANDIT_LAYOUT.board : art?.skin === 'soft-penguins' ? WARM_LAYOUT.board : GAME_LAYOUT.board);
     this.root.position.set(this.boardLayout.x, this.boardLayout.y);
@@ -215,7 +218,7 @@ export class PixiBoard {
     this.hintArrow.addChild(this.hintShaftHalo, this.hintHeadHalo, this.hintShaft, this.hintHead);
     this.hintDestination.addChild(this.hintRingHalo, this.hintRing);
     this.hintDestination.label = 'idle-hint-destination'; this.hintDestination.eventMode = 'none'; this.hintDestination.zIndex = 3;
-    this.root.addChild(this.hintArrow, this.hintDestination);
+    this.root.addChild(this.hintLane, this.hintArrow, this.hintDestination);
     if (PERF_HUD_ENABLED && !layout) {
       const text = new Text({ text: '', style: { fontFamily: 'monospace', fontSize: 10, fill: 0xffffff, stroke: { color: 0x13202c, width: 3 } } });
       text.position.set(3, 3); text.eventMode = 'none'; text.zIndex = 20; text.label = 'development-performance-hud';
@@ -244,6 +247,7 @@ export class PixiBoard {
     // A renderer loss can happen during a drag. Avoid applying the new scale to the old drag start.
     if (this.projection) this.cancelInput();
     this.projection = projection;
+    this.hintLaneKey = undefined;
     const corners = projection && [[0, 0], [EDGE, 0], [EDGE, EDGE], [0, EDGE]].flatMap(([x, y]) => {
       const point = projection.project(x, y);
       return [point.x, point.y];
@@ -383,7 +387,7 @@ export class PixiBoard {
     if (this.arrivals && this.campaignLayer) {
       depthTiles = this.arrivals.update(frame, depthTiles, this.root, this.campaignLayer.projection, this.reduced, delta);
     }
-    const usingCampaignLayer = this.campaignLayer?.update(frame, depthTiles, this.parent.scale.x * this.app.renderer.resolution,
+    const usingCampaignLayer = this.campaignLayer?.update(frame, depthTiles, this.parent.getGlobalTransform().a * this.app.renderer.resolution,
       this.reduced, this.scores.labels(), this.session.blockerBreaks) ?? false;
     const tiles = usingCampaignLayer ? depthTiles : depthFrame === frame ? projectedTiles : projectTiles(frame, reducedHint);
     this.applyProjection(usingCampaignLayer ? this.campaignLayer?.projection : undefined);
@@ -398,6 +402,7 @@ export class PixiBoard {
     this.perfTiles = tiles.length;
     const hint = this.arrivals?.root.visible ? undefined : frame.hint;
     this.hintArrow.visible = this.hintDestination.visible = !!hint;
+    this.hintLane.visible = !!hint?.boardOnly && this.showHintLane;
     if (hint) {
       const row = hint.shift.axis === 'row';
       const source = { x: (hint.source % 6 + .5) * CELL, y: (Math.floor(hint.source / 6) + .5) * CELL };
@@ -418,6 +423,22 @@ export class PixiBoard {
       this.hintArrow.alpha = reducedHint ? 1 : hint.boardOnly ? campaignHintAlpha(hint.elapsed)
         : .6 + .4 * (.5 - .5 * Math.cos(hint.elapsed / 850 * Math.PI * 2));
       this.hintDestination.alpha = this.hintArrow.alpha;
+      if (this.hintLane.visible) {
+        const key = `${hint.shift.axis}:${hint.shift.index}`;
+        if (key !== this.hintLaneKey) {
+          this.hintLaneKey = key;
+          const low = hint.shift.index * CELL + 4, high = (hint.shift.index + 1) * CELL - 4;
+          const start = 4, end = EDGE - 4;
+          const corners = [[start, low], [end, low], [end, high], [start, high]].flatMap(([along, across]) => {
+            const x = row ? along : across, y = row ? across : along;
+            const point = this.projection?.project(x, y) ?? { x, y };
+            return [point.x, point.y];
+          });
+          this.hintLane.clear().poly(corners).stroke({ color: BANDIT_INK, width: 4, join: 'round' })
+            .stroke({ color: 0xffe7a5, width: 2, join: 'round' });
+        }
+        this.hintLane.alpha = this.hintArrow.alpha;
+      }
     }
     const mask = frame.terminal && frame.terminal.elapsed >= END_GAME_FALL_MS && !this.reduced ? null : this.mask;
     if ((this.tiles.mask ?? null) !== mask) this.tiles.mask = mask;
@@ -430,7 +451,7 @@ export class PixiBoard {
     for (let i = 0; i < this.pool.length; i++) {
       if (i < tiles.length) this.tile(this.pool[i], tiles[i], potential?.includes(tiles[i].id) === true, usingCampaignLayer); else this.pool[i].view.visible = false;
     }
-    if (!skipHint) this.onFrame(this.projection, this.root, delta, tiles);
+    if (!skipHint) this.onFrame(this.projection, this.root, delta, tiles, hint);
     this.campaignLayer?.flush?.();
   }
   private updatePerf(): void {
@@ -446,6 +467,8 @@ export class PixiBoard {
     this.finishSwipe();
     this.session.cancel();
   }
+
+  refreshLayout(): void { this.draw(); }
 
   hideHint(): boolean {
     if (!this.hintArrow.visible) return false;

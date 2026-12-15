@@ -1,0 +1,45 @@
+{
+  "repository": "https://github.com/mcorcosa/playbridge",
+  "baseline": "b54c24cd5946d704203461658894a0a241eb12eb",
+  "patchSha256": "daebcaca00ba6219e2192d8f52116f48a851ce5bc71aaa2bb95e43fbfb273ac3",
+  "packages": [
+    {
+      "path": "vendor/playbridge/playbridge-core-0.1.0.tgz",
+      "sha256": "b62fa84e6d859dc2c2b0c728c6ed3fa9e53a8be5cc00ec69492256f41ef34474"
+    },
+    {
+      "path": "vendor/playbridge/playbridge-crazygames-0.1.0.tgz",
+      "sha256": "57696871244ff04649b70cb7a637ceb385d20aa5afd6b14f15cd78aa1195ad05"
+    }
+  ],
+  "sourceFiles": [
+    {
+      "path": "packages/core/package.json",
+      "sha256": "3dbf6e1681f152856580139898a9ad282d9ab5313bcadee87decfa013a8eff9b"
+    },
+    {
+      "path": "packages/core/src/checkpointJournal.ts",
+      "sha256": "671eae2c943efb71d569c383932fdbe08c8629ac86cb1b872b5a5906a59c3216"
+    },
+    {
+      "path": "packages/core/src/index.ts",
+      "sha256": "b4914a1e6e89d0fb02445336a78b2e41c6252407e50ec005412673cd3edf5c42"
+    },
+    {
+      "path": "packages/core/src/localization.ts",
+      "sha256": "3905e88a578664aa71836ace9276e6b37fefc07081091a66d3771fe47ac41ea6"
+    },
+    {
+      "path": "packages/core/src/pauseController.ts",
+      "sha256": "848afe8a7ac8961c88736e63d08045a0049ed900e3e4efc911d07333bcafa808"
+    },
+    {
+      "path": "packages/crazygames/package.json",
+      "sha256": "cfdab367a3fcf6e9ef72d9f7de94b3134dde10763cab6dd532f7bc4bdec4ce6b"
+    },
+    {
+      "path": "packages/crazygames/src/index.ts",
+      "sha256": "6fded3b9d89edef5c0baaeba00d1a11f1d2c8340fde6cd88e44d0990e7320ad8"
+    }
+  ]
+}

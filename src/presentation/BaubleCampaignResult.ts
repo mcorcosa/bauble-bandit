@@ -225,6 +225,20 @@ export class BaubleCampaignResult {
     this.updateHandoff(0, reduced);
   }
 
+  layout(width: number, height: number, sceneWidth: number, sceneHeight: number, landscape: boolean): void {
+    const card = this.loss ? LOSS_CARD : CARD;
+    const scale = landscape ? Math.min(1.08, sceneHeight / (card.height + 35)) : 1;
+    const centerY = landscape ? card.y + card.height / 2 : LOGICAL_SCREEN.height / 2;
+    const x = sceneWidth / 2 - CENTER * scale;
+    const y = sceneHeight / 2 - centerY * scale;
+    this.root.position.set(x, y);
+    this.root.scale.set(scale);
+    const bounds = new Rectangle((sceneWidth / 2 - width / 2 - x) / scale,
+      (sceneHeight / 2 - height / 2 - y) / scale, width / scale, height / scale);
+    this.root.hitArea = bounds;
+    this.veil.clear().rect(bounds.x, bounds.y, bounds.width, bounds.height).fill({ color: 0x0d3935, alpha: .72 });
+  }
+
   setActions(controls: CampaignBoardControls, view: CampaignBoardView, button: ResultButton): void {
     for (const child of this.actions.removeChildren()) child.destroy({ children: true });
     const primary = this.loss ? LOSS_ACTION : PRIMARY_ACTION;

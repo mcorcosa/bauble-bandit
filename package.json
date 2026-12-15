@@ -7,6 +7,9 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "build:facebook": "tsc --noEmit && vite build --mode facebook",
+    "build:crazygames": "tsc --noEmit && vite build --mode crazygames",
+    "package:crazygames": "npm run build:crazygames && node scripts/package-crazygames.mjs",
+    "pin:playbridge": "node scripts/pin-playbridge.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -14,6 +17,8 @@
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
+    "@playbridge/core": "file:vendor/playbridge/playbridge-core-0.1.0.tgz",
+    "@playbridge/crazygames": "file:vendor/playbridge/playbridge-crazygames-0.1.0.tgz",
     "pixi.js": "8.20.0",
     "three": "0.187.0"
   },

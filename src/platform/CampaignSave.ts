@@ -23,7 +23,7 @@ type Listen = <T>(request: IDBRequest<T>, receive: (result: T) => void) => void;
 
 /** Origin- and browser-profile-local campaign storage. Each call closes its own connection. */
 export class IndexedDbCampaignStore implements CampaignStore {
-  constructor(private readonly databaseName = DEFAULT_DATABASE_NAME) {}
+  constructor(private readonly databaseName = DEFAULT_DATABASE_NAME, private readonly timeoutMs?: number) {}
 
   read(): Promise<CampaignSave> {
     return this.transact('readwrite', (store, listen, finish) => {
@@ -71,6 +71,10 @@ export class IndexedDbCampaignStore implements CampaignStore {
     return new Promise((resolve, reject) => {
       const request = globalThis.indexedDB.open(this.databaseName, DATABASE_VERSION);
       let blocked = false;
+      const timeout = this.timeoutMs === undefined ? undefined : setTimeout(() => {
+        blocked = true;
+        reject(new CampaignSaveError('unavailable', 'Campaign storage did not open. Try again.'));
+      }, this.timeoutMs);
       request.onupgradeneeded = () => {
         if (blocked) {
           request.transaction?.abort();
@@ -79,16 +83,19 @@ export class IndexedDbCampaignStore implements CampaignStore {
         request.result.createObjectStore(STORE);
       };
       request.onblocked = () => {
+        clearTimeout(timeout);
         blocked = true;
         reject(new CampaignSaveError('unavailable', 'Another connection is blocking campaign storage.'));
       };
       request.onerror = () => {
+        clearTimeout(timeout);
         const error = request.error;
         reject(error?.name === 'VersionError'
           ? new CampaignSaveError('unsupported', 'This campaign database uses an unsupported version.', { cause: error })
           : error);
       };
       request.onsuccess = () => {
+        clearTimeout(timeout);
         const database = request.result;
         if (blocked) {
           database.close();
@@ -100,7 +107,7 @@ export class IndexedDbCampaignStore implements CampaignStore {
     });
   }
 
-  private async transact<T>(
+  protected async transact<T>(
     mode: 'readonly' | 'readwrite',
     run: (store: IDBObjectStore, listen: Listen, finish: (value: T) => void) => void,
   ): Promise<T> {
@@ -114,6 +121,11 @@ export class IndexedDbCampaignStore implements CampaignStore {
       return await new Promise<T>((resolve, reject) => {
         let result: T;
         let failure: unknown;
+        const timeout = this.timeoutMs === undefined ? undefined : setTimeout(() => {
+          failure = new CampaignSaveError('unavailable', 'Campaign storage did not finish. Try again.');
+          try { transaction.abort(); } catch { /* A completed operation can be verified by its receipt. */ }
+          reject(failure);
+        }, this.timeoutMs);
         const finish = (value: T) => { result = value; };
         const attempt = (action: () => void) => {
           try {
@@ -127,8 +139,8 @@ export class IndexedDbCampaignStore implements CampaignStore {
         const listen: Listen = (request, receive) => {
           request.onsuccess = () => attempt(() => receive(request.result));
         };
-        transaction.oncomplete = () => resolve(result);
-        transaction.onabort = () => reject(failure ?? transaction.error);
+        transaction.oncomplete = () => { clearTimeout(timeout); resolve(result); };
+        transaction.onabort = () => { clearTimeout(timeout); reject(failure ?? transaction.error); };
         attempt(() => run(transaction.objectStore(STORE), listen, finish));
       });
     } catch (error) {

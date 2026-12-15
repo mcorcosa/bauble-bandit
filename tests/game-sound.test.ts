@@ -13,6 +13,15 @@ import type { ResolutionEvent } from '../src/domain';
 import { GameSound } from '../src/presentation/GameSound';
 
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
+const archivedAudio = 'docs/artifacts/legacy-public-assets-2026-11-09/original-png-wav/audio/';
+function assertRuntimeAudio(file: string): void {
+ // This immutable pre-audition inventory pins the shipped M4A derivatives.
+ const inventory = readFileSync('art/audio/level-up-penguin/cartoon-v1/cartoon-v1-provenance.json', 'utf8').replace(/\r\n/g, '\n');
+ expect(createHash('sha256').update(inventory).digest('hex')).toBe('5b2b48365e474bf7619a1a060084247b8805d0dc770dc1bcdd5e433976cbde08');
+ const hashes = JSON.parse(inventory).verification.protectedFileHashes as Record<string, string>;
+ const runtime = 'public/assets/audio/' + file + '.m4a';
+ expect(createHash('sha256').update(readFileSync(runtime)).digest('hex')).toBe(hashes[runtime.replaceAll('/', '\\')]);
+}
 it('first ordinary board gesture enables audible clear playback without toggling sound', async()=>{
  const started=vi.fn();
  vi.spyOn(CanvasTextMetrics,'measureText').mockReturnValue({width:50,height:25} as ReturnType<typeof CanvasTextMetrics.measureText>);
@@ -57,6 +66,16 @@ function audioFixture(saved:string|null=null) {
 }
 const wave=(colors:string[],cascade=1)=>({type:'clear',cascade,removed:colors.map((color,i)=>({id:String(i),color})),score:{groups:colors.map((_c,i)=>({ids:[String(i)]}))}} as unknown as ResolutionEvent);
 const settle=()=>new Promise(r=>setTimeout(r,0));
+it('host mute is independent of personal sound and background interruption',async()=>{
+ const f=audioFixture();
+ f.sound.setHostMuted(true);f.sound.unlock();expect(f.created).toHaveLength(0);expect(f.sound.enabled).toBe(true);
+ f.sound.toggle();f.sound.toggle();expect(f.created).toHaveLength(0);expect(f.sound.enabled).toBe(true);
+ f.sound.setHostMuted(false);f.sound.unlock();await settle();f.sound.clear(wave(['red']));await settle();expect(f.starts).toHaveLength(1);
+ f.sound.setHostMuted(true);f.sound.clear(wave(['red']));await settle();expect(f.starts).toHaveLength(1);
+ f.sound.setInterrupted(true);f.sound.setHostMuted(false);f.sound.unlock();expect(f.starts).toHaveLength(1);
+ f.sound.toggle();f.sound.setInterrupted(false);expect(f.sound.enabled).toBe(false);f.sound.unlock();f.sound.clear(wave(['red']));await settle();expect(f.starts).toHaveLength(1);
+ f.sound.destroy();
+});
 it('uses every authoritative group color at once and unchanged pops for cascades without cooldown',async()=>{
  const f=audioFixture();f.sound.unlock();f.sound.clear(wave(['red','blue','gray']));await settle();
  expect(f.starts).toEqual([{id:1},{id:5},{id:9}]);
@@ -91,17 +110,22 @@ it('discards delayed freeze audio once its visual lock application is over',asyn
 it('uses the supplied voice only for a current achievement and honors mute/expiry',async()=>{
  const f=audioFixture();f.sound.unlock();let current=true;f.sound.levelUp(()=>current);current=false;await settle();expect(f.starts).toHaveLength(0);
  f.sound.levelUp(()=>true);await settle();expect(f.starts).toEqual([{id:11}]);
- expect(f.fetcher).toHaveBeenCalledWith('/assets/audio/level-up-penguin-icy-v1/level-up-penguin-icy.wav',expect.anything());
+ expect(f.fetcher).toHaveBeenCalledWith('/assets/audio/level-up-penguin-icy-v1/level-up-penguin-icy.m4a',expect.anything());
  f.sound.toggle();f.sound.levelUp(()=>true);await settle();expect(f.starts).toHaveLength(1);f.sound.destroy();
 });
-it('preserves honk and earlier pops/freeze while adding only a subdued original jingle to the runtime mix',()=>{
+it('preserves the PCM honk/jingle mix and earlier pops/freeze, and pins their shipped M4A derivatives',()=>{
  const root='art/audio/level-up-penguin/',voice=readFileSync(root+'level-up-penguin.wav'),mix=readFileSync(root+'level-up-penguin-icy.wav'),jingle=readFileSync(root+'icy-jingle.wav');
  expect(createHash('sha256').update(voice).digest('hex')).toBe('8f12c44dc76ae715c2acf8ece7b15a458b9950d97681b9f1f3c365d7c59e52e8');
- expect(readFileSync('public/assets/audio/level-up-penguin-icy-v1/level-up-penguin-icy.wav').equals(mix)).toBe(true);
+ expect(readFileSync(archivedAudio+'level-up-penguin-icy-v1/level-up-penguin-icy.wav').equals(mix)).toBe(true);
+ assertRuntimeAudio('level-up-penguin-icy-v1/level-up-penguin-icy');
  let maxResidual=0,maxPeak=0;for(let i=44;i<mix.length;i+=2){const extra=i<jingle.length?jingle.readInt16LE(i):0;maxResidual=Math.max(maxResidual,Math.abs(mix.readInt16LE(i)-voice.readInt16LE(i)-extra));maxPeak=Math.max(maxPeak,Math.abs(mix.readInt16LE(i)));}
  expect(maxResidual).toBeLessThanOrEqual(1);expect(maxPeak).toBeLessThan(32767);
- for(const color of ['red','orange','yellow','green','blue','purple','cyan','pink','gray'])expect(readFileSync(`public/assets/audio/color-pops-v3/pop-${color}.wav`).equals(readFileSync(`art/audio/frosted-bubble-party-preview/v3-reference-pop/pop-${color}.wav`))).toBe(true);
- expect(readFileSync('public/assets/audio/lock-freeze-v1/lock-freeze.wav').equals(readFileSync('art/audio/freezing-lock/lock-freeze.wav'))).toBe(true);
+ for(const color of ['red','orange','yellow','green','blue','purple','cyan','pink','gray']) {
+  expect(readFileSync(archivedAudio+`color-pops-v3/pop-${color}.wav`).equals(readFileSync(`art/audio/frosted-bubble-party-preview/v3-reference-pop/pop-${color}.wav`))).toBe(true);
+  assertRuntimeAudio(`color-pops-v3/pop-${color}`);
+ }
+ expect(readFileSync(archivedAudio+'lock-freeze-v1/lock-freeze.wav').equals(readFileSync('art/audio/freezing-lock/lock-freeze.wav'))).toBe(true);
+ assertRuntimeAudio('lock-freeze-v1/lock-freeze');
 });
 it.each([false,true])('announces L10 only after settled gate, never restored or repeated subthreshold stars, reduced=%s',reduced=>{
  const game=createGame(1);let director=game.director;while(director.level<9)director=collectStars(director,starsRequired(director.level)!);
@@ -193,8 +217,13 @@ it('lets an already playing collect finish naturally while later effects fill th
  f.sound.clear(wave(Array(12).fill('red')));f.sound.levelUp(()=>true);f.sound.blocked(()=>true);f.sound.lock(createGame(1).board,newLock());f.sound.clear(wave(['blue']));await settle();
  expect(f.gains[1].value).toBe(originalGain);expect(collection.stop).not.toHaveBeenCalled();collection.onended?.();f.sound.destroy();expect(collection.stop).not.toHaveBeenCalled();
 });
-it('retains audible collect decay beyond former700ms boundary and ends only in near silence; entry asset absent',()=>{
- const b=readFileSync('public/assets/audio/star-cues-v1/star-collect.wav');expect((b.length-44)/96000).toBe(3.5);expect(existsSync('public/assets/audio/star-cues-v1/star-entry.wav')).toBe(false);
+it('retains the source PCM collect decay beyond700ms, pins its runtime M4A, and keeps entry audio absent',()=>{
+ const b=readFileSync(archivedAudio+'star-cues-v1/star-collect.wav');
+ expect(b.equals(readFileSync('art/audio/star-cues/star-collect.wav'))).toBe(true);
+ expect(createHash('sha256').update(b).digest('hex')).toBe('0ed6d4fafd2cb834055878d8fa4df43b98709d51ffd050ce70878a3248ad0545');
+ assertRuntimeAudio('star-cues-v1/star-collect');
+ expect((b.length-44)/96000).toBe(3.5);expect(existsSync('public/assets/audio/star-cues-v1/star-entry.wav')).toBe(false);
+ expect(existsSync('public/assets/audio/star-cues-v1/star-entry.m4a')).toBe(false);
  let sum=0,count=0,peak=0;for(let i=44;i<b.length;i+=2)peak=Math.max(peak,Math.abs(b.readInt16LE(i)/32768));
  for(let frame=16800;frame<31200;frame++)for(let c=0;c<2;c++){sum+=(b.readInt16LE(44+frame*4+c*2)/32768)**2;count++;}expect(Math.sqrt(sum/count)).toBeGreaterThan(.001);expect(peak).toBeLessThanOrEqual(.40);
  let endPeak=0;for(let i=b.length-1920;i<b.length;i+=2)endPeak=Math.max(endPeak,Math.abs(b.readInt16LE(i)/32768));expect(endPeak).toBeLessThan(10**(-70/20));

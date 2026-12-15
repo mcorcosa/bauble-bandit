@@ -48,7 +48,7 @@ function pointsBadge(): Container {
   badge.addChild(new Graphics()
     .roundRect(-15, -9, 30, 18, 4).fill(0x205d56).stroke({ color: 0xd7b475, width: 1.15 })
     .moveTo(-10.5, -6.5).lineTo(10.5, -6.5).stroke({ color: 0xa2c2a8, width: .65 }),
-  caption('PTS', 0, .4, 10.5, BANDIT_CREAM));
+  caption('PTS', 0, .4, 15, BANDIT_CREAM));
   return badge;
 }
 
@@ -113,10 +113,10 @@ export class BaubleCampaignHud {
     this.level.label = 'campaign-level';
     this.moves = caption('', 336.5, 191, 23, 0x68472c);
     this.moves.label = 'campaign-moves';
-    this.movesLabel = caption('Moves', 336.5, 174.5, 12.5, 0x765030);
+    this.movesLabel = caption('Moves', 336.5, 174.5, 16, 0x765030);
     this.movesLabel.label = 'campaign-moves-label';
     this.root.addChild(this.bar, this.meters, this.moveBadge, this.movesExhausted,
-      caption('Level', 53.5, 174.5, 12.5, BANDIT_CREAM), this.movesLabel,
+      Object.assign(caption('Level', 53.5, 174.5, 16, BANDIT_CREAM), { label: 'campaign-level-label' }), this.movesLabel,
       this.level, this.moves);
     this.drawRibbon(this.meters, 26, this.stage ? levelRibbon : BANDIT_TEAL, 0x245a50, 0x8db6a3);
     this.drawRibbon(this.moveBadge, 309, this.stage ? movesRibbon : 0xf6d499, 0xc49b63, 0xffebbe);

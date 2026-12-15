@@ -127,7 +127,8 @@ export class BoosterArrivalFx {
   constructor(private readonly layer: Pick<PixiCampaignBoardLayer,'arrivalArt'>, placement?: Booster,
     private readonly canPresent: () => boolean = () => true,
     private readonly onTrayFlight?: (column: number) => void,
-    private readonly onLand?: (id: string, kind: BoosterKind, current: () => boolean) => void) {
+    private readonly onLand?: (id: string, kind: BoosterKind, current: () => boolean) => void,
+    private readonly trayOrigin = boosterTrayCenter) {
     this.current = placement;
     this.root.addChild(this.ink,this.fan,this.hero,this.star,this.impact);
     this.root.visible = false;
@@ -225,7 +226,7 @@ export class BoosterArrivalFx {
           if (t < 1) flight(this.ink,project(index%SIZE,Math.floor(index/SIZE)),p,t,false,i===0);
         }
       } else {
-        const origin = boosterTrayCenter(arrival.kind);
+        const origin = this.trayOrigin(arrival.kind);
         const lip = { x:origin.x+16, y:origin.y-24 };
         const launch = 1-clamp(age/160);
         if (launch > 0) {

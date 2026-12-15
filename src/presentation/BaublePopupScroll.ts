@@ -26,6 +26,8 @@ export class BaublePopupScroll {
   readonly content = new Container();
   private readonly viewport: Container;
   private readonly feather: Container;
+  private readonly mask: Graphics;
+  private readonly bottomFeather: Sprite;
   private readonly scrollbar = new Graphics({ eventMode: 'none' });
   private readonly thumb = new Graphics({ eventMode: 'none' });
   private rows = 0;
@@ -53,10 +55,11 @@ export class BaublePopupScroll {
     this.viewport = root.addChild(new Container({ label: label + '-scroll', eventMode: 'static' }));
     this.viewport.position.set(x, y);
     this.viewport.hitArea = new Rectangle(0, 0, width, this.height);
-    this.viewport.mask = root.addChild(new Graphics().rect(x, y, width, this.height).fill(0xffffff));
+    this.mask = root.addChild(new Graphics().rect(x, y, width, this.height).fill(0xffffff));
+    this.viewport.mask = this.mask;
     this.viewport.addChild(this.content);
     this.feather = this.viewport.addChild(new Container({ label: label + '-edge-feather', eventMode: 'none' }));
-    for (const bottom of [false, true]) {
+    const makeEdge = (bottom: boolean) => {
       const edge = this.feather.addChild(new Sprite({ texture: edgeRamp, tint: POPUP_PAPER, eventMode: 'none' }));
       edge.width = width;
       edge.height = 16;
@@ -64,7 +67,10 @@ export class BaublePopupScroll {
         edge.y = this.height;
         edge.scale.y *= -1;
       }
-    }
+      return edge;
+    };
+    makeEdge(false);
+    this.bottomFeather = makeEdge(true);
     root.addChild(this.scrollbar, this.thumb);
     this.viewport.on('wheel', this.wheel).on('pointerdowncapture', this.startDrag)
       .on('globalpointermove', this.moveDrag).on('pointerup', this.release)
@@ -75,6 +81,18 @@ export class BaublePopupScroll {
       globalThis.removeEventListener?.('blur', this.cancelDrag);
       globalThis.removeEventListener?.('pointercancel', this.cancelDrag);
     });
+  }
+
+  setVisibleRows(visibleRows: number): void {
+    if (visibleRows === this.layout.visibleRows) return;
+    this.stopMotion();
+    this.layout.visibleRows = visibleRows;
+    const { x, y, width, rowHeight } = this.layout;
+    this.viewport.hitArea = new Rectangle(0, 0, width, this.height);
+    this.mask.clear().rect(x, y, width, this.height).fill(0xffffff);
+    this.bottomFeather.y = this.height;
+    this.offset = Math.round(this.offset / rowHeight) * rowHeight;
+    this.setRows(this.rows);
   }
 
   setRows(rows: number, reset = false): void {

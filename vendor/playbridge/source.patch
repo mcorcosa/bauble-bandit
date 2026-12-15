@@ -1,0 +1,320 @@
+diff --git a/packages/crazygames/package.json b/packages/crazygames/package.json
+index 7610a92..7d7812a 100644
+--- a/packages/crazygames/package.json
++++ b/packages/crazygames/package.json
+@@ -11,7 +11,7 @@
+   "files": ["dist"],
+   "scripts": {
+     "build": "tsc -p tsconfig.json",
+-    "test": "node --test test/lifecycle.test.mjs"
++    "test": "node --test test/*.test.mjs"
+   },
+   "dependencies": {
+     "@playbridge/core": "0.1.0"
+diff --git a/packages/crazygames/src/index.ts b/packages/crazygames/src/index.ts
+index 0cb8e47..1b5c3cf 100644
+--- a/packages/crazygames/src/index.ts
++++ b/packages/crazygames/src/index.ts
+@@ -1,124 +1,148 @@
+-import {
+-  type Lifecycle,
+-  type Persistence,
+-  type PlatformServices,
+-  unsupportedServices,
+-} from "@playbridge/core";
++import { type Lifecycle, type Persistence, type PlatformServices, PlatformError, unsupportedServices } from '@playbridge/core';
+ 
++export interface CrazyGamesSettings { readonly muteAudio?: boolean; readonly disableChat?: boolean }
+ interface CrazyGamesGame {
+-  loadingStart?(): void;
+-  loadingStop?(): void;
+-  gameplayStart?(): void;
+-  gameplayStop?(): void;
++  loadingStart?(): void; loadingStop?(): void; gameplayStart?(): void; gameplayStop?(): void;
++  readonly settings?: CrazyGamesSettings;
++  addSettingsChangeListener?(listener: (settings: CrazyGamesSettings) => void): void;
++  removeSettingsChangeListener?(listener: (settings: CrazyGamesSettings) => void): void;
+ }
+-
+ export interface CrazyGamesSdk {
+   init(): Promise<void>;
+   readonly environment?: string;
+   readonly game?: CrazyGamesGame;
+-  readonly user?: { readonly systemInfo?: { readonly locale?: string } };
++  readonly data?: { getItem(key: string): string | null; setItem(key: string, value: string): void };
++  readonly user?: {
++    readonly systemInfo?: { readonly locale?: string };
++    addAuthListener?(listener: (user: unknown) => void): void;
++    removeAuthListener?(listener: (user: unknown) => void): void;
++  };
+ }
+-
+-export interface CrazyGamesOptions {
+-  /** The game's existing CrazyGames-scoped Basic storage. */
+-  persistence: Persistence;
+-  /** The SDK v3 global when the host build opts in to loading the script. */
++export type CrazyGamesOptions = {
+   getSdk?: () => CrazyGamesSdk | undefined;
+   initTimeoutMs?: number;
+-}
++} & ({ storage?: 'provided'; persistence: Persistence } | { storage: 'sdk-data'; persistence?: never });
+ 
+-const DEFAULT_INIT_TIMEOUT_MS = 2_000;
+-const MAX_TIMEOUT_MS = 2_147_483_647;
++export interface CrazyGamesPlatform extends PlatformServices {
++  /** Host mute is an additional constraint, independent of the player's saved preference. */
++  readonly hostAudio: { readonly muted: boolean; subscribe(listener: (muted: boolean) => void): () => void };
++  /** Data-mode auth changes invalidate the old session until the host reloads it. */
++  onSessionChange(listener: () => void): () => void;
++  dispose(): void;
++}
+ 
+-export function createCrazyGamesPlatform(options: CrazyGamesOptions): PlatformServices {
++export function createCrazyGamesPlatform(options: CrazyGamesOptions): CrazyGamesPlatform {
++  const required = options.storage === 'sdk-data';
+   let initialization: Promise<void> | undefined;
+-  let loading: ((active: boolean) => void) | undefined;
+-  let gameplay: ((active: boolean) => void) | undefined;
++  let loading: ((active: boolean) => void) | undefined, gameplay: ((active: boolean) => void) | undefined;
+   let initializedSdk: CrazyGamesSdk | undefined;
++  let muted = false, invalidated = false, disposed = false;
++  let removeSettings: (() => void) | undefined, removeAuth: (() => void) | undefined;
++  const audioListeners = new Set<(muted: boolean) => void>();
++  const sessionListeners = new Set<() => void>();
++  const unavailable = (message: string, cause?: unknown) => new PlatformError('unavailable', message, { cause });
++  const settingsChanged = (settings: CrazyGamesSettings) => {
++    muted = settings.muteAudio === true;
++    for (const listener of audioListeners) listener(muted);
++  };
++  const authChanged = () => {
++    if (!required || invalidated || disposed) return;
++    invalidated = true;
++    lifecycle.setPlaying(false);
++    for (const listener of sessionListeners) listener();
++  };
+ 
+   async function initializeSdk(): Promise<void> {
+     let timer: ReturnType<typeof setTimeout> | undefined;
+     try {
++      if (disposed) throw unavailable('The CrazyGames platform was disposed.');
+       const sdk = options.getSdk?.();
+-      if (!sdk) return;
+-
+-      const requestedTimeout = options.initTimeoutMs ?? DEFAULT_INIT_TIMEOUT_MS;
+-      const timeout = Number.isFinite(requestedTimeout)
+-        ? Math.min(Math.max(requestedTimeout, 0), MAX_TIMEOUT_MS)
+-        : DEFAULT_INIT_TIMEOUT_MS;
+-      const timedOut = new Promise<false>((resolve) => {
+-        timer = setTimeout(() => resolve(false), timeout);
+-      });
+-      const initialized = await Promise.race([sdk.init().then(() => true), timedOut]);
+-      if (!initialized) return;
+-
++      if (!sdk) throw unavailable('CrazyGames SDK is unavailable. Retry loading the game.');
++      const requested = options.initTimeoutMs ?? (required ? 10_000 : 2_000);
++      const timeout = Number.isFinite(requested) ? Math.min(Math.max(requested, 0), 2_147_483_647) : 2_000;
++      await Promise.race([sdk.init(), new Promise<never>((_, reject) => {
++        timer = setTimeout(() => reject(unavailable('CrazyGames initialization timed out. Retry loading the game.')), timeout);
++      })]);
++      if (disposed) throw unavailable('The CrazyGames platform was disposed.');
+       const environment = sdk.environment;
+-      if (environment !== "local" && environment !== "crazygames") return;
+-      initializedSdk = sdk;
+-
++      if (environment !== 'local' && environment !== 'crazygames') throw unavailable('CrazyGames SDK is disabled in this environment.');
++      if (required && (!sdk.data || typeof sdk.data.getItem !== 'function' || typeof sdk.data.setItem !== 'function')) {
++        throw unavailable('CrazyGames progress saving is unavailable. Enable SDK Data in the game submission.');
++      }
+       const game = sdk.game;
+-      if (!game) return;
+-
+-      if (typeof game.loadingStart === "function" && typeof game.loadingStop === "function") {
+-        loading = createSignal(game.loadingStart.bind(game), game.loadingStop.bind(game));
++      if (game) {
++        settingsChanged(game.settings ?? {});
++        if (game.addSettingsChangeListener && game.removeSettingsChangeListener) {
++          game.addSettingsChangeListener(settingsChanged);
++          removeSettings = () => game.removeSettingsChangeListener!(settingsChanged);
++        }
++        if (game.loadingStart && game.loadingStop) loading = createSignal(game.loadingStart.bind(game), game.loadingStop.bind(game));
++        if (game.gameplayStart && game.gameplayStop) gameplay = createSignal(game.gameplayStart.bind(game), game.gameplayStop.bind(game));
+       }
+-      if (typeof game.gameplayStart === "function" && typeof game.gameplayStop === "function") {
+-        gameplay = createSignal(game.gameplayStart.bind(game), game.gameplayStop.bind(game));
++      if (required && sdk.user?.addAuthListener && sdk.user.removeAuthListener) {
++        const user = sdk.user;
++        user.addAuthListener!(authChanged);
++        removeAuth = () => user.removeAuthListener!(authChanged);
+       }
+-    } catch {
+-      // The Basic game can start even if the portal SDK cannot initialize.
+-    } finally {
+-      clearTimeout(timer);
+-    }
++      initializedSdk = sdk;
++    } catch (error) {
++      removeSettings?.(); removeSettings = undefined; removeAuth?.(); removeAuth = undefined;
++      loading = gameplay = undefined;
++      if (required) throw unavailable(error instanceof Error ? error.message : 'CrazyGames could not initialize. Retry loading the game.', error);
++    } finally { clearTimeout(timer); }
+   }
+-
+   function initialize(): Promise<void> {
+-    initialization ??= initializeSdk();
++    initialization ??= initializeSdk().catch(error => { initialization = undefined; throw error; });
+     return initialization;
+   }
+-
+-  const lifecycle: Lifecycle = {
+-    initialize,
+-    start: initialize,
+-    loading(event) {
+-      if (event.phase === "progress") return;
+-      try {
+-        loading?.(event.phase === "start");
+-      } catch {
+-        loading = undefined;
+-      }
++  function data() {
++    if (disposed || invalidated) throw unavailable('Your CrazyGames account changed. Reload to use its saved campaign.');
++    if (!initializedSdk?.data) throw unavailable('Initialize CrazyGames before accessing campaign data.');
++    return initializedSdk.data;
++  }
++  const persistence: Persistence = required ? {
++    async get(key) {
++      await initialize();
++      const raw = data().getItem(key);
++      return raw === null ? undefined : JSON.parse(raw);
+     },
+-    setPlaying(playing) {
+-      try {
+-        gameplay?.(playing);
+-      } catch {
+-        gameplay = undefined;
+-      }
++    async set(key, value) {
++      await initialize();
++      const raw = JSON.stringify(value);
++      if (raw === undefined) throw new TypeError('SDK Data requires a JSON value.');
++      data().setItem(key, raw);
+     },
++    // SDK setItem is synchronous acceptance. The SDK owns remote debounce (up to 30s).
++    // There is no flush/remote-ack API; do not pretend this confirms cloud durability.
++    async flush() { await initialize(); data(); },
++  } : options.persistence!;
++  const lifecycle: Lifecycle = {
++    initialize, start: initialize,
++    loading(event) { if (event.phase !== 'progress') { try { loading?.(event.phase === 'start'); } catch { loading = undefined; } } },
++    setPlaying(playing) { try { gameplay?.(playing); } catch { gameplay = undefined; } },
+     onPause: () => () => {},
+   };
+-
+-  const basic = unsupportedServices(lifecycle, options.persistence);
++  const basic = unsupportedServices(lifecycle, persistence);
+   return {
+     ...basic,
+-    locale() {
+-      try { return initializedSdk?.user?.systemInfo?.locale; }
+-      catch { return undefined; }
++    hostAudio: {
++      get muted() { return muted; },
++      subscribe(listener) { audioListeners.add(listener); listener(muted); return () => { audioListeners.delete(listener); }; },
+     },
+-    capabilities: () => ({
+-      ...basic.capabilities(),
+-      hostLoading: loading ? "available" : options.getSdk ? "unavailable" : "unsupported",
+-      hostGameplay: gameplay ? "available" : options.getSdk ? "unavailable" : "unsupported",
++    onSessionChange(listener) { sessionListeners.add(listener); return () => { sessionListeners.delete(listener); }; },
++    dispose() {
++      if (disposed) return;
++      lifecycle.setPlaying(false); lifecycle.loading({ phase: 'finish' });
++      disposed = true; removeSettings?.(); removeAuth?.(); audioListeners.clear(); sessionListeners.clear();
++    },
++    locale() { try { return initializedSdk?.user?.systemInfo?.locale; } catch { return undefined; } },
++    capabilities: () => ({ ...basic.capabilities(),
++      hostLoading: loading ? 'available' : options.getSdk ? 'unavailable' : 'unsupported',
++      hostGameplay: gameplay ? 'available' : options.getSdk ? 'unavailable' : 'unsupported',
+     }),
+   };
+ }
+-
+ function createSignal(start: () => void, stop: () => void): (active: boolean) => void {
+   let active = false;
+-  return (next) => {
+-    if (active === next) return;
+-    active = next;
+-    if (active) start();
+-    else stop();
+-  };
++  return next => { if (active === next) return; active = next; if (active) start(); else stop(); };
+ }
+diff --git a/packages/crazygames/test/data.test.mjs b/packages/crazygames/test/data.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/packages/crazygames/test/data.test.mjs
+@@ -0,0 +1,65 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import { createCrazyGamesPlatform } from '../dist/index.js';
++
++const mock = () => {
++  let ready = false, settingsListener, authListener;
++  const records = new Map(), events = [];
++  const sdk = { init: async () => { ready = true; events.push('init'); }, environment: 'crazygames',
++    data: {
++      getItem(key) { assert.ok(ready); events.push('get'); return records.get(key) ?? null; },
++      setItem(key, value) { assert.ok(ready); events.push('set'); records.set(key, value); },
++    },
++    game: { settings: { muteAudio: true },
++      addSettingsChangeListener(fn) { settingsListener = fn; }, removeSettingsChangeListener(fn) { assert.equal(fn, settingsListener); events.push('removeSettings'); },
++      loadingStart() { events.push('loadingStart'); }, loadingStop() { events.push('loadingStop'); },
++      gameplayStart() { events.push('gameplayStart'); }, gameplayStop() { events.push('gameplayStop'); },
++    },
++    user: { addAuthListener(fn) { authListener = fn; }, removeAuthListener(fn) { assert.equal(fn, authListener); events.push('removeAuth'); } },
++  };
++  return { sdk, records, events, settings: value => settingsListener(value), auth: () => authListener({}) };
++};
++test('required Data initializes before access, transports JSON, rereads on reload and never writes a browser fallback', async () => {
++  const f = mock(), p = createCrazyGamesPlatform({ storage: 'sdk-data', getSdk: () => f.sdk });
++  assert.equal(await p.persistence.get('save'), undefined);
++  await p.persistence.set('save', { revision: 1 });
++  assert.equal(f.records.get('save'), '{"revision":1}');
++  const reloaded = createCrazyGamesPlatform({ storage: 'sdk-data', getSdk: () => f.sdk });
++  assert.deepEqual(await reloaded.persistence.get('save'), { revision: 1 });
++  await p.persistence.flush();
++  assert.deepEqual(f.events, ['init', 'get', 'set', 'init', 'get']);
++  assert.equal((await p.ads.request({ kind:'rewarded', placement:'test' })).status, 'unsupported');
++  assert.equal((await p.purchases.catalog()).status, 'unsupported');
++});
++test('missing/disabled/rejected/stalled required SDK rejects and can retry; late init cannot activate abandoned signals', async () => {
++  for (const bad of [undefined, {init:async()=>{},environment:'disabled'}, {init:async()=>{throw Error('offline');}}, {init:()=>new Promise(()=>{})}, {init:async()=>{},environment:'local'}]) {
++    let sdk = bad;
++    const p = createCrazyGamesPlatform({storage:'sdk-data',getSdk:()=>sdk,initTimeoutMs:2});
++    await assert.rejects(p.persistence.get('save'));
++    sdk = mock().sdk;
++    assert.equal(await p.persistence.get('save'), undefined);
++  }
++});
++test('Data disabled/write errors and malformed JSON propagate with bytes preserved', async () => {
++  const f=mock(), p=createCrazyGamesPlatform({storage:'sdk-data',getSdk:()=>f.sdk});
++  f.sdk.data.getItem=()=>{throw {code:'dataModuleDisabled'};};
++  await assert.rejects(p.persistence.get('save'));
++  f.records.set('save','not json'); f.sdk.data.getItem=key=>f.records.get(key)??null;
++  await assert.rejects(p.persistence.get('save')); assert.equal(f.records.get('save'),'not json');
++  f.sdk.data.setItem=()=>{throw {code:'dataLimitExcedeed'};};
++  await assert.rejects(p.persistence.set('save',{})); assert.equal(f.records.get('save'),'not json');
++});
++test('startup/live mute, deduplicated lifecycle, session invalidation and cleanup', async () => {
++  const f=mock(), p=createCrazyGamesPlatform({storage:'sdk-data',getSdk:()=>f.sdk}), mute=[], changes=[];
++  const unsubscribe=p.hostAudio.subscribe(value=>mute.push(value));
++  p.onSessionChange(()=>changes.push('changed'));
++  await p.lifecycle.initialize(); assert.equal(p.hostAudio.muted,true);
++  p.lifecycle.loading({phase:'start'}); p.lifecycle.loading({phase:'start'}); p.lifecycle.loading({phase:'finish'});
++  p.lifecycle.setPlaying(true); p.lifecycle.setPlaying(true); p.lifecycle.setPlaying(false); p.lifecycle.setPlaying(true);
++  f.settings({muteAudio:false}); unsubscribe(); f.settings({muteAudio:true});
++  assert.deepEqual(mute,[false,true,false]);
++  f.auth(); f.auth(); assert.deepEqual(changes,['changed']);
++  await assert.rejects(p.persistence.set('save',{}),/account changed/);
++  p.dispose(); assert.equal(f.events.filter(x=>x==='removeSettings').length,1); assert.equal(f.events.filter(x=>x==='removeAuth').length,1);
++  assert.deepEqual(f.events.slice(1,8),['loadingStart','loadingStop','gameplayStart','gameplayStop','gameplayStart','gameplayStop','removeSettings']);
++});
