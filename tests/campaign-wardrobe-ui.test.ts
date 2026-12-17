@@ -272,10 +272,14 @@ test('puts Wardrobe beside Pause and Sound with three independent phone-width ta
     const rects = buttons.map(button => {
       button.emit('pointertap', {} as never);
       const hit = button.hitArea as Rectangle;
-      return { x: button.x + hit.x, y: button.y + hit.y, width: hit.width, height: hit.height };
+      const topLeft = root.toLocal({ x: hit.left, y: hit.top }, button);
+      const bottomRight = root.toLocal({ x: hit.right, y: hit.bottom }, button);
+      return { x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y };
     });
     expect(rects).toEqual([213, 267, 321].map(x => ({ x, y: 0, width: 54, height: 54 })));
-    expect(54 * 320 / 390).toBeGreaterThan(44);
+    for (const { width, height } of rects) {
+      expect(Math.min(width, height) * 320 / 390).toBeGreaterThan(44);
+    }
     expect(buttons[2].getChildByLabel('wardrobe-new')).toBeTruthy();
     for (const callback of [pause, toggle, open]) expect(callback).toHaveBeenCalledOnce();
   } finally { root.destroy({ children: true }); }

@@ -1,4 +1,4 @@
-import { Assets, Container, Rectangle, Sprite, Texture, TilingSprite } from 'pixi.js';
+import { Assets, Container, DOMAdapter, Rectangle, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import type { TreeLightArt } from './CaughtLightsWin';
 import { loadCatGestureArt } from './CampaignCatGestures';
@@ -18,9 +18,7 @@ export const LANDSCAPE_MASCOT_CROP = { x: 431, y: 21, width: 512, height: 360 } 
 let mascotMask: Texture | undefined;
 export function landscapeMascotMask(): Sprite {
   if (!mascotMask) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 494;
-    canvas.height = 338;
+    const canvas = DOMAdapter.get().createCanvas(494, 338);
     const context = canvas.getContext('2d')!;
     context.filter = 'blur(8px)';
     context.fillStyle = 'white';
