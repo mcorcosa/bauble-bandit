@@ -1,4 +1,4 @@
-import { attemptCampaignShift, findMatches, legalMoves, shiftBoard, SIZE, type Board, type CampaignAttempt, type Shift } from '../domain';
+import { attemptCampaignShift, legalMoves, SIZE, type Board, type CampaignAttempt, type Shift } from '../domain';
 import { campaignOpeningCue } from '../domain/campaignDifficulty';
 import type { IdleHintMove } from './IdleHintPlayback';
 
@@ -36,36 +36,40 @@ export function selectCampaignHint(attempt: CampaignAttempt): IdleHintMove | und
       return missing > 0 ? sum + Math.min(missing, result.state.goals[index].collected - goal.collected) / missing : sum;
     }, 0);
     const clears = result.events.filter(event => event.type === 'clear');
-    // The first clear can explain the swipe on the current grid. Later cascades
-    // still count toward move ranking, but their matches are not visible yet.
-    const objectivePieces = new Set(clears[0]?.removed.filter(piece => unfinished.some(goal =>
-      goal.kind === 'stars' ? piece.starred : goal.kind !== 'points' && goal.color === piece.color)).map(piece => piece.id));
+    // The first scored groups identify the match visible before the blast and cascades.
+    const first = clears[0];
+    const matched = new Set(first?.score?.groups.flatMap(group => group.ids));
     const anchors = anchorsFor(board, shift);
+    const direct = anchors.filter(anchor => matched.has(anchor.piece));
+    // Equivalent signs reach the same settled board, but different baubles can
+    // stay in bounds during the drag. This also applies to an exact half-shift.
+    const alternate = authored ? [] : anchorsFor(board, { ...shift, offset: shift.offset - Math.sign(shift.offset) * SIZE });
+    const allDirect = [...direct, ...alternate.filter(anchor => matched.has(anchor.piece))];
     const cueAnchor = authored ? anchors.find(anchor => anchor.source === cue.source) : undefined;
-    const isObjective = (anchor: IdleHintMove) => objectivePieces.has(anchor.piece);
-    const objectiveAnchor = (cueAnchor && isObjective(cueAnchor) ? cueAnchor : anchors.find(isObjective))
-      // The opposite swipe reaches the same board and can keep a wrapping objective bauble in bounds.
-      ?? (objectivePieces.size && !authored
-        ? anchorsFor(board, { ...shift, offset: shift.offset - Math.sign(shift.offset) * SIZE }).find(isObjective)
-        : undefined);
+    const isObjective = (anchor: IdleHintMove) => {
+      const piece = board.pieces[anchor.piece];
+      return unfinished.some(goal => goal.kind === 'stars' ? piece.starred : goal.kind !== 'points' && goal.color === piece.color);
+    };
+    const firedOrigins = new Set(first?.boosterBlasts?.map(({ origin }) => origin.row * SIZE + origin.column));
+    const fires = (anchor: IdleHintMove) => firedOrigins.has(anchor.destination);
+    const objectiveAnchor = cueAnchor && matched.has(cueAnchor.piece) && isObjective(cueAnchor)
+      ? cueAnchor : allDirect.find(anchor => fires(anchor) && isObjective(anchor)) ?? allDirect.find(isObjective);
+    const firingAnchor = allDirect.find(fires);
+    const directFallback = Math.abs(shift.offset) * 2 === SIZE ? allDirect[0] : direct[0];
+    const anchor = objectiveAnchor ?? cueAnchor ?? firingAnchor ?? directFallback ?? anchors[0];
     const thaws = clears.some(event => event.removed.some(piece => piece.locked));
     const teaches = authored && clears.some(event => event.boosterBlasts?.length || event.added.some(piece => piece.booster));
-    return [{ shift, anchors, objectiveAnchor, cueAnchor, progress,
+    return [{ anchor, objectiveAnchor, progress,
       outcome: result.state.outcome.status, authored: !!authored, lesson: !!authored && (thaws || teaches),
       progressingCue: !!authored && progress > 0 && result.state.outcome.status !== 'retry', thaws }];
   });
   const outcomeRank = { won: 2, playing: 1, retry: 0 } as const;
-  const dragLength = (candidate: (typeof candidates)[number]) => Math.abs((candidate.objectiveAnchor?.shift ?? candidate.shift).offset);
   // Preserve a viable teaching swipe that advances a goal, even if another swipe could win now.
   const best = candidates.sort((a, b) => Number(b.progressingCue) - Number(a.progressingCue)
     || outcomeRank[b.outcome] - outcomeRank[a.outcome]
     || Number(b.progress > 0) - Number(a.progress > 0) || Number(!!b.objectiveAnchor) - Number(!!a.objectiveAnchor)
     || b.progress - a.progress || Number(b.lesson) - Number(a.lesson)
     || Number(b.authored) - Number(a.authored) || Number(b.thaws) - Number(a.thaws)
-    || dragLength(a) - dragLength(b))[0];
-  if (!best) return;
-
-  if (best.objectiveAnchor || best.cueAnchor) return best.objectiveAnchor ?? best.cueAnchor;
-  const matches = new Set(findMatches(shiftBoard(board, best.shift)));
-  return best.anchors.find(item => matches.has(item.piece)) ?? best.anchors[0];
+    || Math.abs(a.anchor.shift.offset) - Math.abs(b.anchor.shift.offset))[0];
+  return best?.anchor;
 }

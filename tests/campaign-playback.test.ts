@@ -208,6 +208,58 @@ test('the reported Level 2 hint starts on the blue bauble that makes the column 
   expect(result).toMatchObject({ accepted: true, state: { goals: [{ color: 'blue', collected: 9 }] } });
 });
 
+function bellBoard(axis: Shift['axis'], replacements: Readonly<Record<number, string>> = {}, bells = [20, 31]) {
+  const opening = createCampaignAttempt(40);
+  const colors = { P: 'purple', R: 'red', C: 'cyan', G: 'green', K: 'pink', B: 'blue', O: 'orange', Y: 'yellow' } as const;
+  const rows = ['PRCGGP', 'RCRKBO', 'KYOYKY', 'BOGCPC', 'PYCORC', 'YGRYBO'];
+  const cell = (index: number) => axis === 'column' ? index : index % SIZE * SIZE + Math.floor(index / SIZE);
+  const pieces = Object.fromEntries(opening.board.cells.map((id, index) => {
+    const original = cell(index);
+    return [id!, { ...opening.board.pieces[id!], color: replacements[original] ?? colors[rows[Math.floor(original / SIZE)][original % SIZE] as keyof typeof colors],
+      ...(bells.includes(original) ? { booster: 'bomb' as const } : {}) }];
+  }));
+  return { ...opening, board: { ...opening.board, pieces }, goals: [{ kind: 'points' as const, target: 100000, collected: 0 }] };
+}
+
+test.each(['column', 'row'] as const)('the reported Bell hint starts on the firing Bell for a %s half-shift', axis => {
+  const state = bellBoard(axis);
+  const cell = (index: number) => axis === 'column' ? index : index % SIZE * SIZE + Math.floor(index / SIZE);
+  const piece = state.board.cells[cell(20)]!;
+  const source = cell(20), destination = cell(2);
+  const shift = { axis, index: 2, offset: -3 };
+  const opposite = { ...shift, offset: 3 };
+  const turn = attemptCampaignShift(state, shift);
+  const firstClear = turn.events.find(event => event.type === 'clear')!;
+  expect(attemptCampaignShift(state, opposite).state).toEqual(turn.state);
+  expect(firstClear.score?.groups[0].ids).toContain(piece);
+  expect(firstClear.boosterBlasts).toMatchObject([{ kind: 'bomb', origin: { row: Math.floor(destination / SIZE), column: destination % SIZE } }]);
+  const collateral = state.board.cells[cell(26)];
+  expect(firstClear.removed.map(item => item.id)).toContain(collateral);
+  expect(firstClear.score?.groups.flatMap(group => group.ids)).not.toContain(collateral);
+  expect(selectCampaignHint(state)).toEqual({ shift, source, destination, piece });
+});
+
+test('a points hint uses the opposite half-shift to start on an ordinary direct match', () => {
+  const state = bellBoard('column', { 6: 'yellow' }, []);
+  const shift = { axis: 'column', index: 2, offset: -3 } as const;
+  const firstClear = attemptCampaignShift(state, shift).events.find(event => event.type === 'clear')!;
+  expect(firstClear.boosterBlasts).toBeUndefined();
+  expect(firstClear.score?.groups[0].ids).toEqual(['p20', 'p3', 'p4']);
+  expect(selectCampaignHint(state)).toEqual({ shift, source: 20, destination: 2, piece: 'p20' });
+});
+
+test('a directly matched unfinished color anchors the hint before an unrelated firing Bell', () => {
+  const opening = bellBoard('column', { 2: 'orange', 9: 'cyan', 10: 'cyan' });
+  const state = { ...opening, goals: [{ color: 'cyan' as const, target: 4, collected: 0 }, { color: 'red' as const, target: 99, collected: 0 }] };
+  const shift = { axis: 'column', index: 2, offset: -3 } as const;
+  const turn = attemptCampaignShift(state, shift);
+  const firstClear = turn.events.find(event => event.type === 'clear')!;
+  expect(firstClear.boosterBlasts).toMatchObject([{ kind: 'bomb', origin: { row: 0, column: 2 } }]);
+  expect(firstClear.score?.groups[1].ids).toContain('p26');
+  expect(turn.state.goals.map(goal => goal.collected)).toEqual([4, 1]);
+  expect(selectCampaignHint(state)).toEqual({ shift, source: 26, destination: 8, piece: 'p26' });
+});
+
 test('a wrap-equivalent hint keeps the objective bauble and both ends of the swipe on the board', () => {
   const first = attemptCampaignShift(createCampaignAttempt(1), { axis: 'row', index: 2, offset: 1 });
   if (!first.accepted) throw new Error('Invalid Level 1 setup');
