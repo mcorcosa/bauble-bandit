@@ -1,7 +1,10 @@
 import { expect, test } from 'vitest';
-import { createCampaignAttempt, SIZE } from '../src/domain';
+import { attemptCampaignShift, createCampaignAttempt, legalMoves, SIZE, type Shift } from '../src/domain';
+import { campaignOpeningCue, LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
+import { placeRandomBooster } from '../src/domain/boosters';
+import { completedCampaignLesson, completesCampaignLesson } from '../src/application/CampaignLessonProgress';
 import { selectCampaignHint } from '../src/application/CampaignHint';
-import { BANDIT_CAMPAIGN_LAYOUT, campaignLayout, fitViewport } from '../src/presentation/BaubleBanditLayout';
+import { BANDIT_CAMPAIGN_LAYOUT, campaignLayout, fitViewport, LANDSCAPE_CAMPAIGN } from '../src/presentation/BaubleBanditLayout';
 import { BAUBLE_PERSPECTIVE } from '../src/presentation/BaubleBoardPerspective';
 import { campaignLesson, hasCampaignLesson } from '../src/presentation/CampaignLesson';
 import { BOARD_CELL } from '../src/presentation/layout';
@@ -12,9 +15,9 @@ test.each([[821, 462], [907, 510], [1216, 684], [800, 450], [390, 844], [320, 56
       const profile = campaignLayout(width, height, guided);
       const { x, y, scale } = fitViewport(width, height, profile.screen);
       const { board } = BANDIT_CAMPAIGN_LAYOUT;
-      const boardLeft = board.x + profile.boardX;
-      const boardTop = board.y + profile.boardY;
-      const boardScale = board.width / (SIZE * BOARD_CELL);
+      const boardLeft = board.x * profile.boardScale + profile.boardX;
+      const boardTop = board.y * profile.boardScale + profile.boardY;
+      const boardScale = board.width / (SIZE * BOARD_CELL) * profile.boardScale;
       expect(profile.landscape).toBe(width > height);
       const points = new Set<string>();
       for (let row = 0; row < SIZE; row++) {
@@ -34,21 +37,33 @@ test.each([[821, 462], [907, 510], [1216, 684], [800, 450], [390, 844], [320, 56
       expect(points.size).toBe(36);
       if (profile.landscape) {
         const bottomEdge = BAUBLE_PERSPECTIVE.project(SIZE * BOARD_CELL, SIZE * BOARD_CELL).y;
-        expect(profile.hudX + 390).toBeLessThan(boardLeft);
+        const { utility, status, lesson } = LANDSCAPE_CAMPAIGN;
+        const boardWidth = board.width * profile.boardScale;
+        expect(boardLeft + boardWidth / 2).toBeCloseTo(profile.screen.width / 2);
+        expect(lesson.x + lesson.width).toBeLessThan(boardLeft);
+        expect(status.x).toBeGreaterThan(boardLeft + boardWidth);
         expect(profile.tray.x).toBe(boardLeft);
-        expect(profile.tray.width).toBe(board.width);
+        expect(profile.tray.width).toBeCloseTo(boardWidth);
         expect(profile.tray.x + profile.tray.width).toBeLessThan(profile.screen.width);
         expect(profile.tray.y).toBeGreaterThan(boardTop + bottomEdge * boardScale);
         expect(profile.tray.y + profile.tray.height).toBeLessThan(profile.screen.height);
         expect(profile.tray.height * scale).toBeGreaterThanOrEqual(44);
-        expect(profile.utilityY + profile.hudY + 54).toBeLessThanOrEqual(profile.screen.height);
+        expect(utility.y + utility.height).toBeLessThanOrEqual(profile.screen.height);
         expect(54 * scale).toBeGreaterThanOrEqual(44);
+      } else {
+        expect(profile.walletX).toBe(profile.screen.width / 2);
+        // The caption is centered 23 px below the tray target center. Leave
+        // at least 8 px between its text bounds and the wallet's coin bounds.
+        const captionBottom = profile.tray.y + profile.tray.height / 2 + 23 + 10;
+        expect(profile.walletY - 13.5 - captionBottom).toBeGreaterThanOrEqual(8);
+        expect(profile.walletY + 13.5).toBeLessThan(profile.screen.height);
+        expect(profile.tray.height * scale).toBeGreaterThanOrEqual(44);
       }
       if (guided) {
         const { y: lessonTop, height: lessonHeight } = profile.lesson;
         if (profile.landscape) {
-          expect(profile.hudX + profile.lesson.x + profile.lesson.width).toBeLessThan(boardLeft);
-          expect(lessonTop + lessonHeight).toBeLessThan(profile.utilityY);
+          expect(profile.lesson.x + profile.lesson.width).toBeLessThan(boardLeft);
+          expect(lessonTop + lessonHeight).toBeLessThan(LANDSCAPE_CAMPAIGN.utility.y);
         } else {
           expect(lessonTop).toBeGreaterThan(boardTop + board.height - 3);
           expect(lessonTop + lessonHeight).toBeLessThan(profile.tray.y);
@@ -57,6 +72,18 @@ test.each([[821, 462], [907, 510], [1216, 684], [800, 450], [390, 844], [320, 56
     }
   },
 );
+
+test.each([
+  [821, 462, [224.03, 15.57, 372.93, 396.65, 50.69]],
+  [907, 510, [247.5, 17, 412, 438, 56]],
+] as const)('option E stays fixed after lesson dismissal at %sx%s', (width, height, approved) => {
+  const profile = campaignLayout(width, height, true);
+  expect(campaignLayout(width, height, false)).toBe(profile);
+  const { x, y, scale } = fitViewport(width, height, profile.screen);
+  const { board, tray } = LANDSCAPE_CAMPAIGN;
+  expect([board.x * scale + x, board.y * scale + y, board.width * scale, tray.y * scale + y, tray.height * scale]
+    .map(value => Number(value.toFixed(2)))).toEqual(approved);
+});
 
 test('opening copy uses the real color goals, and follows whichever hint the board displays', () => {
   const first = createCampaignAttempt(1);
@@ -90,4 +117,84 @@ test('booster lessons describe the current unlock rules and stay out of pre-boos
   });
   expect(hasCampaignLesson(createCampaignAttempt(3, 1))).toBe(false);
   expect(hasCampaignLesson(createCampaignAttempt(4))).toBe(false);
+});
+
+test.each([1, 2] as const)('Level %i completes on a saved matching slide, including legacy resume', level => {
+  for (const revision of [undefined, LEGACY_CAMPAIGN_REVISION] as const) {
+    const opening = createCampaignAttempt(level, revision);
+    const shift = selectCampaignHint(opening)!.shift;
+    const rejected = attemptCampaignShift(opening, { ...shift, offset: 0 });
+    expect(completesCampaignLesson(rejected)).toBe(false);
+    const history = revision === LEGACY_CAMPAIGN_REVISION ? {} : { shifts: [] as Shift[] };
+    expect(completedCampaignLesson({ id: 1, state: opening, ...history })).toBe(false);
+
+    const match = attemptCampaignShift(opening, shift);
+    expect(completesCampaignLesson(match)).toBe(true);
+    expect(completedCampaignLesson({ id: 1, state: match.state,
+      ...(history.shifts ? { shifts: [shift] } : {}) })).toBe(true);
+  }
+});
+
+test.each([[3, 'bomb'], [6, 'crossburst'], [8, 'color-sweep']] as const)(
+  'Level %i completes on crafting or directly matching its %s',
+  (level, kind) => {
+    const opening = createCampaignAttempt(level);
+    const craft = campaignOpeningCue(opening)!.shift;
+    const crafted = attemptCampaignShift(opening, craft);
+    expect(crafted.events.some(event => event.added.some(piece => piece.booster === kind))).toBe(true);
+    expect(completesCampaignLesson(crafted)).toBe(true);
+    expect(completedCampaignLesson({ id: 1, state: crafted.state, shifts: [craft] })).toBe(true);
+
+    const fire = campaignOpeningCue(crafted.state)!.shift;
+    const fired = attemptCampaignShift(crafted.state, fire);
+    expect(fired.events.some(event => event.boosterBlasts?.some(blast => blast.kind === kind))).toBe(true);
+    expect(completesCampaignLesson(fired)).toBe(true);
+  },
+);
+
+test('a placement and an unrelated match leave the lesson available until the placed booster is matched', () => {
+  const opening = createCampaignAttempt(3);
+  const ordinary = legalMoves(opening.board).find(shift => {
+    const move = attemptCampaignShift(opening, shift);
+    return move.accepted && !move.events.some(event => event.added.some(piece => piece.booster));
+  })!;
+  const matched = attemptCampaignShift(opening, ordinary);
+  expect(matched.accepted).toBe(true);
+  expect(completesCampaignLesson(matched)).toBe(false);
+  expect(completedCampaignLesson({ id: 1, state: matched.state, shifts: [ordinary] })).toBe(false);
+
+  const id = 1;
+  const placed = placeRandomBooster(opening.board, 'bomb', opening.rng, id, 0)!;
+  const placedState = { ...opening, board: placed.board };
+  const placements = [{ afterTurn: 0, kind: 'bomb', id: placed.id }] as const;
+  expect(completedCampaignLesson({ id, state: placedState, shifts: [], placements })).toBe(false);
+  const activated = legalMoves(placed.board).find(shift => {
+    const move = attemptCampaignShift(placedState, shift);
+    return move.events.some(event => event.boosterBlasts?.some(blast => blast.kind === 'bomb')) &&
+      !move.events.some(event => event.added.some(piece => piece.booster === 'bomb'));
+  })!;
+  const fired = attemptCampaignShift(placedState, activated);
+  expect(completesCampaignLesson(fired)).toBe(true);
+  expect(completedCampaignLesson({ id, state: fired.state, shifts: [activated], placements })).toBe(true);
+});
+
+test('Level 9 keeps its lesson through setup moves and completes on the authored chain', () => {
+  let state = createCampaignAttempt(9);
+  const shifts: Shift[] = [];
+  for (let cue = campaignOpeningCue(state); cue; cue = campaignOpeningCue(state)) {
+    const { shift } = cue;
+    const turn = attemptCampaignShift(state, shift);
+    expect(turn.accepted).toBe(true);
+    shifts.push(shift);
+    state = turn.state;
+    const chained = shifts.length === 3;
+    expect(completesCampaignLesson(turn)).toBe(chained);
+    expect(completedCampaignLesson({ id: 1, state, shifts })).toBe(chained);
+  }
+  expect(shifts).toEqual([
+    { axis: 'column', index: 2, offset: 1 },
+    { axis: 'row', index: 2, offset: -1 },
+    { axis: 'row', index: 3, offset: -1 },
+  ]);
+  expect(completedCampaignLesson({ id: 1, state, shifts })).toBe(true);
 });

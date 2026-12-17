@@ -36,7 +36,7 @@ import { companionDance, COMPANION_DANCE_MS } from './CompanionMotion';
 import { loadBaubleBanditArt } from './BaubleBanditArt';
 import { BaubleBanditHud, BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_CAMPAIGN_LAYOUT, BANDIT_CREAM, BANDIT_INK, BANDIT_LAYOUT, BANDIT_PAPER, BANDIT_TEAL,
-  campaignLayout, fitViewport, type CampaignLayout } from './BaubleBanditLayout';
+  campaignLayout, fitViewport, LANDSCAPE_CAMPAIGN, type CampaignLayout } from './BaubleBanditLayout';
 
 import { BaubleCampaignHud } from './BaubleCampaignHud';
 import { boosterTrayCenter, campaignBoosterTray, campaignCoinMeter, campaignTopControls, loadTrayArt } from './BaubleBoosterTray';
@@ -293,8 +293,8 @@ export class PixiShell implements Shell, CampaignShell {
     if (profile) this.reflowCampaign?.(profile);
     const evergreen = this.content.getChildByLabel('campaign-paper-frame', true);
     if (evergreen instanceof CampaignEvergreen && scale > 0) {
-      evergreen.fitViewport(width / scale, height / scale, (width / 2 - x) / scale - (profile?.hudX ?? 0),
-        (height / 2 - y) / scale - (profile?.hudY ?? 0));
+      evergreen.setLandscape(!!profile?.landscape);
+      evergreen.fitViewport(width / scale, height / scale, (width / 2 - x) / scale, (height / 2 - y) / scale);
     }
     if (this.adRecoveryView && !this.adRecoveryView.destroyed) {
       const panel = landscape && this.bandit ? closeup(243, 249, 1.25) : portrait;
@@ -348,12 +348,15 @@ export class PixiShell implements Shell, CampaignShell {
 
   private positionAchievementEntry(profile: CampaignLayout | undefined): void {
     if (!this.campaignOverlay || this.campaignOverlayModal) return;
-    const result = profile?.landscape && this.content.getChildByLabel('campaign-result', true);
     const scale = this.content.scale.x;
-    const x = result ? -9 : profile?.hudX ?? 0;
-    const y = result ? -82 : profile?.hudY ?? 0;
     this.campaignOverlay.scale.set(scale);
-    this.campaignOverlay.position.set(this.content.x + x * scale, this.content.y + y * scale);
+    this.campaignOverlay.position.copyFrom(this.content.position);
+    if (this.achievementMenuActionY !== undefined) return;
+    const button = this.campaignOverlay.getChildByLabel('control:Achievements');
+    const toast = this.campaignOverlay.getChildByLabel('achievement-toast');
+    const { achievements } = LANDSCAPE_CAMPAIGN;
+    button?.position.set(profile?.landscape ? achievements.x : 27, profile?.landscape ? achievements.y : 112);
+    toast?.position.set(profile?.landscape ? LANDSCAPE_CAMPAIGN.wallet.x - 28 : 186, profile?.landscape ? 450 : 114);
   }
   private panel(parent: Container, bounds: LayoutRect): void {
     if (this.bandit) {
@@ -557,9 +560,10 @@ export class PixiShell implements Shell, CampaignShell {
     const portraits = this.campaignResultPortraits ??= loadCampaignResultPortraits();
     if (this.campaignLayer === undefined) this.campaignLayer = this.createCampaignLayer?.() ?? null;
     const baked = this.campaignLayer && 'root' in this.campaignLayer;
-    const evergreen = baked && this.createCampaignEvergreen ? this.content.addChild(this.createCampaignEvergreen()) : undefined;
+    if (baked && this.createCampaignEvergreen) this.content.addChild(this.createCampaignEvergreen());
     const boardPlane = this.content.addChild(new Container({ label: 'campaign-board-plane', eventMode: 'static' }));
     boardPlane.position.set(profile.boardX, profile.boardY);
+    boardPlane.scale.set(profile.boardScale);
     const equipped = CAT_WARDROBE_ENABLED
       ? view.equipped ?? (view.bowTieEquipped ? { neck: 'red-bow-tie' as const } : {}) : undefined;
     const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, !!(baked && this.createCampaignEvergreen), equipped);
@@ -572,10 +576,11 @@ export class PixiShell implements Shell, CampaignShell {
     };
     const footer = new Container({ label: 'campaign-controls' });
     this.content.addChild(hud.root);
-    hud.root.position.set(profile.hudX, profile.hudY);
     this.content.setChildIndex(boardPlane, this.content.children.length - 1);
     const lesson = guided ? new CampaignLesson(playback.state.level <= 2) : undefined;
     if (lesson) this.content.addChild(lesson.root);
+    lesson?.layout(profile.lesson, profile.landscape);
+    hud.layout(profile.landscape, guided && !view.lessonComplete?.());
     const boardAudio = new CampaignBoardAudio(playback, this.sound, () => !footer.destroyed, event => {
       if (event.cascade === 2) hud.gestures?.react('clamp');
     }, view.arrivingPlacement?.id);
@@ -584,8 +589,8 @@ export class PixiShell implements Shell, CampaignShell {
     const arrivals = this.campaignLayer && 'root' in this.campaignLayer
       ? new BoosterArrivalFx(this.campaignLayer, view.arrivingPlacement, canPresentArrival,
         column => hud.gestures?.react('pounce', column), (id, kind, current) => boardAudio.land(id, kind, current), kind => {
-          const origin = boosterTrayCenter(kind, profile.tray);
-          return { x: origin.x - profile.boardX, y: origin.y - profile.boardY };
+          const origin = boosterTrayCenter(kind, profile.tray, profile.landscape);
+          return { x: (origin.x - profile.boardX) / profile.boardScale, y: (origin.y - profile.boardY) / profile.boardScale };
         }) : undefined;
     const feedback = baked ? new CollectionFeedback(hud.checklistSlots, this.reducedMotion) : undefined;
     const intro = view.revealObjectives && !guided && !profile.landscape && !(this.motionPreference?.matches ?? this.reducedMotion)
@@ -639,11 +644,16 @@ export class PixiShell implements Shell, CampaignShell {
         hud.update(displayed, projection);
       }
       hud.advanceMovePulse(deltaMS, reduced || playback.state.outcome.status !== 'playing');
-      feedback?.draw(board, reduced, this.textResolution);
+      feedback?.draw(board, reduced, this.textResolution, profile.landscape ? LANDSCAPE_CAMPAIGN.board : undefined);
       hud.showOutOfMoves(playback.outOfMovesAge, reduced);
       hud.showTreeWin(feedback?.winAge, playback.state.level, reduced);
       const resultReady = playback.state.outcome.status !== 'playing' && !playback.replaying;
-      if (lesson?.root.visible) lesson.update(playback.state, hint?.shift);
+      if (lesson) {
+        lesson.root.visible = !resultReady && !view.lessonComplete?.() && !controls.error &&
+          (profile.landscape || !controls.notice);
+        if (lesson.root.visible) lesson.update(playback.state, hint?.shift);
+      }
+      hud.layout(profile.landscape, !!lesson?.root.visible);
       if ((!resultReady || result) && lastAttempt === playback.state && (result || lastProjection === projection)
         && lastProfile === profile
         && lastControls?.busy === controls.busy && lastControls.error === controls.error
@@ -663,7 +673,6 @@ export class PixiShell implements Shell, CampaignShell {
           result = new BaubleCampaignResult(lastAttempt, controls.clearReward, reduced, this.textResolution,
             portraits[resultCatTake(lastAttempt)], equipped);
           fitResult();
-          if (lesson) lesson.root.visible = false;
           result.mount(footer, reduced, won ? feedback?.takeWinRibbon() : undefined);
           this.positionAchievementEntry(profile);
           const accessibility = this.app.renderer.accessibility;
@@ -675,10 +684,6 @@ export class PixiShell implements Shell, CampaignShell {
         result.setActions(controls, view, (label, run, bounds, parent, secondary) =>
           this.button(label, bounds.y, run, bounds, parent, undefined, false, secondary));
       } else {
-        if (lesson) {
-          lesson.root.visible = !controls.error && (profile.landscape || !controls.notice);
-          if (lesson.root.visible) lesson.update(playback.state, hint?.shift);
-        }
         this.campaignFooter(footer, view, controls, profile, guided, profile.landscape ? undefined : projection);
       }
     }, this.art, new MatchScores(this.art?.skin, undefined, true, !!arrivals), BANDIT_CAMPAIGN_LAYOUT.board,
@@ -691,10 +696,9 @@ export class PixiShell implements Shell, CampaignShell {
       profile = next;
       if (profile.landscape) finishIntro();
       boardPlane.position.set(profile.boardX, profile.boardY);
-      evergreen?.position.set(profile.hudX, profile.hudY);
-      hud.root.position.set(profile.hudX, profile.hudY);
-      const { lesson: box } = profile;
-      lesson?.layout({ ...box, x: box.x + profile.hudX, y: box.y + profile.hudY });
+      boardPlane.scale.set(profile.boardScale);
+      hud.layout(profile.landscape, !!lesson?.root.visible);
+      lesson?.layout(profile.lesson, profile.landscape);
       fitResult();
       this.playView?.refreshLayout();
     };
@@ -704,29 +708,37 @@ export class PixiShell implements Shell, CampaignShell {
   private campaignFooter(footer: Container, view: CampaignBoardView, controls: CampaignBoardControls, profile: CampaignLayout,
     guided: boolean, projection?: BoardProjection): void {
     for (const child of footer.removeChildren()) child.destroy({ children: true });
-    const sidebar = footer.addChild(new Container());
-    sidebar.position.set(profile.hudX, profile.hudY);
-    const statusY = profile.landscape ? 228 : BANDIT_CAMPAIGN_LAYOUT.statusY;
-    const controlsY = profile.landscape ? 281 : BANDIT_CAMPAIGN_LAYOUT.controlsY + (guided ? 22 : 0);
+    const sidebar = footer;
+    const { notice } = LANDSCAPE_CAMPAIGN;
+    const statusY = profile.landscape ? notice.y : BANDIT_CAMPAIGN_LAYOUT.statusY;
+    const controlsY = profile.landscape ? notice.y + notice.height + 5 : BANDIT_CAMPAIGN_LAYOUT.controlsY + (guided ? 22 : 0);
     const status = (message: string) => {
       const text = this.label(message, statusY, BANDIT_INK, 16, sidebar);
+      if (profile.landscape) {
+        text.x = notice.x + notice.width / 2;
+        text.style.wordWrapWidth = notice.width;
+      }
       if (projection) text.style.wordWrapWidth = campaignUiX(projection, 366, statusY) - campaignUiX(projection, 24, statusY);
     };
     const action = (label: string, x: number, width: number, run: () => void, secondary = false) =>
       this.button(label, controlsY, run, { x, y: controlsY, width, height: 48 }, sidebar, undefined, false, secondary, projection);
     if (controls.error) {
       status(controls.error);
-      action('Retry save', 35, 320, view.retrySave);
+      action('Retry save', profile.landscape ? notice.x : 35, profile.landscape ? notice.width : 320, view.retrySave);
     } else {
       const message = controls.busy ? (view.playback.replaying ? undefined : 'Saving campaign…') : controls.notice;
-      const cueY = profile.landscape ? 428 : guided ? 622 : BANDIT_CAMPAIGN_LAYOUT.cueY;
-      const cueX = profile.landscape ? 205 : 195;
+      const cueY = profile.landscape ? notice.y + notice.height / 2 : guided ? 622 : BANDIT_CAMPAIGN_LAYOUT.cueY;
+      const cueX = profile.landscape ? notice.x + notice.width / 2 : 195;
       if (typeof message === 'object') {
         const { shortfall, item } = message;
         const cue = this.label(`${coinAmount(shortfall)} more needed for ${item}.`, cueY, BANDIT_INK, 16, footer);
         cue.anchor.y = .5;
         cue.style.wordWrap = false;
         cue.x = cueX + 10;
+        if (profile.landscape && cue.width > notice.width - 26) {
+          cue.style.wordWrap = true;
+          cue.style.wordWrapWidth = notice.width - 26;
+        }
         const coin = footer.addChild(walletCoin());
         coin.position.set(cue.x - cue.width / 2 - 12, cue.y);
         describeAmount(cue, `Short by ${spokenCoins(shortfall)} for ${item}.`);
@@ -736,7 +748,10 @@ export class PixiShell implements Shell, CampaignShell {
         cue.anchor.y = .5;
         cue.style.wordWrap = false;
         cue.style.lineHeight = 16;
-        if (cue.width > 366) cue.scale.set(366 / cue.width);
+        if (profile.landscape) {
+          cue.style.wordWrap = true;
+          cue.style.wordWrapWidth = notice.width;
+        } else if (cue.width > 366) cue.scale.set(366 / cue.width);
       }
       const meter = campaignCoinMeter(sidebar, controls.coinBalance, this.textResolution, profile.walletX, profile.walletY);
       meter.visible = this.content.interactiveChildren !== false;
@@ -750,7 +765,7 @@ export class PixiShell implements Shell, CampaignShell {
           this.playView?.cancelInput();
           view.wardrobe();
         },
-      } : undefined, profile.utilityY, profile.landscape);
+      } : undefined, profile.landscape);
       campaignBoosterTray(footer, view, controls, this.trayArt ?? this.campaignBoosterTextures, this.textResolution,
         profile.tray, profile.landscape);
     }

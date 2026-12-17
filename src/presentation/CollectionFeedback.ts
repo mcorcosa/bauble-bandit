@@ -7,7 +7,7 @@ import { CAMPAIGN_WIN_HOLD_MS, winExitOpacity } from './campaignWinTiming';
 import { CampaignWinRibbon } from './CampaignWinRibbon';
 import { BAUBLE_PERSPECTIVE } from './BaubleBoardPerspective';
 import { breaksBaubleShell, SHELL_SPARK_MS } from './baubleBreakTiming';
-import { BOARD_CELL, GAME_LAYOUT } from './layout';
+import { BOARD_CELL, GAME_LAYOUT, type LayoutRect } from './layout';
 import { CollectibleStarArt } from './CollectibleStarArt';
 
 const BURST_CAP = 216;
@@ -263,7 +263,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     this.beginCelebration();
   }
 
-  draw(board?: Container, reduced = this.reduced, resolution = 1): void {
+  draw(board?: Container, reduced = this.reduced, resolution = 1, landscapeBoard?: LayoutRect): void {
     if (board && !this.boardFx.parent) {
       board.addChild(this.boardClip, this.boardFx);
       this.boardFx.mask = this.boardClip;
@@ -294,7 +294,13 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       this.hudFx.addChild(this.ribbon);
     }
     if (this.ribbon) {
-      if (age !== undefined) this.ribbon.update(age, reduced);
+      if (age !== undefined) {
+        this.ribbon.update(age, reduced);
+        if (landscapeBoard) {
+          this.ribbon.position.set(landscapeBoard.x + landscapeBoard.width / 2,
+            landscapeBoard.y + (reduced ? 52 : landscapeBoard.height / 2));
+        }
+      }
       board.alpha = age === undefined ? 1 : 1 - .34 * this.ribbon.alpha * winExitOpacity(age);
     }
     for (const mote of this.flights) {

@@ -4,6 +4,7 @@ import { CAMPAIGN_BOOSTERS, type BoosterKind } from '../domain/boosters';
 import type { CampaignStore } from '../platform/CampaignSave';
 import { WARDROBE_UNLOCK_LEVEL, type CampaignAchievementBookEntry, type CampaignProgress } from './CampaignProgress';
 import { CampaignPlayback } from './CampaignPlayback';
+import { campaignLessonInstruction, completedCampaignLesson, completesCampaignLesson } from './CampaignLessonProgress';
 import { CampaignSession, type CampaignAction, type CampaignSaveObserver } from './CampaignSession';
 import type { WardrobeLoadout } from './CampaignWardrobeCatalog';
 import { CAT_WARDROBE_ENABLED } from './campaignFeatures';
@@ -23,6 +24,7 @@ export interface CampaignBoardControls {
 
 export interface CampaignBoardView {
   readonly playback: CampaignPlayback;
+  readonly lessonComplete?: () => boolean;
   readonly revealObjectives?: boolean;
   readonly arrivingPlacement?: { readonly id: string; readonly kind: BoosterKind };
   readonly bowTieEquipped: boolean;
@@ -69,6 +71,7 @@ type WardrobeReturn = 'menu' | 'board' | 'pause';
 export class CampaignBoot {
   private session?: CampaignSession;
   private playback?: CampaignPlayback;
+  private lessonComplete = false;
   private progress?: CampaignProgress;
   private clearReward?: CampaignBoardControls['clearReward'];
   private screen: CampaignScreen = 'startup';
@@ -77,7 +80,7 @@ export class CampaignBoot {
   private pending?: { readonly command: Command; readonly error: string };
   private notice?: string;
   private boardGeneration = 0;
-  private boosterFeedback?: { message: NonNullable<CampaignBoardControls['notice']>; until: number };
+  private boardFeedback?: { message: NonNullable<CampaignBoardControls['notice']>; until: number };
   private achievementView?: CampaignAchievementView;
   private wardrobeSavePending = false;
   private wardrobeReturnTo: WardrobeReturn = 'menu';
@@ -118,7 +121,7 @@ export class CampaignBoot {
 
   private async showResume(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement'> = {},
     paused = false): Promise<void> {
-    this.boosterFeedback = undefined;
+    this.boardFeedback = undefined;
     const session = this.session!;
     const { resume, progress } = session.snapshot;
     this.progress = progress;
@@ -148,6 +151,12 @@ export class CampaignBoot {
         cues.arrivingPlacement ? this.playback?.hintElapsed : undefined,
       );
       this.playback = playback;
+      this.lessonComplete = completedCampaignLesson(resume.attempt);
+      if (this.notice && !this.lessonComplete && campaignLessonInstruction(playback.state)) {
+        // The portrait notice shares the instruction's space. Give it back after the cue.
+        this.flashBoardFeedback(this.notice);
+        this.notice = undefined;
+      }
       if (paused && playback.state.outcome.status === 'playing') this.showPause();
       else this.showBoard(cues);
     }
@@ -163,13 +172,14 @@ export class CampaignBoot {
     const canAct = () => generation === this.boardGeneration && this.playback === playback && this.canAct('board');
     this.shell.campaignBoard({
       playback,
+      lessonComplete: () => this.lessonComplete,
       ...cues,
       bowTieEquipped: CAT_WARDROBE_ENABLED && this.progress!.wardrobe.bowTieEquipped,
       equipped: CAT_WARDROBE_ENABLED ? this.progress!.wardrobe.equipped : undefined,
       controls: () => ({
         busy: this.busy || playback.replaying,
         error: this.pending?.error,
-        notice: this.boosterFeedback && Date.now() < this.boosterFeedback.until ? this.boosterFeedback.message : this.notice,
+        notice: this.boardFeedback && Date.now() < this.boardFeedback.until ? this.boardFeedback.message : this.notice,
         unlocked: !playback.replaying && this.progress!.unlocks.mainMenu,
         wardrobeAvailable: CAT_WARDROBE_ENABLED && !playback.replaying && this.progress!.unlocks.catWardrobe,
         wardrobeNew: CAT_WARDROBE_ENABLED && this.progress!.wardrobe.unseen.length > 0,
@@ -385,8 +395,8 @@ export class CampaignBoot {
     }
   }
 
-  private flashBoosterFeedback(message: NonNullable<CampaignBoardControls['notice']>): void {
-    this.boosterFeedback = { message, until: Date.now() + 2500 };
+  private flashBoardFeedback(message: NonNullable<CampaignBoardControls['notice']>): void {
+    this.boardFeedback = { message, until: Date.now() + 2500 };
   }
 
   private async retrySave(): Promise<void> {
@@ -399,7 +409,7 @@ export class CampaignBoot {
     if (this.busy || this.playback?.replaying || (this.pending && !retry)) return;
     this.busy = true;
     this.notice = undefined;
-    this.boosterFeedback = undefined;
+    this.boardFeedback = undefined;
     if (this.screen !== 'board') this.shell.loading('Saving campaign…');
     const session = this.session!;
     const unreadBefore = new Set(session.pendingAchievementIds);
@@ -429,18 +439,23 @@ export class CampaignBoot {
       for (const id of session.pendingAchievementIds) if (!unreadBefore.has(id)) this.freshAchievementIds.add(id);
     }
     if (result.status === 'rejected' && command.shift) {
-      this.notice = result.move.reason === 'locked' ? 'Frozen line. No move spent.' : undefined;
+      if (result.move.reason === 'locked') {
+        const message = 'Frozen line. No move spent.';
+        if (!this.lessonComplete && campaignLessonInstruction(result.move.state)) this.flashBoardFeedback(message);
+        else this.notice = message;
+      }
       this.playback?.reject(command.shift, result.move.reason);
     } else if (result.status === 'insufficient-coins' && command.placement) {
       const { name, cost } = CAMPAIGN_BOOSTERS[command.placement];
-      this.flashBoosterFeedback({ shortfall: cost - this.progress!.coinBalance, item: name });
+      this.flashBoardFeedback({ shortfall: cost - this.progress!.coinBalance, item: name });
     } else if (result.status === 'no-eligible-bauble') {
-      this.flashBoosterFeedback('No eligible baubles for a booster.');
+      this.flashBoardFeedback('No eligible baubles for a booster.');
     } else if (result.status === 'saved' && result.move) {
       this.progress = result.snapshot.progress;
       const { resume } = result.snapshot;
       const receipt = resume.kind === 'attempt' ? resume.attempt.clearReceipt : undefined;
       this.clearReward = receipt && { coins: receipt.coins, fresh: true };
+      this.lessonComplete ||= completesCampaignLesson(result.move);
       this.playback?.replay(result.move, command.shift);
     } else if (result.status === 'saved' && command.placement) {
       this.notice = CAMPAIGN_BOOSTERS[command.placement].name + ' placed.';

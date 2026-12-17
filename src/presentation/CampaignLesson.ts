@@ -1,15 +1,14 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { CanvasTextMetrics, Container, Graphics, Text } from 'pixi.js';
+import { campaignLessonInstruction } from '../application/CampaignLessonProgress';
 import type { CampaignAttempt, Shift } from '../domain';
 import { CAMPAIGN_BOOSTERS, BOOSTER_KINDS } from '../domain/boosters';
-import { campaignAttemptRevision, campaignBoosterCeiling } from '../domain/campaignDifficulty';
 import { BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_INK } from './BaubleBanditLayout';
+import { campaignRailPanel } from './BaubleCampaignHud';
 import type { LayoutRect } from './layout';
 
 export function hasCampaignLesson(attempt: CampaignAttempt): boolean {
-  const { level } = attempt;
-  return level <= 2 || (!!campaignBoosterCeiling(level, campaignAttemptRevision(attempt)) &&
-    (level === 9 || BOOSTER_KINDS.some(kind => CAMPAIGN_BOOSTERS[kind].level === level)));
+  return campaignLessonInstruction(attempt) !== undefined;
 }
 
 export function campaignLesson(attempt: CampaignAttempt, hint?: Shift): { title: string; detail: string } {
@@ -42,6 +41,8 @@ export class CampaignLesson {
   private readonly diagram = this.root.addChild(new Graphics());
   private readonly title = this.text('campaign-lesson-title', 19, '700');
   private readonly detail = this.text('campaign-lesson-detail', 16, '600');
+  private landscape = false;
+  private textWidth = 0;
 
   constructor(private readonly showMatch: boolean) {
     if (!showMatch) return;
@@ -60,9 +61,30 @@ export class CampaignLesson {
     } }));
   }
 
-  layout({ x, y, width, height }: LayoutRect): void {
+  layout({ x, y, width, height }: LayoutRect, landscape = false): void {
+    this.landscape = landscape;
+    this.textWidth = width - 16;
     this.root.position.set(x, y);
-    this.plate.clear().roundRect(0, 0, width, height, 16).fill(0xfff8eb).stroke({ color: 0xd4b489, width: 1 });
+    this.plate.clear();
+    this.diagram.visible = this.showMatch;
+    if (landscape) {
+      campaignRailPanel(this.plate, 0, 0, width, height, 16);
+      this.title.position.set(width / 2, this.showMatch ? 18 : 30);
+      this.detail.position.set(width / 2, this.showMatch ? 90 : 85);
+      this.diagram.position.set(width / 2, 48);
+      this.diagram.scale.set(.67);
+      this.title.style.lineHeight = this.showMatch ? 17 : 23;
+      this.detail.style.lineHeight = this.showMatch ? 17 : 22;
+      this.fitText(this.title, this.showMatch ? 15 : 19);
+      this.fitText(this.detail, this.showMatch ? 14 : 16);
+      return;
+    }
+    this.plate.roundRect(0, 0, width, height, 16).fill(0xfff8eb).stroke({ color: 0xd4b489, width: 1 });
+    this.diagram.scale.set(1);
+    this.title.style.fontSize = 19;
+    this.title.style.lineHeight = 21;
+    this.detail.style.fontSize = 16;
+    this.detail.style.lineHeight = 18;
     const center = this.showMatch ? (width + 51) / 2 : width / 2;
     this.title.position.set(center, height / 2 - 20);
     this.detail.position.set(center, height / 2 + 11);
@@ -71,7 +93,21 @@ export class CampaignLesson {
 
   update(attempt: CampaignAttempt, hint?: Shift): void {
     const { title, detail } = campaignLesson(attempt, hint);
-    if (this.title.text !== title) this.title.text = title;
-    if (this.detail.text !== detail) this.detail.text = detail;
+    const heading = this.landscape ? title.replace(' · ', ' ·\n') : title;
+    const body = this.landscape && this.showMatch ? detail.replace(' color edge', ' color\nedge') : detail;
+    if (this.title.text !== heading) {
+      this.title.text = heading;
+      if (this.landscape) this.fitText(this.title, this.showMatch ? 15 : 19);
+    }
+    if (this.detail.text !== body) {
+      this.detail.text = body;
+      if (this.landscape) this.fitText(this.detail, this.showMatch ? 14 : 16);
+    }
+  }
+
+  private fitText(text: Text, fontSize: number): void {
+    text.style.fontSize = fontSize;
+    const { width } = CanvasTextMetrics.measureText(text.text, text.style);
+    if (width > this.textWidth) text.style.fontSize = fontSize * this.textWidth / width;
   }
 }
