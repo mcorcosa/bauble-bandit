@@ -194,6 +194,45 @@ test('campaign hints use deterministic legal row and column shifts with direct s
   expect(shifts.some(shift => shift.offset < -1)).toBe(true);
 });
 
+test('the reported Level 2 hint starts on the blue bauble that makes the column match', () => {
+  const first = attemptCampaignShift(createCampaignAttempt(2), { axis: 'column', index: 2, offset: 1 });
+  if (!first.accepted) throw new Error('Invalid Level 2 setup');
+  const { state } = first;
+  expect(Array.from({ length: 6 }, (_, row) => state.board.cells.slice(row * 6, row * 6 + 6)
+    .map(id => state.board.pieces[id!].color[0].toUpperCase()).join('')))
+    .toEqual(['RGGPPO', 'BRYORR', 'YORYPB', 'OGGRGB', 'GPOBPG', 'BPRRGO']);
+  const hint = selectCampaignHint(state)!;
+  expect(hint).toEqual({ shift: { axis: 'row', index: 4, offset: 2 }, source: 27, destination: 29, piece: 'p27' });
+  const result = attemptCampaignShift(state, hint.shift);
+  expect(result.events.find(event => event.type === 'clear')?.removed).toContainEqual(state.board.pieces[hint.piece]);
+  expect(result).toMatchObject({ accepted: true, state: { goals: [{ color: 'blue', collected: 9 }] } });
+});
+
+test('a wrap-equivalent hint keeps the objective bauble and both ends of the swipe on the board', () => {
+  const first = attemptCampaignShift(createCampaignAttempt(1), { axis: 'row', index: 2, offset: 1 });
+  if (!first.accepted) throw new Error('Invalid Level 1 setup');
+  const { state } = first;
+  const hint = selectCampaignHint(state)!;
+  expect(hint).toEqual({ shift: { axis: 'row', index: 0, offset: 4 }, source: 0, destination: 4, piece: 'p0' });
+  const equivalent = { ...hint.shift, offset: -2 };
+  expect(shiftBoard(state.board, hint.shift)).toEqual(shiftBoard(state.board, equivalent));
+  const result = attemptCampaignShift(state, hint.shift);
+  expect(result.events.find(event => event.type === 'clear')?.removed).toContainEqual(state.board.pieces[hint.piece]);
+  expect(result.state.outcome.status).toBe('won');
+});
+
+test('a star goal anchors the hint on the marked bauble cleared by the shift', () => {
+  const first = attemptCampaignShift(createCampaignAttempt(35), { axis: 'column', index: 1, offset: 1 });
+  if (!first.accepted) throw new Error('Invalid Level 35 setup');
+  const { state } = first;
+  const hint = selectCampaignHint(state)!;
+  const piece = state.board.pieces[hint.piece];
+  expect(piece.starred).toBe(true);
+  const result = attemptCampaignShift(state, hint.shift);
+  expect(result.events.find(event => event.type === 'clear')?.removed).toContainEqual(piece);
+  expect(result.state.goals[0].collected).toBeGreaterThan(state.goals[0].collected);
+});
+
 test.each([15, 24, 35, 40, 45] as const)('Level %i hint advances an unfinished objective when possible', level => {
   const state = createCampaignAttempt(level);
   const hint = selectCampaignHint(state)!;
