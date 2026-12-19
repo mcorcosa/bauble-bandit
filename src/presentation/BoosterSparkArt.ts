@@ -3,6 +3,49 @@ import type { Graphics } from 'pixi.js';
 type Point = { x: number; y: number };
 export const SPARK_GOLD = 0xffb52c;
 const CREAM = 0xfff4c3;
+export const RUBY_LIGHT = 0xff647d;
+export const CROSS_LIGHT = 0xaaffd8;
+const GOLD_EDGE = 0xf8cd82;
+
+export function jewelBeam(g: Graphics, origin: Point, head: Point, scale: number): void {
+  const trace = () => g.beginPath().moveTo(origin.x, origin.y).lineTo(head.x, head.y);
+  trace().stroke({ color: 0x37ad84, alpha: .36, width: 18 * scale, cap: 'round' });
+  trace().stroke({ color: CROSS_LIGHT, alpha: .82, width: 9 * scale, cap: 'round' });
+  trace().stroke({ color: CREAM, width: 3.1 * scale, cap: 'round' });
+}
+
+/** A clipped expanding shockwave with luminous outer ruby and a narrow gilded front. */
+export function bellWave(g: Graphics, center: Point, radius: number, scale: number, alpha: number,
+  bounds: { left: number; top: number; right: number; bottom: number }): void {
+  const ring = () => {
+    g.beginPath();
+    let joined = false;
+    for (let i = 0; i <= 48; i++) {
+      const a = i * Math.PI / 24;
+      const x = center.x + Math.cos(a) * radius, y = center.y + Math.sin(a) * radius * .9;
+      const inside = x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+      if (inside) {
+        if (joined) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+      joined = inside;
+    }
+    return g;
+  };
+  ring().stroke({ color: 0xcb294f, alpha: alpha * .32, width: 15 * scale, cap: 'round' });
+  ring().stroke({ color: RUBY_LIGHT, alpha: alpha * .86, width: 7 * scale, cap: 'round' });
+  ring().stroke({ color: GOLD_EDGE, alpha, width: 2 * scale, cap: 'round' });
+}
+
+export function swirlRibbon(g: Graphics, points: readonly Point[], color: number, alpha: number, scale = 1): void {
+  if (points.length < 2) return;
+  const trace = () => {
+    g.beginPath().moveTo(points[0].x, points[0].y);
+    for (const point of points.slice(1)) g.lineTo(point.x, point.y);
+    return g;
+  };
+  trace().stroke({ color, alpha: alpha * .46, width: 6.5 * scale, cap: 'round', join: 'round' });
+  trace().stroke({ color: CREAM, alpha, width: 1.65 * scale, cap: 'round', join: 'round' });
+}
 
 /** Points are ordered from the comet head back along its real path. */
 export function comet(g: Graphics, points: readonly Point[], size: number, direction?: Point): void {
@@ -35,7 +78,8 @@ export function sparkDust(g: Graphics, points: readonly Point[], age: number, se
 }
 
 export const CONTACT_SPARK_MS = 142;
-export function contactSparks(g: Graphics, point: Point, age: number, seed: number, reduced = false, size = 1): void {
+export function contactSparks(g: Graphics, point: Point, age: number, seed: number, reduced = false, size = 1,
+  color = SPARK_GOLD): void {
   if (age < 0 || age >= CONTACT_SPARK_MS) return;
   const fade = 1 - age / CONTACT_SPARK_MS;
   const count = reduced ? 4 : 7;
@@ -44,6 +88,6 @@ export function contactSparks(g: Graphics, point: Point, age: number, seed: numb
     const distance = (reduced ? 7 : 6 + (1 - fade ** 2) * (9 + index % 3 * 3)) * size;
     g.beginPath().circle(point.x + Math.cos(a) * distance, point.y + Math.sin(a) * distance,
       (1.3 + index % 3 * .58) * size * (reduced ? 1 : .45 + .55 * fade))
-      .fill({ color: index % 2 ? SPARK_GOLD : CREAM, alpha: fade });
+      .fill({ color: index % 2 ? color : CREAM, alpha: fade });
   }
 }

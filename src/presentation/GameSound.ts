@@ -126,6 +126,14 @@ export class GameSound {
     try { this.preferenceStorage()?.setItem(SOUND_KEY, this.enabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
     if (!this.enabled) this.stop(); else this.unlock();
   }
+  /** A delayed visual beat belongs to the same uninterrupted audio session. */
+  duringCurrentPlayback(play: () => void): () => void {
+    const epoch = this.epoch;
+    const audible = this.enabled && !this.interrupted && !this.hostMuted;
+    return () => {
+      if (audible && this.epoch === epoch) play();
+    };
+  }
   clear(event: ResolutionEvent, current: () => boolean = () => true, includeIce = true): void {
     if (event.type !== 'clear') return;
     if (this.campaign) {
@@ -151,6 +159,9 @@ export class GameSound {
   levelUp(current: () => boolean): void { void this.play(['level-up-penguin'], current); }
   blocked(current: () => boolean): void { void this.play([this.campaign ? 'blocked' : 'blocked-nuh-uh'], current); }
   campaignCue(cue: CampaignCue, current?: () => boolean): void { void this.play([cue], current); }
+  campaignAccent(cue: 'landing-key' | 'landing-lantern', current: () => boolean): void {
+    void this.play([cue], () => current() && ![...this.voiceIds.values()].includes(cue));
+  }
   campaignWin(current: () => boolean): void { void this.play(['win'], current); }
   campaignIdle(take: CatIdle): () => void {
     const id = idleSounds[take];

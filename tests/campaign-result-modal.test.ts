@@ -84,6 +84,24 @@ test.each([
   host.destroy({ children: true });
 });
 
+test.each(['won', 'retry'] as const)('keeps the %s result action touch-sized after rotating to a narrow phone', status => {
+  const attempt = { ...createCampaignAttempt(1), outcome: status === 'won'
+    ? { status } : { status, reason: 'out-of-moves' as const } };
+  const result = new BaubleCampaignResult(attempt, undefined, true, 1);
+  const view = viewFor(attempt);
+  const action = status === 'won' ? 'Next Level' : 'Retry';
+  const narrowScale = 568 / 770;
+  result.layout(907, 510, 907, 510, true);
+  result.setActions(controls, view, makeButton);
+  result.layout(320 / narrowScale, 770, 390, 770, false);
+  result.setActions(controls, view, makeButton);
+  const button = result.root.getChildByLabel(action, true)!;
+  expect((button.hitArea as Rectangle).height * result.root.scale.y * narrowScale).toBeGreaterThanOrEqual(44);
+  button.emit('pointertap', tap);
+  expect(status === 'won' ? view.advance : view.retryAttempt).toHaveBeenCalledOnce();
+  result.root.destroy({ children: true });
+});
+
 test('both portraits settle into their static expression and reduced motion skips the pose', async () => {
   const level = createCampaignAttempt(1);
   const won = new BaubleCampaignResult({ ...level, score: 300, movesRemaining: 3, outcome: { status: 'won' } },
@@ -197,18 +215,24 @@ test('adding and reusing reward sparks preserves Pixi child events and stays bou
 
 test('first-clear sparks follow the flying coins and settle without affecting the award', () => {
   const attempt = { ...createCampaignAttempt(1), score: 300, movesRemaining: 3, outcome: { status: 'won' as const } };
-  const animated = new BaubleCampaignResult(attempt, { coins: 26, fresh: true }, false, 1);
+  const onAward = vi.fn();
+  const animated = new BaubleCampaignResult(attempt, { coins: 26, fresh: true }, false, 1, undefined, undefined, onAward);
   animated.update(140, false);
   const sparks = animated.root.getChildByLabel('reward-coin-sparks', true)!;
   expect(sparks.children.some(coin => coin.visible)).toBe(true);
   animated.update(350, false);
+  expect(onAward).not.toHaveBeenCalled();
   animated.update(20, false);
+  expect(onAward).toHaveBeenCalledOnce();
   expect(sparks.children.filter(coin => coin.visible)).toHaveLength(5);
   expect((animated.root.getChildByLabel('campaign-result-award', true) as Text).text).toBe('+26');
   animated.update(16, true);
   expect(sparks.children.every(coin => !coin.visible)).toBe(true);
   for (const [fresh, reduced] of [[false, false], [true, true]]) {
-    const still = new BaubleCampaignResult(attempt, { coins: 26, fresh }, reduced, 1);
+    onAward.mockClear();
+    const still = new BaubleCampaignResult(attempt, { coins: 26, fresh }, reduced, 1, undefined, undefined, onAward);
+    still.update(1000, reduced);
+    expect(onAward).toHaveBeenCalledTimes(fresh ? 1 : 0);
     expect(still.root.getChildByLabel('reward-coin-sparks', true)).toBeNull();
     still.root.destroy({ children: true });
   }

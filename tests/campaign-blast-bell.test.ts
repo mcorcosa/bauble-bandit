@@ -46,7 +46,8 @@ test.each([
     const arcs = vi.spyOn(effects.root, 'bezierCurveTo');
     const circles = vi.spyOn(effects.root, 'circle');
     effects.update({ board, boosterStrike: { strike, age: beat.windupMs + 50 } }, false);
-    expect(lines).toHaveBeenCalledTimes(count * 3);
+    // Three clipped concentric strokes expand around the Bell while the separate sparks travel.
+    expect(lines.mock.calls.length).toBeGreaterThan(count * 3);
     expect(arcs).not.toHaveBeenCalled();
     expect(circles).toHaveBeenCalledTimes(count * 2);
     lines.mockClear();
@@ -54,9 +55,10 @@ test.each([
     effects.update({ board, boosterStrike: { strike, age: strike.revealMs + 16 } }, false);
     expect(lines).not.toHaveBeenCalled();
     expect(arcs).not.toHaveBeenCalled();
-    expect(circles).toHaveBeenCalledTimes(count * 7);
+    const particlesOnly = circles.mock.calls.filter(([, , radius]) => radius < 3);
+    expect(particlesOnly).toHaveLength(count * 7);
     for (const [index, target] of beat.targets.entries()) {
-      const particles = circles.mock.calls.slice(index * 7, index * 7 + 7);
+      const particles = particlesOnly.slice(index * 7, index * 7 + 7);
       const centroid = (axis: 0 | 1) => particles.reduce((total, dot) => total + dot[axis], 0) / particles.length;
       expect(centroid(0)).toBeCloseTo((target.cell.column + .5) * 60, 0);
       expect(centroid(1)).toBeCloseTo((target.cell.row + .5) * 60, 0);

@@ -17,12 +17,13 @@ import {
   CAMPAIGN_LEVEL_59_SCORE_REVISION, CAMPAIGN_LEVEL_69_RELIEF_REVISION, CAMPAIGN_STAR_INCREASE_REVISION, CAMPAIGN_STAR_QUOTA_REVISION,
   CAMPAIGN_LEVEL_70_SCORE_REVISION, CAMPAIGN_LEVEL_80_SCORE_REVISION, CAMPAIGN_LEVEL_86_RELIEF_REVISION, CAMPAIGN_LEVEL_89_RELIEF_REVISION,
   CAMPAIGN_LEVEL_95_BUDGET_REVISION, CAMPAIGN_LEVEL_106_BUDGET_REVISION, LEGACY_CAMPAIGN_REVISION,
+  CAMPAIGN_FIRST_SWIPES_REVISION,
   LATE_CAMPAIGN_REVISION, REVISED_CAMPAIGN_REVISION, currentCampaignRevision, isCampaignDefinitionRevision, campaignOpeningCue,
   preBoostersCampaignRevision, preLengthCampaignRevision, preLongStageCampaignRevision,
   type CampaignDefinitionRevision,
 } from '../src/domain/campaignDifficulty';
 import replays from './domain/campaign-winning-replays.json';
-import { beforeLengthProof, beforeLevel18ReliefProof, beforeLevel59ScoreProof, beforeLevel69ReliefProof, beforeLevel70ScoreProof, beforeLevel80ScoreProof, beforeLevel86ReliefProof, beforeLevel89ReliefProof, beforeLevel95BudgetProof, beforeLevel106BudgetProof, beforeStarIncreaseProof, beforeStarQuotaProof, preBoostersProof } from './domain/campaign-proof-history';
+import { beforeFirstSwipesProof, beforeLengthProof, beforeLevel18ReliefProof, beforeLevel59ScoreProof, beforeLevel69ReliefProof, beforeLevel70ScoreProof, beforeLevel80ScoreProof, beforeLevel86ReliefProof, beforeLevel89ReliefProof, beforeLevel95BudgetProof, beforeLevel106BudgetProof, beforeStarIncreaseProof, beforeStarQuotaProof, preBoostersProof } from './domain/campaign-proof-history';
 import old from './domain/campaign-legacy-snapshots.json';
 import preExpansion from './domain/campaign-pre-expansion-level-50.json';
 import archivedMixed from './domain/campaign-mixed-revision-2.json';
@@ -41,7 +42,8 @@ const column = (index: number, offset: number): Shift => ({ axis: 'column', inde
 
 const solutions = replays.map(({ moves }) => moves as readonly Shift[]);
 const firstWin = solutions[0].at(-1)!;
-const firstWinCoins = 28;
+const firstWinCoins = 27;
+const firstLoss = [column(3, 2), column(0, 2), column(2, 1), row(0, 1), row(0, 1)];
 
 function historicalEnvelope() {
   const { achievements: _ledger, ...base } = emptyCampaignSave();
@@ -74,7 +76,7 @@ class TestCampaignStorage {
 }
 
 async function loseFirstLevel(session: CampaignSession) {
-  for (const shift of [column(3, -1), row(1, -1), row(0, -1), column(0, -1), row(0, 2)]) {
+  for (const shift of firstLoss) {
     expect(await session.shift(shift)).toMatchObject({ status: 'saved' });
   }
   expect(active(session).state.outcome).toEqual({ status: 'retry', reason: 'out-of-moves' });
@@ -224,7 +226,7 @@ test.each([false, true])('terminal and gift saves recover atomically when commit
   await session.retryAttempt();
   await loseFirstLevel(session);
   await session.retryAttempt();
-  const last = [column(3, -1), row(1, -1), row(0, -1), column(0, -1), row(0, 2)];
+  const last = firstLoss;
   for (const shift of last.slice(0, -1)) await session.shift(shift);
   const backing = storage.connect();
   let fail = true;
@@ -283,6 +285,29 @@ function stockedFixture(level: CampaignLevelId, revision = currentCampaignRevisi
   });
   return storage;
 }
+
+test.each([1, 2, 4, 5] as const)('R14 Level %i restores active and won saves and retains its exact Retry rules', async level => {
+  const storage = stockedFixture(level, CAMPAIGN_LENGTH_REVISION);
+  const previous = createCampaignAttempt(level, CAMPAIGN_LENGTH_REVISION);
+  const route = beforeFirstSwipesProof(level).moves as Shift[];
+  let session = await CampaignSession.open(storage.connect());
+  await play(session, route.slice(0, 1));
+  const activeSave = structuredClone(storage.save);
+  session = await CampaignSession.open(storage.connect());
+  expect(storage.save).toEqual(activeSave);
+  expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  expect(active(session).state).toEqual(previous);
+  await play(session, route);
+  const wonSave = structuredClone(storage.save), earned = session.snapshot.progress.coinBalance;
+  session = await CampaignSession.open(storage.connect());
+  expect(storage.save).toEqual(wonSave);
+  expect(await session.retryAttempt()).toMatchObject({ status: 'saved' });
+  expect(active(session).state).toEqual(previous);
+  await play(session, route);
+  expect(session.snapshot.progress.coinBalance).toBe(earned);
+  expect(await session.advance()).toMatchObject({ status: 'saved' });
+  expect(active(session).state).toEqual(createCampaignAttempt((level + 1) as CampaignLevelId));
+});
 
 test('purchases place each unlocked kind immediately at its exact cost', async () => {
   for (const [level, kind, cost] of [[3, 'bomb', 150], [6, 'crossburst', 300], [8, 'color-sweep', 500]] as const) {
@@ -1167,7 +1192,7 @@ test('clears Levels 1–5 with persistent rewards and simultaneous Level 5 unloc
   const storage = new TestCampaignStorage();
   let session = await CampaignSession.open(storage.connect());
   await session.start();
-  const balances = [28, 74, 123, 169, 215];
+  const balances = [27, 64, 113, 165, 212];
   for (const [index, moves] of solutions.slice(0, 5).entries()) {
     const level = index + 1;
     expect(active(session).state.level).toBe(level);
@@ -1417,7 +1442,7 @@ describe('save validation', () => {
       { ...won, bonusCoins: 6.5 },
       { ...won, bonusCoins: Number.MAX_SAFE_INTEGER },
       { ...won, bonusCoins: 5 },
-      { ...won, bonusCoins: 7 },
+      { ...won, bonusCoins: 8 },
       { ...won, attempt: { ...attempt, clearReceipt: { ...receipt, attemptId: attempt.id + 1 } } },
       { ...won, attempt: { ...attempt, clearReceipt: { ...receipt, coins: receipt.coins + 1 } } },
       { ...playing, bonusCoins: 0, attempt: { ...playing.attempt, clearReceipt: receipt } },
@@ -1434,7 +1459,7 @@ describe('save validation', () => {
     expect(active(legacy).clearReceipt).toBeUndefined();
   });
   const openingSave = {
-    ...emptyCampaignSave(), revision: 1, levelDefinitionVersion: CAMPAIGN_LENGTH_REVISION,
+    ...emptyCampaignSave(), revision: 1, levelDefinitionVersion: CAMPAIGN_FIRST_SWIPES_REVISION,
     attempt: { id: 1, state: createCampaignAttempt(1), shifts: [] },
   };
 
@@ -1443,7 +1468,7 @@ describe('save validation', () => {
     for (const value of [null, undefined, {}, { ...openingSave, levelDefinitionVersion: null }]) {
       expect(() => decodeCampaignSave(value)).toThrow(expect.objectContaining({ code: 'corrupt' }));
     }
-    for (const value of [{ ...openingSave, version: CAMPAIGN_SAVE_VERSION + 1 }, { ...openingSave, levelDefinitionVersion: CAMPAIGN_LEVEL_106_BUDGET_REVISION + 1 }]) {
+    for (const value of [{ ...openingSave, version: CAMPAIGN_SAVE_VERSION + 1 }, { ...openingSave, levelDefinitionVersion: CAMPAIGN_FIRST_SWIPES_REVISION + 1 }]) {
       expect(() => decodeCampaignSave(value)).toThrow(expect.objectContaining({ code: 'unsupported' }));
     }
     expect(() => decodeCampaignSave({ ...openingSave, levelDefinitionVersion: LATE_CAMPAIGN_REVISION }))

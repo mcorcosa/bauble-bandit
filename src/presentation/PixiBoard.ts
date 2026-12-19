@@ -17,7 +17,7 @@ import type { BoosterKind } from '../domain/boosters';
 import { BOARD_CELL, GAME_LAYOUT, type LayoutRect } from './layout';
 import { WARM_LAYOUT } from './WarmLayout';
 import { campaignHintAlpha, projectBaublePreview, projectTiles, TILE_POOL_SIZE, type TileProjection } from './playProjection';
-import type { CampaignBoardLayer } from './CampaignBoardLayer';
+import type { BoardGlassFrame, CampaignBoardLayer } from './CampaignBoardLayer';
 import type { BoardProjection } from './BaubleBoardPerspective';
 import type { PolarArt } from './PolarArt';
 import type { SkinId } from './skinPreference';
@@ -48,6 +48,9 @@ export function potentialWingColor(skin: SkinId, color: string): number {
 interface TileView { edgeContext: GraphicsContext; view: Container; shadow: Sprite; body: Sprite; lock: Sprite; star: Graphics; boosterOverlay?: Sprite; flash: Graphics; flecks: Graphics[]; wings: Graphics[]; potentialFrame: Graphics; grade: number }
 /** Projection only; textures are preloaded and display objects are bounded for the view lifetime. */
 export class PixiBoard {
+  private readonly glassFrame: BoardGlassFrame = { deltaMS: 0 };
+  private glassTouchPointer?: number;
+  private readonly clearGlassTouch = () => { this.glassFrame.touchedId = undefined; };
   private readonly starArt=new CollectibleStarArt();
   private readonly root = new Container();
   private readonly boardBounds = new Rectangle(0, 0, EDGE, EDGE);
@@ -72,8 +75,11 @@ export class PixiBoard {
   private readonly hintDestination = new Container();
   private readonly hintRingHalo = new Graphics().circle(0, 0, 22).stroke({ color: 0xffffff, width: 7 });
   private readonly hintRing = new Graphics().circle(0, 0, 22).stroke({ color: 0xffffff, width: 3.5 });
-  private readonly hintLane = new Graphics({ label: 'campaign-hint-lane', eventMode: 'none', visible: false, zIndex: 2.9 });
-  private hintLaneKey?: string;
+  private readonly hintSource = new Graphics({ label: 'campaign-hint-source', eventMode: 'none', visible: false, zIndex: 3 })
+    .circle(0, 0, 26).stroke({ color: 0x704329, width: 5 })
+    .circle(0, 0, 26).stroke({ color: 0xffe6a3, width: 3 });
+  private readonly hintTrail = new Graphics({ label: 'campaign-hint-trail', eventMode: 'none', visible: false });
+  private hintTrailDistance = 0;
   private readonly interaction = () => { this.session.interact(); this.draw(); };
   private readonly pointerMotion = (event: FederatedPointerEvent) => { if (event.buttons) this.interaction(); };
   private readonly frozenBubble = new FrozenBubble();
@@ -116,7 +122,7 @@ export class PixiBoard {
       tiles: readonly TileProjection[], hint: BoardPlayback['frame']['hint']) => void = () => {},
     private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect,
     private readonly boosterTextures?: Readonly<Record<BoosterKind, Texture>>, private readonly campaignLayer?: CampaignBoardLayer,
-    private readonly arrivals?: BoosterArrivalFx, private readonly showHintLane = false) {
+    private readonly arrivals?: BoosterArrivalFx) {
     this.bandit = art?.skin === 'bauble-bandit';
     this.boardLayout = layout ?? (this.bandit ? BANDIT_LAYOUT.board : art?.skin === 'soft-penguins' ? WARM_LAYOUT.board : GAME_LAYOUT.board);
     this.root.position.set(this.boardLayout.x, this.boardLayout.y);
@@ -218,7 +224,7 @@ export class PixiBoard {
     this.hintArrow.addChild(this.hintShaftHalo, this.hintHeadHalo, this.hintShaft, this.hintHead);
     this.hintDestination.addChild(this.hintRingHalo, this.hintRing);
     this.hintDestination.label = 'idle-hint-destination'; this.hintDestination.eventMode = 'none'; this.hintDestination.zIndex = 3;
-    this.root.addChild(this.hintLane, this.hintArrow, this.hintDestination);
+    this.root.addChild(this.hintArrow, this.hintDestination);
     if (PERF_HUD_ENABLED && !layout) {
       const text = new Text({ text: '', style: { fontFamily: 'monospace', fontSize: 10, fill: 0xffffff, stroke: { color: 0x13202c, width: 3 } } });
       text.position.set(3, 3); text.eventMode = 'none'; text.zIndex = 20; text.label = 'development-performance-hud';
@@ -234,6 +240,8 @@ export class PixiBoard {
     this.root.on('pointercancel', this.cancel);
     // Pixi's event boundary does not forward the browser's native pointercancel.
     this.app.canvas?.addEventListener('pointercancel', this.cancel);
+    globalThis.addEventListener?.('blur', this.clearGlassTouch);
+    this.app.canvas?.ownerDocument?.addEventListener('visibilitychange', this.clearGlassTouch);
     this.app.ticker.add(this.tick); this.draw();
   }
   private point(e: FederatedPointerEvent) {
@@ -247,7 +255,7 @@ export class PixiBoard {
     // A renderer loss can happen during a drag. Avoid applying the new scale to the old drag start.
     if (this.projection) this.cancelInput();
     this.projection = projection;
-    this.hintLaneKey = undefined;
+    this.hintTrailDistance = 0;
     const corners = projection && [[0, 0], [EDGE, 0], [EDGE, EDGE], [0, EDGE]].flatMap(([x, y]) => {
       const point = projection.project(x, y);
       return [point.x, point.y];
@@ -262,7 +270,11 @@ export class PixiBoard {
   }
   private readonly down = (e: FederatedPointerEvent) => {
     const p = this.point(e);
-    if (this.session.begin(e.pointerId, p.x, p.y) && this.projection && this.swipeMotion) this.swipePointer = e.pointerId;
+    if (this.session.begin(e.pointerId, p.x, p.y)) {
+      this.glassTouchPointer = e.pointerId;
+      this.glassFrame.touchedId = this.session.frame.board.cells[Math.floor(p.y) * 6 + Math.floor(p.x)] ?? undefined;
+      if (this.projection && this.swipeMotion) this.swipePointer = e.pointerId;
+    }
   };
   private readonly move = (e: FederatedPointerEvent) => {
     if (e.pointerId === this.releasedSwipe) return;
@@ -271,6 +283,7 @@ export class PixiBoard {
     if (e.pointerId === this.swipePointer) this.swipeMotion?.follow(this.session.frame.preview?.offset ?? 0);
   };
   private readonly up = (e: FederatedPointerEvent) => {
+    if (this.glassTouchPointer === e.pointerId) this.glassFrame.touchedId = undefined;
     if (e.pointerId === this.releasedSwipe) return;
     this.move(e);
     if (e.pointerId !== this.swipePointer) {
@@ -291,6 +304,7 @@ export class PixiBoard {
     this.swipeMotion?.reset();
   }
   private readonly cancel = (e: FederatedPointerEvent | PointerEvent) => {
+    if (this.glassTouchPointer === e.pointerId) this.glassFrame.touchedId = undefined;
     if (e.pointerId === this.releasedSwipe) return;
     if (e.pointerId === this.swipePointer) this.resetSwipe();
     this.session.cancel(e.pointerId);
@@ -387,8 +401,10 @@ export class PixiBoard {
     if (this.arrivals && this.campaignLayer) {
       depthTiles = this.arrivals.update(frame, depthTiles, this.root, this.campaignLayer.projection, this.reduced, delta);
     }
+    this.glassFrame.deltaMS = delta;
+    if (frame.preview || frame.transition) this.glassFrame.touchedId = undefined;
     const usingCampaignLayer = this.campaignLayer?.update(frame, depthTiles, this.parent.getGlobalTransform().a * this.app.renderer.resolution,
-      this.reduced, this.scores.labels(), this.session.blockerBreaks) ?? false;
+      this.reduced, this.scores.labels(), this.session.blockerBreaks, this.glassFrame) ?? false;
     const tiles = usingCampaignLayer ? depthTiles : depthFrame === frame ? projectedTiles : projectTiles(frame, reducedHint);
     this.applyProjection(usingCampaignLayer ? this.campaignLayer?.projection : undefined);
     this.boosterEffects?.update(frame, this.reduced, this.projection);
@@ -402,7 +418,9 @@ export class PixiBoard {
     this.perfTiles = tiles.length;
     const hint = this.arrivals?.root.visible ? undefined : frame.hint;
     this.hintArrow.visible = this.hintDestination.visible = !!hint;
-    this.hintLane.visible = !!hint?.boardOnly && this.showHintLane;
+    this.hintSource.visible = !!hint?.boardOnly;
+    this.hintTrail.visible = !!hint?.boardOnly;
+    this.hintShaft.visible = this.hintShaftHalo.visible = !hint?.boardOnly;
     if (hint) {
       const row = hint.shift.axis === 'row';
       const source = { x: (hint.source % 6 + .5) * CELL, y: (Math.floor(hint.source / 6) + .5) * CELL };
@@ -423,21 +441,24 @@ export class PixiBoard {
       this.hintArrow.alpha = reducedHint ? 1 : hint.boardOnly ? campaignHintAlpha(hint.elapsed)
         : .6 + .4 * (.5 - .5 * Math.cos(hint.elapsed / 850 * Math.PI * 2));
       this.hintDestination.alpha = this.hintArrow.alpha;
-      if (this.hintLane.visible) {
-        const key = `${hint.shift.axis}:${hint.shift.index}`;
-        if (key !== this.hintLaneKey) {
-          this.hintLaneKey = key;
-          const low = hint.shift.index * CELL + 4, high = (hint.shift.index + 1) * CELL - 4;
-          const start = 4, end = EDGE - 4;
-          const corners = [[start, low], [end, low], [end, high], [start, high]].flatMap(([along, across]) => {
-            const x = row ? along : across, y = row ? across : along;
-            const point = this.projection?.project(x, y) ?? { x, y };
-            return [point.x, point.y];
-          });
-          this.hintLane.clear().poly(corners).stroke({ color: BANDIT_INK, width: 4, join: 'round' })
-            .stroke({ color: 0xffe7a5, width: 2, join: 'round' });
+      if (hint.boardOnly) {
+        if (!this.hintSource.parent) this.root.addChild(this.hintSource);
+        if (!this.hintTrail.parent) this.hintArrow.addChildAt(this.hintTrail, 3);
+        this.hintHeadHalo.tint = this.hintRingHalo.tint = 0x704329;
+        this.hintSource.position.set(from.x, from.y);
+        this.hintSource.scale.set(this.projection?.project(source.x, source.y).scale ?? 1);
+        this.hintSource.alpha = this.hintDestination.alpha = .56 + .44 * this.hintArrow.alpha;
+        if (distance !== this.hintTrailDistance) {
+          this.hintTrailDistance = distance;
+          this.hintTrail.clear();
+          // Start outside the source ring. Leave the destination head at the exact projected end.
+          const end = distance - 8;
+          for (let x = Math.min(24, distance * .38); x < end; x += 16) {
+            this.hintTrail.moveTo(x, 0).lineTo(Math.min(x + 9, end), 0);
+          }
+          this.hintTrail.stroke({ color: 0x704329, width: 5, cap: 'round' })
+            .stroke({ color: 0xffe6a3, width: 2.8, cap: 'round' });
         }
-        this.hintLane.alpha = this.hintArrow.alpha;
       }
     }
     const mask = frame.terminal && frame.terminal.elapsed >= END_GAME_FALL_MS && !this.reduced ? null : this.mask;
@@ -464,6 +485,7 @@ export class PixiBoard {
     this.perfElapsed = 0; this.perfFrames = 0; this.perfDrawMs = 0;
   }
   cancelInput(): void {
+    this.glassFrame.touchedId = undefined;
     this.finishSwipe();
     this.session.cancel();
   }
@@ -482,6 +504,8 @@ export class PixiBoard {
     this.scoresDetached = true; this.unobserve(); this.scores.setProjection(undefined); this.scores.root.removeFromParent(); return this.scores;
   }
   destroy(): void {
+    globalThis.removeEventListener?.('blur', this.clearGlassTouch);
+    this.app.canvas?.ownerDocument?.removeEventListener('visibilitychange', this.clearGlassTouch);
     this.app.canvas?.removeEventListener('pointercancel', this.cancel);
     this.arrivals?.cancel();
     if (this.arrivals && this.campaignLayerView) this.campaignLayerView.alpha = 1;
@@ -493,6 +517,8 @@ export class PixiBoard {
     this.breakFx.destroy();
     this.campaignLayer?.detach();
     if (this.campaignLayer && 'root' in this.campaignLayer) this.campaignLayer.root.removeFromParent();
+    if (!this.hintSource.parent) this.hintSource.destroy();
+    if (!this.hintTrail.parent) this.hintTrail.destroy();
     this.root.removeAllListeners(); this.tiles.mask = null; this.matchBursts.root.mask = null; this.root.destroy({ children: true }); this.pool.length = 0;
     this.starArt.destroy();
     for (const grade of this.lockGrades) grade?.[0].destroy();

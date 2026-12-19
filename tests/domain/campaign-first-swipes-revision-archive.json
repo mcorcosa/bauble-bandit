@@ -1,0 +1,222 @@
+[
+  {
+    "level": 1,
+    "budget": 5,
+    "targets": [
+      [
+        "red",
+        5
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 2
+      }
+    ],
+    "collected": [
+      6
+    ]
+  },
+  {
+    "level": 2,
+    "budget": 8,
+    "targets": [
+      [
+        "blue",
+        7
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 4,
+        "offset": -2
+      },
+      {
+        "axis": "row",
+        "index": 5,
+        "offset": 1
+      }
+    ],
+    "collected": [
+      9
+    ]
+  },
+  {
+    "level": 4,
+    "budget": 13,
+    "targets": [
+      [
+        "green",
+        11
+      ],
+      [
+        "purple",
+        7
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 3
+      },
+      {
+        "axis": "column",
+        "index": 5,
+        "offset": -2
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 1
+      },
+      {
+        "axis": "column",
+        "index": 2,
+        "offset": 2
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 2
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 3
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": -2
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 3
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 2
+      }
+    ],
+    "collected": [
+      13,
+      16
+    ]
+  },
+  {
+    "level": 5,
+    "budget": 16,
+    "targets": [
+      [
+        "red",
+        13
+      ],
+      [
+        "blue",
+        13
+      ],
+      [
+        "purple",
+        9
+      ]
+    ],
+    "moves": [
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": 2
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 3
+      },
+      {
+        "axis": "column",
+        "index": 0,
+        "offset": -1
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": 2
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": 2
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "offset": 3
+      },
+      {
+        "axis": "column",
+        "index": 3,
+        "offset": -1
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": 3
+      },
+      {
+        "axis": "row",
+        "index": 3,
+        "offset": -2
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -2
+      },
+      {
+        "axis": "column",
+        "index": 1,
+        "offset": 1
+      },
+      {
+        "axis": "row",
+        "index": 1,
+        "offset": -2
+      },
+      {
+        "axis": "column",
+        "index": 4,
+        "offset": 2
+      }
+    ],
+    "collected": [
+      14,
+      15,
+      17
+    ]
+  }
+]

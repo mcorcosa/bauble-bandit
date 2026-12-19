@@ -11,11 +11,16 @@ export interface CampaignCatLayer {
   update(deltaMS: number, reduced: boolean): boolean;
 }
 
+export interface BoardGlassFrame {
+  deltaMS: number;
+  touchedId?: string;
+}
+
 interface CampaignBoardSurface {
   readonly mascot?: CampaignCatLayer;
   readonly projection: BoardProjection;
   update(frame: PlayFrame, tiles: readonly TileProjection[], density: number, reduced: boolean,
-    scores: readonly MatchScoreLabel[], iceBreaks?: BlockerBreakPlayback): boolean;
+    scores: readonly MatchScoreLabel[], iceBreaks?: BlockerBreakPlayback, glass?: BoardGlassFrame): boolean;
   flush?(): void;
   detach(): void;
   destroy(): void;

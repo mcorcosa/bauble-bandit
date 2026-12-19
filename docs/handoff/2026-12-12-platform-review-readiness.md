@@ -100,4 +100,50 @@ The saved Puzzle listing describes whole-row and column gestures, the 200-level 
 
 The owner reported completing the final confirmations. The platform manager then observed CrazyGames game **230016** at **AWAITING REVIEW**, with the frozen normal build `291c3384` marked **Submitted**. At that checkpoint, temporary Retry QA build `125b621c` was still **Draft**. The local submission receipt is `scratch/cg-data-gameplay-acceptance/platform-manager/submitted-dec14.json`.
 
-Later on 14 December, the platform manager discarded unused portal drafts `125b621c`, `ee1684c9`, and `bbb9a9db` with the owner's authorization. The current Version History lists only `291c3384` as **Submitted**, and game **230016** remains **AWAITING REVIEW**. Approval and publication are unconfirmed. Earlier checks and artifacts remain in local evidence. The cleanup receipt with full build IDs is `scratch/cg-data-gameplay-acceptance/platform-manager/drafts-discarded-dec14.json`.
+Later on 14 December, the platform manager discarded unused portal drafts `125b621c`, `ee1684c9`, and `bbb9a9db` with the owner's authorization. At that checkpoint, Version History listed only `291c3384` as **Submitted**, and game **230016** showed **AWAITING REVIEW**. The cleanup receipt with full build IDs is `scratch/cg-data-gameplay-acceptance/platform-manager/drafts-discarded-dec14.json`.
+
+## 17 December 2026 CrazyGames moving Bell private preview
+
+The earlier Basic submission for game **230016** and build `291c3384` was subsequently observed as **Rejected**. The separate private draft `e1ee588c` now holds build `63bd4ada`, packaged from pushed commit `bd18502` with the moving Bell hint anchored to its firing match. The portal confirmed the save and showed **This build has not been sent to QA**. The previous `a02e2eb` upload handoff was superseded. The supported folder picker completed the upload without a manual step. [Moving Bell hint commit](https://github.com/mcorcosa/bauble-bandit/commit/bd185021fe4262b74ca93409fc2ad25ee8a40a44)
+
+The hosted entry `assets/index-DCiPyKSb.js` matched the local ZIP entry by SHA-256. Checks covered the exact source snapshot, build and typecheck, package integrity, and hosted entry identity. Per the owner's scope, hosted gameplay, save, and Pause tests were not repeated for this build. Local evidence is in `completion.json` and `hosted-identity.json` under `scratch/cg-private-bd18502-dec17/`. The earlier rejection is recorded in `scratch/cg-private-preview-dec17/baseline.json`.
+
+## 18 December 2026 CrazyGames rejected listing backup
+
+At the 11:19 backup checkpoint, the rejected listing for game **230016** still existed. The deletion dialog had been cancelled, and the final irreversible deletion was paused. The separate private draft `e1ee588c` and preview build `63bd4ada` were unchanged at that checkpoint.
+
+The verified local archive `scratch/cg-listing-backup-dec18.zip` contains **23 files and 18,690,101 bytes**. It preserves the listing HTML, text, settings, three original covers, two original videos, the portal media copies, historical receipt, separate corrected description draft, and verification manifest. The historical description retains its five-or-more wording, and the corrected draft describes three or more edge-connected baubles. The PM independently verified the ZIP hash `a1315e9c351013289b4eec102428cafeeeb517a0d8cc4ee93ae1f6b030bbd28a`. The local receipt is `scratch/cg-listing-backup-dec18-receipt.json`. Any later deletion or private-preview status requires separate evidence.
+
+## 18 December 2026 CrazyGames old submission deletion
+
+At 11:22, after the backup checkpoint and the owner's explicit confirmation, the platform manager permanently deleted the rejected game **230016** and verified its removal from My Games. The backup remained available with the same SHA-256 and file size.
+
+The separate private draft `e1ee588c` remained present with build `63bd4ada`, marked **This build has not been sent to QA**. The verified deletion receipt is `scratch/cg-old-submission-deleted-dec18.json`.
+
+## 18 December 2026 CrazyGames listing restoration
+
+With the owner's authorization, the platform manager restored the title **X-Mas Bandit** to private draft `e1ee588c`. The same build `63bd4ada` from commit `bd18502` remains selected. The restored Puzzle listing describes whole-row and column movement and the corrected rule of three or more same-color baubles touching edge to edge, including matches around corners. The manager verified the description and controls and all three covers and both playable video previews from the listing backup.
+
+Details was unlocked by carrying forward the accepted 14 December QA checklist, prior hosted and local verification, and the owner's device confirmation. The evidence records the current listing and workflow. Gameplay, save, Pause, and progress migration after the title change were outside this check's scope.
+
+The saved draft reached **Finalize submission**. Both developer Terms and PEGI 12 confirmations are unchecked, and **Submit for Approval** is disabled. The corrected listing remains a draft. The local receipt is `scratch/cg-listing-restored-dec18.json`.
+
+## 18 December 2026 CrazyGames wallet and layout private preview
+
+Private draft `e1ee588c` now holds build `1f59ce2c`, saved from a snapshot of 11 uncommitted game and test files atop `bd18502`. The snapshot includes wallet and objective layout fixes, viewport safe-area handling, and responsive Achievements layout. Its local preflight passed **1,515 tests**, typecheck, and standalone, Facebook, and CrazyGames production builds. Mock SDK browser checks on the exact package covered mouse and touch gestures, rotation, Pause and explicit Resume, Retry, save and reload, and Level 40 completed-star objectives and wallet spacing under insets.
+
+The saved private preview and portal Relaunch both reached Level 1 with SDK initialization, loading, and gameplay start. The portal reported no warnings. Direct CDN verification matched 99 of 100 packaged files. The direct `index.html` request returned HTTP 403, while the browser loaded the entry successfully. Nested iframe input prevented hosted gesture verification. The local mock gesture, rotation, and save receipts are separate from the hosted startup and CDN evidence. Physical-phone and cloud sync checks remain open for this package.
+
+The manager also saved the listing with explicit booster controls, covering stock use first, immediate payment if a price is shown, random eligible placement, and firing by match or chain. The three covers and two videos were present. At that checkpoint, the private build had yet to be sent to QA or submitted for review. Local receipts are `completion.json`, `saved-details.json`, `hosted-files.json`, and `browser-evidence.json` under `scratch/cg-verify-flat-dec18/`. The source snapshot and build receipts are under `scratch/cg-final-dec18/candidate1/`.
+
+## 18 December 2026 CrazyGames resubmission
+
+The platform manager observed game **247784** as **Awaiting review**, with build `1f59ce2c` marked **Submitted** and its tooltip confirming QA passed. The portal showed SDK Data, mobile in both orientations, and SDK mute enabled. Approval and launch are pending.
+
+The owner reported completing physical-device Levels 1–3, progress reload, and Pause, tab switch, return, and Resume in the private preview. These are owner-reported gameplay checks. The manager's independent observation established the portal submission state. Automatic approval review stopped the assistant's interaction with the publisher declarations. The assistant completed neither the declarations nor the final Submit click. The final submission actor is unknown. The local receipt is `scratch/cg-verify-flat-dec18/submitted-dec18.json`.
+
+## 19 December 2026 CrazyGames second rejection
+
+The platform manager observed a second rejection for game 247784, submitted build `1f59ce2c`. The feedback repeated the generic overall-quality assessment. It supplied no specific findings to attribute the rejection to a feature or defect. Revision 25 opening improvements are [locally accepted](status.md#opening-board-tuning-and-art-exploration--19-december-2026). Art and naming options remain under exploration, and videos are deferred. No new build was released under this update.
+
+Later on 19 December, the PM accepted [Under the Bough Stages 1–4 locally](verification.md#19-december-2026-local-under-the-bough-stages-14). Stages 5–6 and the original-graphics experiment have no hosted acceptance. The second rejection remains the latest independently observed portal state.

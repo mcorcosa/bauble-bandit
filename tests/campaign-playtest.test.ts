@@ -3,7 +3,7 @@ import { createCampaignPlaytest, MAX_PLAYTEST_ATTEMPTS } from '../scripts/campai
 import { campaignProgress, emptyCampaignSave } from '../src/application/CampaignProgress';
 import type { CampaignSnapshot } from '../src/application/CampaignSession';
 import { attemptCampaignShift, createCampaignAttempt, type CampaignAttempt, type Shift } from '../src/domain';
-import { CAMPAIGN_LENGTH_REVISION, LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
+import { CAMPAIGN_FIRST_SWIPES_REVISION, LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import replays from './domain/campaign-winning-replays.json';
 
 const row = (index: number, offset: number): Shift => ({ axis: 'row', index, offset });
@@ -35,7 +35,7 @@ test('records the real swipe count and revision for a current Level 1 win', () =
   expect(capture.jsonl()).toBe('');
   capture.record(snapshot(1, play(moves, start), start.movesRemaining), true);
   expect(JSON.parse(capture.jsonl())).toMatchObject({
-    definitionRevision: CAMPAIGN_LENGTH_REVISION, won: true, budget: 5, movesSpent: 2, movesLeft: 3,
+    definitionRevision: CAMPAIGN_FIRST_SWIPES_REVISION, won: true, budget: 5, movesSpent: 2, movesLeft: 3,
   });
 });
 

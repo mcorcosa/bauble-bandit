@@ -582,8 +582,8 @@ test('spends zero on a rejected swipe and exposes Retry only after the terminal 
   expect(view.controls().notice).toBeUndefined();
   expect(f.store.commit).toHaveBeenCalledOnce();
 
-  for (const move of [column(3, -1), row(1, -1), row(0, -1), column(0, -1)]) await settle(view, move);
-  swipe(view, row(0, 2));
+  for (const move of [column(3, 2), column(0, 2), column(2, 1), row(0, 1)]) await settle(view, move);
+  swipe(view, row(0, 1));
   await vi.waitFor(() => expect(view.playback.replaying).toBe(true));
   expect(view.playback.state.movesRemaining).toBe(1);
   expect(view.playback.state.outcome.status).toBe('playing');
@@ -618,13 +618,13 @@ test('opens the awarded Wardrobe from the settled L5 clear and preserves menu, c
   expect(view.controls().unlocked).toBe(false);
   swipe(view, levelFive.at(-1)!);
   await vi.waitFor(() => expect(view.playback.replaying).toBe(true));
-  expect(view.controls().coinBalance).toBe(215);
+  expect(view.controls().coinBalance).toBe(212);
   expect(view.controls().unlocked).toBe(false);
   expect(view.controls().clearReward).toBeUndefined();
   view.wardrobe();
   expect(f.shell.campaignWardrobe).not.toHaveBeenCalled();
   view.playback.update(20_000);
-  expect(view.controls()).toMatchObject({ unlocked: true, coinBalance: 215, clearReward: { coins: 46, fresh: true } });
+  expect(view.controls()).toMatchObject({ unlocked: true, coinBalance: 212, clearReward: { coins: 47, fresh: true } });
 
   view.wardrobe();
   const [wardrobeSession, back] = f.shell.campaignWardrobe.mock.lastCall!;
@@ -633,22 +633,22 @@ test('opens the awarded Wardrobe from the settled L5 clear and preserves menu, c
   expect(wardrobeSession.snapshot.progress.wardrobe.equipped.neck).toBe('red-bow-tie');
   back();
   expect(f.board().playback.state).toEqual(wonAttempt?.state);
-  expect(f.board().controls().clearReward).toEqual({ coins: 46, fresh: false });
+  expect(f.board().controls().clearReward).toEqual({ coins: 47, fresh: false });
   expect((await f.store.read()).attempt).toEqual(wonAttempt);
 
   const reloaded = fixture(await f.store.read());
   await reloaded.boot.run();
   expect(reloaded.shell.campaignMenu).not.toHaveBeenCalled();
-  expect(reloaded.board().controls().coinBalance).toBe(115);
+  expect(reloaded.board().controls().coinBalance).toBe(112);
   expect(reloaded.board().playback.state).toEqual(wonAttempt?.state);
-  expect(reloaded.board().controls().clearReward).toEqual({ coins: 46, fresh: false });
+  expect(reloaded.board().controls().clearReward).toEqual({ coins: 47, fresh: false });
   expect(reloaded.store.commit).not.toHaveBeenCalled();
   reloaded.board().advance();
   await vi.waitFor(() => expect(reloaded.board().playback.state).toEqual(createCampaignAttempt(6)));
 
   f.board().advance();
   await vi.waitFor(() => expect(f.board().playback.state).toEqual(createCampaignAttempt(6)));
-  expect(f.board().controls()).toMatchObject({ unlocked: true, coinBalance: 115 });
+  expect(f.board().controls()).toMatchObject({ unlocked: true, coinBalance: 112 });
   expect(await f.store.read()).toEqual(await reloaded.store.read());
 });
 

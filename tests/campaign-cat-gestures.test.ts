@@ -76,6 +76,36 @@ test('reduced motion and a covered board stay silent', () => {
   expect(cat.onIdle).not.toHaveBeenCalled();
 });
 
+test('the painted campaign cue clock preserves the legacy idle and interruption timing without a portrait', () => {
+  const { cat: legacy } = fixture();
+  const headless = new CampaignCatGestures();
+  let time = 0;
+  const events = (cat: CampaignCatGestures) => {
+    const calls: [number, string][] = [];
+    cat.onIdle = take => { calls.push([time, take]); return () => { calls.push([time, 'stop:' + take]); }; };
+    return calls;
+  };
+  const old = events(legacy), painted = events(headless);
+  const advance = (ms: number, reduced = false) => {
+    for (let left = ms; left > 0; left -= 16) {
+      const step = Math.min(left, 16); time += step;
+      for (const cat of [legacy, headless]) cat.update(step, reduced, 'quiet');
+    }
+  };
+  for (const delay of [8500 + 635, 10500 + 600, 14000 + 825]) {
+    advance(delay + 16);
+    for (const cat of [legacy, headless]) cat.interruptIdle(false);
+    advance(160);
+  }
+  advance(20000, true);
+  for (const cat of [legacy, headless]) cat.react('clamp');
+  advance(120);
+  for (const cat of [legacy, headless]) cat.update(0, false, 'interrupted', 0);
+  expect(painted).toEqual(old);
+  expect(painted.map(([, take]) => take)).toEqual(['pocket', 'stop:pocket', 'bulb', 'stop:bulb', 'doze', 'stop:doze']);
+  legacy.root.destroy({ children: true });
+});
+
 test('the clamp plays its anticipation, grip and recovery frames once, in authored order', () => {
   const { cat } = fixture();
   cat.react('clamp');

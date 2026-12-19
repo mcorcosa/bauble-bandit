@@ -35,9 +35,17 @@ function frameAt(durations: readonly number[], age: number): number | undefined 
 }
 
 export class CampaignCatGestures {
-  private readonly portrait: CatPortrait;
-  get sprite() { return this.portrait.body; }
-  get root() { return this.portrait.root; }
+  private readonly portrait?: CatPortrait;
+  private drawn = false;
+  private poseLabel?: string;
+  get sprite() {
+    if (!this.portrait) throw new Error('This gesture clock has no legacy portrait.');
+    return this.portrait.body;
+  }
+  get root() {
+    if (!this.portrait) throw new Error('This gesture clock has no legacy portrait.');
+    return this.portrait.root;
+  }
   onIdle?: (take: CatIdle) => () => void;
   private stopIdle?: () => void;
   private active?: { take: CatTake; reaction: boolean; elapsed: number; cued: boolean };
@@ -52,9 +60,8 @@ export class CampaignCatGestures {
   private settleAge = 0;
   private settling = false;
 
-  constructor(art: PortraitArt, _bow?: Sprite, _stageScale = { x: 1, y: 1 }) {
-    this.portrait = new CatPortrait(art);
-    this.sprite.visible = false;
+  constructor(art?: PortraitArt, _bow?: Sprite, _stageScale = { x: 1, y: 1 }) {
+    if (art) this.portrait = new CatPortrait(art);
   }
 
   private start(take: CatTake, reaction: boolean, elapsed = 0) {
@@ -139,7 +146,7 @@ export class CampaignCatGestures {
   private release(delta: number, reduced: boolean) {
     this.endIdle();
     this.quiet = this.blinkClock = 0;
-    if (!reduced && this.sprite.visible) {
+    if (!reduced && (this.portrait?.body.visible ?? this.drawn)) {
       if (this.recovering === undefined) {
         this.recovering = 0;
         this.startPose = this.pose;
@@ -148,7 +155,7 @@ export class CampaignCatGestures {
       this.recovering += delta;
       const t = Math.min(1, this.recovering / RELEASE_MS);
       if (t < 1) {
-        this.draw(mixPose(this.startPose, REST, t*t*(3-2*t)), this.sprite.texture.label ?? 'campaign-cat-release');
+        this.draw(mixPose(this.startPose, REST, t*t*(3-2*t)), this.portrait?.body.texture.label ?? this.poseLabel ?? 'campaign-cat-release');
         return;
       }
     }
@@ -174,12 +181,15 @@ export class CampaignCatGestures {
 
   private draw(pose: typeof REST, label: string) {
     this.pose = pose;
-    this.portrait.draw(pose, label);
+    this.drawn = true;
+    this.poseLabel = label;
+    this.portrait?.draw(pose, label);
   }
 
   private rest() {
     this.endIdle();
-    this.sprite.visible = false;
+    this.drawn = false;
+    if (this.portrait) this.portrait.body.visible = false;
     this.pose = REST;
     this.active = undefined;
     this.recovering = undefined;

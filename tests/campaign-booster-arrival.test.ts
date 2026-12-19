@@ -60,6 +60,7 @@ test('paid comet follows the original arc and emits its first contact sparks exa
   const ink = fx.root.getChildByLabel('booster-arrival-glint') as Graphics;
   const head = vi.spyOn(ink, 'circle');
   const dots = vi.spyOn(fx.root.getChildByLabel('booster-arrival-contact') as Graphics, 'circle');
+  const pulse = vi.spyOn(fx.root.getChildByLabel('booster-arrival-contact') as Graphics, 'lineTo');
   const line = vi.spyOn(ink, 'lineTo');
   draw(125 * .85);
   expect(line).toHaveBeenCalledTimes(6);
@@ -67,10 +68,12 @@ test('paid comet follows the original arc and emits its first contact sparks exa
   dots.mockClear();
   draw(99 * .85);
   expect(dots).not.toHaveBeenCalled();
+  expect(pulse).not.toHaveBeenCalled();
   dots.mockClear();
   draw(1.01 * .85);
   const center = BAUBLE_PERSPECTIVE.project(330,330);
   expect(dots).toHaveBeenCalledTimes(7);
+  expect(pulse).toHaveBeenCalledTimes(48);
   for (const [x, y] of dots.mock.calls) expect(Math.hypot(x - center.x, y - center.y)).toBeCloseTo(7.2, 1);
   fx.root.destroy({children:true});
 });

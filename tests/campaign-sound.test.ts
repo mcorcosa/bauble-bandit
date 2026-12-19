@@ -8,6 +8,7 @@ import { CampaignBoardAudio } from '../src/presentation/campaignAudio';
 import { GameSound } from '../src/presentation/GameSound';
 import { projectTiles } from '../src/presentation/playProjection';
 import { eventDuration } from '../src/application/PlaySession';
+import { SHELL_SPLIT_MS } from '../src/presentation/baubleBreakTiming';
 
 afterEach(() => vi.unstubAllGlobals());
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -329,6 +330,26 @@ test('one glass fracture per wave rises by 0, 2 and 4 semitones, even for mixed 
   sound.destroy();
 });
 
+test.each(['full', 'reduced', 'interrupted', 'muted'] as const)('ordinary match glass follows the rendered split once (%s)', async mode => {
+  const reduced = mode === 'reduced';
+  vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+  const { sound, named } = fixture(); sound.unlock(); await settle();
+  const initial = createCampaignAttempt(1);
+  const playback = new CampaignPlayback(initial, () => true, () => {}, reduced);
+  const audio = new CampaignBoardAudio(playback, sound, () => true, () => {});
+  playback.observePlayback(audio.observer);
+  playback.replay(attemptCampaignShift(initial, row(2, 1)));
+  while (playback.replaying && playback.frame.transition?.event.type !== 'clear') playback.update(1);
+  expect(named('glass.wav')).toHaveLength(reduced ? 1 : 0);
+  playback.update(SHELL_SPLIT_MS - 1);
+  expect(named('glass.wav')).toHaveLength(reduced ? 1 : 0);
+  if (mode === 'interrupted') { sound.setInterrupted(true); sound.setInterrupted(false); }
+  if (mode === 'muted') { sound.toggle(); sound.toggle(); }
+  playback.update(1); playback.update(16);
+  expect(named('glass.wav')).toHaveLength(mode === 'full' || reduced ? 1 : 0);
+  sound.destroy();
+});
+
 test.each([false, true])('a Bell hands off to a Key on the actual second beat, without firing for individual hits (reduced = %s)', async reduced => {
   const { sound, named } = fixture(); sound.unlock(); await settle();
   const initial = createCampaignAttempt(9);
@@ -362,6 +383,22 @@ test('announces newly completed visible checklist slots once, combining simultan
     audio.display(attempt); audio.display(attempt);
   }
   expect(named('objective.wav')).toHaveLength(1);
+  sound.destroy();
+});
+
+test('star contact coalesces overlapping credits, with silent redraw and restore', async () => {
+  const { sound, named } = fixture(); sound.unlock(); await settle();
+  const opening = createCampaignAttempt(3);
+  const state = { ...opening, goals: [{ kind: 'stars' as const, target: 5, collected: 0 }] };
+  const playback = new CampaignPlayback(state, () => true, () => {});
+  const audio = new CampaignBoardAudio(playback, sound, () => true, () => {});
+  for (const collected of [0, 1, 2, 2]) {
+    audio.display({ ...state, goals: [{ ...state.goals[0], collected }] });
+  }
+  expect(named('landing-lantern.wav')).toHaveLength(1);
+  const restored = { ...state, goals: [{ ...state.goals[0], collected: 2 }] };
+  new CampaignBoardAudio(new CampaignPlayback(restored, () => true, () => {}), sound, () => true, () => {}).display(restored);
+  expect(named('landing-lantern.wav')).toHaveLength(1);
   sound.destroy();
 });
 

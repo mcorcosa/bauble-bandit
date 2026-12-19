@@ -1,6 +1,6 @@
 import { attemptCampaignTurn, createCampaignAttempt, type CampaignAttempt, type CampaignShiftResult } from '../domain';
 import { BOOSTER_KINDS, CAMPAIGN_BOOSTERS, placeRandomBooster, type BoosterKind } from '../domain/boosters';
-import { campaignAttemptRevision, campaignBoosterCeiling, campaignDefinition } from '../domain/campaignDifficulty';
+import { campaignAttemptRevision, campaignBoosterCeiling } from '../domain/campaignDifficulty';
 import { achievementMoveMetrics } from './CampaignAchievements';
 import type { SavedCampaignAttempt } from './CampaignProgress';
 import { withRetryGift } from './CampaignRetryGift';
@@ -18,10 +18,10 @@ export function completesCampaignLesson(move: CampaignShiftResult): boolean {
   if (!move.accepted || move.events[0]?.type !== 'shift') return false;
   const instruction = campaignLessonInstruction(move.state);
   if (!instruction) return false;
+  if (instruction === 'match') return move.state.outcome.status === 'won';
   if (instruction === 'chain') return achievementMoveMetrics(move).chain === 2;
   return move.events.some(event => {
     if (event.type !== 'clear') return false;
-    if (instruction === 'match') return true;
     if (event.added.some(piece => piece.booster === instruction)) return true;
     // The activation copy asks for a match with this booster. A blast from
     // another booster may set it off without its bauble being matched.
@@ -38,9 +38,7 @@ export function completedCampaignLesson(attempt: SavedCampaignAttempt): boolean 
   const { state, shifts, placements = [] } = attempt;
   const revision = campaignAttemptRevision(state);
   if (instruction === 'match') {
-    // Legacy opening levels record only the settled board and spent moves.
-    return shifts ? shifts.some(turn => 'axis' in turn)
-      : state.movesRemaining < campaignDefinition(state.level, revision).moveBudget;
+    return state.outcome.status === 'won';
   }
   if (!shifts?.length) return false;
 

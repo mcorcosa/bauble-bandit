@@ -4,6 +4,10 @@ export const BANDIT_PAPER = 0xf3eee8;
 export const BANDIT_INK = 0x104f49;
 export const BANDIT_TEAL = 0x17645f;
 export const BANDIT_CREAM = 0xfff3dc;
+export const BOUGH_INK = 0xffeed0;
+export const BOUGH_GOLD = 0xe9c485;
+export const BOUGH_PINE = 0x08251b;
+export const BOUGH_FONT = ['Georgia', 'Times New Roman', 'serif'];
 
 export const BANDIT_LAYOUT = {
   board: { ...GAME_LAYOUT.board, y: 223 },
@@ -24,7 +28,7 @@ export const BANDIT_CAMPAIGN_LAYOUT = {
   controlsY: 626,
 } as const;
 
-export const PORTRAIT_BOOSTER_TRAY = { x: 20, y: 590, width: 350, height: 60 } satisfies LayoutRect;
+export const PORTRAIT_BOOSTER_TRAY = { x: 16, y: 618, width: 358, height: 72 } satisfies LayoutRect;
 
 export interface CampaignLayout {
   screen: { width: number; height: number };
@@ -39,30 +43,30 @@ export interface CampaignLayout {
 }
 
 const portrait: CampaignLayout = {
-  screen: { ...LOGICAL_SCREEN, height: 704 },
+  screen: { ...LOGICAL_SCREEN, height: 730 },
   boardX: 0, boardY: 0, boardScale: 1,
-  tray: PORTRAIT_BOOSTER_TRAY, walletY: 681, walletX: 195,
-  lesson: { x: 20, y: 588, width: 350, height: 66 },
+  tray: PORTRAIT_BOOSTER_TRAY, walletY: 710, walletX: 195,
+  lesson: { x: 16, y: 590, width: 358, height: 64 },
   landscape: false,
 };
 
 const guidedPortrait: CampaignLayout = {
   ...portrait,
   screen: { width: 390, height: 770 },
-  tray: { ...PORTRAIT_BOOSTER_TRAY, y: 660 }, walletY: 747,
+  tray: { ...PORTRAIT_BOOSTER_TRAY, y: 660 }, walletY: 752,
 };
 
 export const LANDSCAPE_CAMPAIGN = {
   screen: { width: 907, height: 510 },
-  board: { x: 247.5, y: 17, width: 412, height: 412 },
-  tray: { x: 247.5, y: 438, width: 412, height: 56 },
-  lesson: { x: 28, y: 297, width: 194, height: 124 },
-  utility: { x: 74, y: 448, width: 102, height: 44 },
-  status: { x: 685, y: 111, width: 194, height: 46 },
-  goalsY: 181,
-  wallet: { x: 782, y: 331 },
-  achievements: { x: 705, y: 351 },
-  notice: { x: 685, y: 394, width: 194, height: 44 },
+  board: { x: 482, y: 10, width: 410, height: 410 },
+  tray: { x: 482, y: 428, width: 410, height: 76 },
+  lesson: { x: 20, y: 394, width: 432, height: 62 },
+  utility: { x: 340, y: 460, width: 112, height: 44 },
+  status: { x: 20, y: 265, width: 432, height: 112 },
+  goalsY: 295,
+  wallet: { x: 202, y: 365 },
+  achievements: { x: 279, y: 354 },
+  notice: { x: 20, y: 460, width: 300, height: 44 },
   art: { x: 125, logoY: 90, mascotY: 137, dismissedLogoY: 148, dismissedMascotY: 214 },
 } as const;
 

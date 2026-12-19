@@ -2,6 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import { expect, test, vi } from 'vitest';
 import { CampaignPlayback, OUT_OF_MOVES_HOLD_MS } from '../src/application/CampaignPlayback';
 import { attemptCampaignShift, createCampaignAttempt, type Shift } from '../src/domain';
+import { CAMPAIGN_LENGTH_REVISION } from '../src/domain/campaignDifficulty';
 import { CollectionFeedback } from '../src/presentation/CollectionFeedback';
 
 const levelTwoSetup: readonly Shift[] = [
@@ -17,7 +18,7 @@ function finalMove() {
     const turn = attemptCampaignShift(state, shift);
     if (!turn.accepted) throw new Error('Rejected fixture swipe');
     return turn.state;
-  }, createCampaignAttempt(2));
+  }, createCampaignAttempt(2, CAMPAIGN_LENGTH_REVISION));
   const turn = attemptCampaignShift(before, finalSwipe);
   if (!turn.accepted) throw new Error('Rejected final fixture swipe');
   expect(before.movesRemaining).toBe(1);

@@ -283,12 +283,12 @@ describe('baked campaign collection presentation', () => {
     expect(feedback.view(second).goals.map(goal => Math.min(goal.target, goal.collected))).toEqual([3, 2, 500, 3]);
   });
 
-  it('carries intact goal art and sheds bounded sparks at the existing arrival', () => {
+  it.each([1, 3])('carries intact goal art with a tapered, bounded trail on cascade %i', cascade => {
     const { attempt, feedback, board: view, slots } = fixture(false);
     const { board, event } = clearWave('pickup', ['red']);
     const committed = settled(attempt, [1]);
     feedback.start(attempt, committed);
-    feedback.clear(board, event);
+    feedback.clear(board, { ...event, cascade });
     const active = (label: string) => feedback.hudFx.children.filter(node => node.visible && node.label === label);
     feedback.advance(SHELL_SPARK_MS + 45 + 190);
     feedback.draw(view);
@@ -297,12 +297,16 @@ describe('baked campaign collection presentation', () => {
     expect(bauble.visible).toBe(true);
     expect(bauble.texture).toBe((slots[0].icon as Sprite).texture);
     expect(bauble.width).toBeGreaterThan(32);
-    expect(pickup.children.filter(node => node.visible && node.label === 'collection-pickup-trail')).toHaveLength(4);
+    expect(pickup.children.filter(node => node.visible && node.label === 'collection-pickup-trail')).toHaveLength(cascade === 1 ? 4 : 6);
+    const ribbon = pickup.children.filter(node => node.visible && node.label === 'collection-pickup-ribbon');
+    expect(ribbon).toHaveLength(5);
+    expect(ribbon.map(node => node.scale.y)).toEqual([...ribbon.map(node => node.scale.y)].sort((a, b) => b - a));
+    expect(pickup.getChildByLabel('collection-pickup-glimmer')?.visible).toBe(true);
     expect(feedback.view(attempt).goals[0].collected).toBe(0);
     feedback.advance(220);
     feedback.draw(view);
     expect(active('collection-particle')).toHaveLength(0);
-    expect(active('collection-pickup-contact')).toHaveLength(6);
+    expect(active('collection-pickup-contact')).toHaveLength(cascade === 1 ? 6 : 8);
     expect(feedback.view(attempt).goals[0].collected).toBe(1);
     expect(slots[0].count.scale.x).toBe(1);
     feedback.advance(174);

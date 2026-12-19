@@ -1,6 +1,5 @@
 import { BufferImageSource, Container, Graphics, Matrix, Text, Texture } from 'pixi.js';
-import { BANDIT_FONT } from './BaubleBanditHud';
-import { BANDIT_CAMPAIGN_LAYOUT } from './BaubleBanditLayout';
+import { BANDIT_CAMPAIGN_LAYOUT, BOUGH_FONT, BOUGH_INK } from './BaubleBanditLayout';
 
 const progress = (ms: number, start: number, duration: number) => Math.max(0, Math.min(1, (ms - start) / duration));
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
@@ -104,6 +103,7 @@ export class CampaignWinRibbon extends Container {
   private readonly lettering: Text;
   private readonly stars: Graphics[];
   private handoffOrigin = HEADER;
+  private header = HEADER;
 
   constructor(milestone: boolean, resolution: number) {
     super({ label: 'campaign-win-ribbon', eventMode: 'none', visible: false });
@@ -125,7 +125,7 @@ export class CampaignWinRibbon extends Container {
     this.fabric.addChild(shadow, silkFace(this.satin));
     this.lettering = this.addChild(new Text({
       label: 'campaign-win-headline', text: 'Level Clear!', resolution, anchor: .5,
-      style: { fontFamily: BANDIT_FONT, fontWeight: '700', fontSize: 41, fill: 0xfff4d8,
+      style: { fontFamily: BOUGH_FONT, fontWeight: '700', fontSize: 41, fill: BOUGH_INK,
         dropShadow: { color: milestone ? 0x661a25 : 0x043e37, alpha: .95, angle: Math.PI / 2, blur: 0, distance: 2 } },
     }));
     this.lettering.y = -7;
@@ -160,19 +160,23 @@ export class CampaignWinRibbon extends Container {
     });
   }
 
-  startHandoff(): void {
+  startHandoff(y = HEADER.y): void {
     this.handoffOrigin = { x: this.x, y: this.y, scale: this.scale.x };
+    this.header = { ...HEADER, y };
   }
 
   dock(progress: number): void {
     const from = this.handoffOrigin;
     const eased = progress * progress * (3 - 2 * progress);
-    this.position.set(from.x + (HEADER.x - from.x) * eased, from.y + (HEADER.y - from.y) * eased);
-    this.scale.set(from.scale + (HEADER.scale - from.scale) * eased);
+    this.position.set(from.x + (this.header.x - from.x) * eased, from.y + (this.header.y - from.y) * eased);
+    this.scale.set(from.scale + (this.header.scale - from.scale) * eased);
+    this.fabric.alpha = this.tails.alpha = 1 - eased;
     for (const star of this.stars) star.alpha = 1 - eased;
   }
 
-  showHeader(): void {
+  showHeader(y = this.header.y): void {
     this.update(500, true);
+    this.position.y = y;
+    this.fabric.alpha = this.tails.alpha = 0;
   }
 }
