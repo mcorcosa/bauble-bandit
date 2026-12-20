@@ -14,6 +14,42 @@ const row = (index: number, offset: number): Shift => ({ axis: 'row', index, off
 const column = (index: number, offset: number): Shift => ({ axis: 'column', index, offset });
 const at = ({ row, column }: { row: number; column: number }) => row * SIZE + column;
 
+test('ordinary matched shells squeeze and rebound together before the existing split time', () => {
+  const opening = createCampaignAttempt(1);
+  const result = attemptCampaignShift(opening, row(2, 1));
+  expect(result.accepted).toBe(true);
+  const event = result.events.find(event => event.type === 'clear')!;
+  const shifted = applyEvent(opening.board, result.events[0]);
+  const after = applyEvent(shifted, event);
+  const shells = new BakedShellBreak(new Map(event.removed.map(piece => [`body-${piece.color}-2`, Texture.WHITE])), 2);
+  const update = (age: number, reduced = false) => shells.update({ board: shifted,
+    transition: { event, after, progress: age / eventDuration(event) } }, reduced);
+  update(0);
+  const matched = shells.root.children.filter(tile => tile.visible);
+  expect(matched).toHaveLength(3);
+  const size = matched.map(tile => tile.scale.x);
+  update(36);
+  matched.forEach((tile, index) => {
+    expect(tile.scale.x / size[index]).toBeCloseTo(1.10);
+    expect(tile.scale.y / size[index]).toBeCloseTo(.82);
+    expect(tile.getChildByLabel('baked-crack-lines')?.visible).toBe(false);
+  });
+  update(70);
+  matched.forEach((tile, index) => {
+    expect(tile.scale.y / size[index]).toBeCloseTo(1.13);
+    expect(tile.getChildByLabel('baked-shell-whole')?.visible).toBe(true);
+  });
+  // The frame receives normalized progress, so bracket the time boundary by a subframe epsilon.
+  update(SHELL_SPLIT_MS + .001);
+  matched.forEach(tile => {
+    expect(tile.getChildByLabel('baked-shell-whole')?.visible).toBe(false);
+    expect(tile.children.filter(child => child instanceof Mesh && child.visible)).toHaveLength(4);
+  });
+  update(36, true);
+  expect(shells.root.visible).toBe(false);
+  shells.destroy();
+});
+
 function playKey(level: CampaignLevelId, route: readonly Shift[]) {
   let state = createCampaignAttempt(level);
   for (const shift of route.slice(0, -1)) state = attemptCampaignShift(state, shift).state;
@@ -51,12 +87,16 @@ test.each([
     const active = reaches.filter(reach => reach > distance).length;
     effects.update({ board, boosterStrike: { strike, age: beat.windupMs + distance * KEY_CELL_MS } }, false);
     expect(streaks).toHaveBeenCalledTimes(active * 4);
-    expect(tips).toHaveBeenCalledTimes(active);
+    expect(tips).not.toHaveBeenCalled();
     const newContacts = beat.targets.filter(target => {
       const age = distance * KEY_CELL_MS - target.flightMs;
       return age >= 0 && age < 88;
     }).length;
-    expect(glints).toHaveBeenCalledTimes(active * 2 + newContacts * 7);
+    const contactRings = beat.targets.filter(target => {
+      const age = distance * KEY_CELL_MS - target.flightMs;
+      return age >= 0 && age < 45;
+    }).length;
+    expect(glints).toHaveBeenCalledTimes(active + newContacts * 7 + contactRings);
   }
   effects.root.destroy();
 });

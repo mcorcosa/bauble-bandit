@@ -86,12 +86,17 @@ it('clears the baked preview on native cancel and before a released wrap finishe
   const lit = () => update.mock.lastCall?.[1].some(tile => (tile.matchGlow ?? 0) > 0);
 
   emit('pointerdown', 0);
+  tick({ deltaMS: 16 });
+  const glass = update.mock.lastCall?.at(6) as import('../src/presentation/CampaignBoardLayer').BoardGlassFrame | undefined;
+  expect(glass?.touchedId).toBe(initial.board.cells[shift.index * 6 + 2]);
+  expect(glass?.deltaMS).toBe(16);
   emit('globalpointermove', shift.offset);
   tick({ deltaMS: 160 });
   expect(lit()).toBe(true);
   canvas.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerId: 7 }));
   tick({ deltaMS: 16 });
   expect(lit()).toBe(false);
+  expect(glass?.touchedId).toBeUndefined();
   expect(session.state).toBe(initial);
 
   emit('pointerdown', 0);

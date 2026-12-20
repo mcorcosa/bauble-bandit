@@ -1,4 +1,5 @@
-import { Assets, Container, DOMAdapter, Rectangle, Sprite, Texture, TilingSprite } from 'pixi.js';
+import { BoughPaint, BoughPerformance } from './BoughPerformance';
+import { Assets, BufferImageSource, Container, DOMAdapter, Rectangle, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import type { TreeLightArt } from './CaughtLightsWin';
 import { loadCatGestureArt } from './CampaignCatGestures';
@@ -11,6 +12,26 @@ let stage: Texture | undefined;
 let perimeter: { paper: Texture; top: Texture; end: Texture; left: Texture; right: Texture } | undefined;
 let winArt: TreeLightArt | undefined;
 let gestureArt: Awaited<ReturnType<typeof loadCatGestureArt>> | undefined;
+let portraitMatte: Texture | undefined;
+
+/** Reveal the matching paper under the obsolete baked achievement buttons. */
+function portraitHeaderMask(header: Texture): Sprite {
+  if (!portraitMatte || portraitMatte.width !== header.width || portraitMatte.height !== header.height) {
+    const { width, height } = header;
+    const pixels = new Uint8Array(width * height * 4).fill(255);
+    const feather = 12;
+    for (let y = 263 - feather; y < 362 + feather; y++) {
+      for (let x = 56 - feather; x < 426 + feather; x++) {
+        const distance = Math.max(56 - x, x - 426, 263 - y, y - 362, 0);
+        const opacity = Math.round(255 * Math.min(1, distance / feather));
+        pixels[(y * width + x) * 4] = opacity;
+      }
+    }
+    portraitMatte = new Texture({ source: new BufferImageSource({ resource: pixels, width, height,
+      format: 'rgba8unorm', scaleMode: 'linear' }) });
+  }
+  return new Sprite({ texture: portraitMatte, eventMode: 'none', label: 'campaign-header-matte' });
+}
 
 // Crop and feather the cat, prop and tree from the authored campaign header.
 // The same transform registers the animated face and the tree lights.
@@ -36,6 +57,62 @@ export function caughtLightsGestureArt() { return gestureArt; }
 
 export function caughtLightsStage(): Texture | undefined { return stage; }
 
+/** The painted campaign scene is a viewport backdrop, independent of board and HUD coordinates. */
+export class UnderBoughStage extends Container {
+  private readonly landscapeArt;
+  private readonly portraitArt;
+
+  private readonly acting = new BoughPerformance();
+  constructor(landscape: Texture, portrait: Texture) {
+    super({ label: 'under-bough-stage', eventMode: 'none' });
+    this.landscapeArt = this.scene(landscape, 'landscape');
+    this.portraitArt = this.scene(portrait, 'portrait');
+  }
+
+  impact(strong: boolean) { this.acting.impact(strong); }
+  advance(dt: number, reduced: boolean, busy: boolean, outcome: 'playing'|'won'|'retry') {
+    const scene = this.landscapeArt.root.visible ? this.landscapeArt : this.portraitArt;
+    this.acting.update(scene.paint, dt, reduced, busy, outcome);
+  }
+  private scene(texture: Texture, view: 'portrait' | 'landscape') {
+    const root = this.addChild(new Container({ eventMode: 'none' }));
+    const image = root.addChild(new Sprite({ texture, eventMode: 'none' }));
+    const edge = (x: number, y: number, w: number, h: number) => {
+      const sample = new Texture({ source: texture.source, frame: new Rectangle(x, y, w, h) });
+      this.once('destroyed', () => sample.destroy());
+      return root.addChild(new Sprite({ texture: sample, eventMode: 'none' }));
+    };
+    const paint = root.addChild(new BoughPaint(view));
+    return { root, image, paint, side: edge(texture.width - 1, 0, 1, texture.height),
+      foot: edge(0, texture.height - 1, texture.width, 1), corner: edge(texture.width - 1, texture.height - 1, 1, 1) };
+  }
+
+  layout(width: number, height: number, x: number, y: number, landscape: boolean): void {
+    this.landscapeArt.root.visible = landscape;
+    this.portraitArt.root.visible = !landscape;
+    const { image, paint, side, foot, corner } = landscape ? this.landscapeArt : this.portraitArt;
+    const aspect = image.texture.width / image.texture.height;
+    // Keep the illustrated ornament above the goal rail, including on short phones.
+    const landscapeHeight = height * (width / height > 2 ? .82 : .90);
+    const artWidth = landscape ? Math.min(width, landscapeHeight * aspect)
+      : Math.min(width, (132 - y) / .24 * aspect);
+    const artHeight = artWidth / aspect;
+    image.position.set(x, y);
+    image.setSize(artWidth, artHeight);
+    paint.prepare();
+    paint.position.copyFrom(image.position);
+    paint.scale.copyFrom(image.scale);
+    const place = (sprite: Sprite, left: number, top: number, w: number, h: number) => {
+      sprite.visible = w > 0 && h > 0;
+      if (sprite.visible) { sprite.position.set(left, top); sprite.setSize(w, h); }
+    };
+    // Extend the edge pixels into letterbox space without a color discontinuity
+    // or a distorted character. Each corner uses the exact adjacent raster pixel.
+    place(side, x + artWidth, y, width - artWidth, artHeight);
+    place(foot, x, y + artHeight, artWidth, height - artHeight);
+    place(corner, x + artWidth, y + artHeight, width - artWidth, height - artHeight);
+  }
+}
 export class CampaignEvergreen extends Container {
   private readonly paper: TilingSprite;
   private readonly top: Sprite;
@@ -50,6 +127,9 @@ export class CampaignEvergreen extends Container {
     this.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
     this.paper = this.addChild(new TilingSprite({ texture: art.paper }));
     this.header = this.addChild(new Sprite({ texture: header, label: 'campaign-evergreen' }));
+    // The portrait achievements button is now entirely live UI. Reveal the
+    // registered paper behind the two obsolete baked buttons in the header.
+    this.header.mask = this.addChild(portraitHeaderMask(header));
     this.top = this.addChild(new Sprite(art.top));
     this.left = this.addChild(new Sprite(art.left));
     this.left.anchor.set(0, 1);
@@ -69,6 +149,9 @@ export class CampaignEvergreen extends Container {
     this.left.scale.set(landscape ? .77 : 1);
     this.right.scale.set(landscape ? .77 : 1);
   }
+
+  /** Shell routes use the same paper and garlands without the board's baked header. */
+  hideHeader(): void { this.header.visible = this.end.visible = false; }
 
   fitViewport(width: number, height: number, centerX = LOGICAL_SCREEN.width / 2, centerY = LOGICAL_SCREEN.height / 2): void {
     const w = width / LIGHTS_SCALE.x, h = height / LIGHTS_SCALE.y;
@@ -93,6 +176,16 @@ export function caughtLightsBackground(texture: Texture): Container {
   return sprite;
 }
 
+/** The live painted campaign does not use any of the legacy registered cat layers. */
+export async function loadBoughCampaignStage(): Promise<() => UnderBoughStage> {
+  const [landscape, portrait] = await Promise.all([
+    Assets.load<Texture>(BAUBLE_ASSETS + 'under-bough/landscape.webp'),
+    Assets.load<Texture>(BAUBLE_ASSETS + 'under-bough/portrait.webp'),
+  ]);
+  return () => new UnderBoughStage(landscape, portrait);
+}
+
+/** Load the registered sculpted cat, tree lights, paper and perimeter. */
 export async function loadCampaignEvergreen(): Promise<() => Container> {
   const load = (file: string) => Assets.load<Texture>(BAUBLE_ASSETS + 'caught-lights/' + file);
   const [texture, halo, topper, gestures, paper, trim] = await Promise.all([

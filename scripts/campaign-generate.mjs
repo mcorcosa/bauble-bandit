@@ -44,6 +44,8 @@ const level95ArchivePath = new URL('tests/domain/campaign-level-95-revision-arch
 const archivedLevel95Budget = new Map(JSON.parse(readFileSync(level95ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
 const level106ArchivePath = new URL('tests/domain/campaign-level-106-revision-archive.json', root);
 const archivedLevel106Budget = new Map(JSON.parse(readFileSync(level106ArchivePath, 'utf8')).map(proof => [proof.level, proof]));
+const firstSwipesArchivePath = new URL('tests/domain/campaign-first-swipes-revision-archive.json', root);
+const archivedFirstSwipes = new Map(JSON.parse(readFileSync(firstSwipesArchivePath, 'utf8')).map(proof => [proof.level, proof]));
 const openingsPath = new URL('src/domain/campaignOpenings.ts', root);
 const lateOpeningsPath = new URL('src/domain/campaignLateOpenings.ts', root);
 const extensionOpeningsPath = new URL('src/domain/campaignExtensionOpenings.ts', root);
@@ -629,6 +631,8 @@ function verifyFixedOpenings(domain) {
     if (beforeLevel95Budget) verifyArchive(domain, beforeLevel95Budget, domain.CAMPAIGN_STAR_INCREASE_REVISION);
     const beforeLevel106Budget = archivedLevel106Budget.get(level);
     if (beforeLevel106Budget) verifyArchive(domain, beforeLevel106Budget, domain.CAMPAIGN_STAR_INCREASE_REVISION);
+    const beforeFirstSwipes = archivedFirstSwipes.get(level);
+    if (beforeFirstSwipes) verifyArchive(domain, beforeFirstSwipes, domain.CAMPAIGN_LENGTH_REVISION);
     const beforeLength = archivedLength.get(level);
     const beforeLengthRevision = domain.preLengthCampaignRevision(level);
     if (beforeLength) verifyArchive(domain, beforeLength, beforeLengthRevision);
@@ -656,7 +660,7 @@ function verifyFixedOpenings(domain) {
       }
     }
     const current = currentProof(domain, level, archived ?? proof);
-    const prior = beforeLevel106Budget ?? beforeLevel95Budget ?? beforeLevel89Relief ?? beforeLevel86Relief ?? beforeLevel80Score ?? beforeLevel70Score ?? beforeLevel69Relief ??
+    const prior = beforeFirstSwipes ?? beforeLevel106Budget ?? beforeLevel95Budget ?? beforeLevel89Relief ?? beforeLevel86Relief ?? beforeLevel80Score ?? beforeLevel70Score ?? beforeLevel69Relief ??
       beforeLevel59Score ?? beforeStarIncrease ?? beforeLevel18Relief ?? beforeLength ?? beforeLongStage?.proof ?? oldBudget?.proof ??
       revisionEight ?? continued?.proof ?? archived;
     if (mode === '--update-goals' && prior) {

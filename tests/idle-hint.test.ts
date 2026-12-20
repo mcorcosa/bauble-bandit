@@ -5,6 +5,39 @@ import { attemptShift, createGame, findMatches, legalMoves, shiftBoard } from '.
 import { projectTiles } from '../src/presentation/playProjection';
 function onboardingSession(seed?: number | import('../src/domain').GameState) { return new PlaySession(seed, undefined, { onboardingHint: true }); }
 
+it('campaign hints use an exact source ring and destination with a compact trail, then hide on takeover', async () => {
+  const { Application, Container } = await import('pixi.js');
+  await import('./pixi-filter-context');
+  const { PixiBoard } = await import('../src/presentation/PixiBoard');
+  const { CampaignPlayback } = await import('../src/application/CampaignPlayback');
+  const { createCampaignAttempt, attemptCampaignShift } = await import('../src/domain');
+  const opening = createCampaignAttempt(2);
+  const attempt = attemptCampaignShift(opening, { axis: 'column', index: 2, offset: 1 }).state;
+  const session = new CampaignPlayback(attempt, () => true, vi.fn());
+  const parent = new Container(), ticker = { add: vi.fn(), remove: vi.fn() };
+  const view = new PixiBoard({ ticker } as unknown as InstanceType<typeof Application>, parent, session);
+  const root = parent.children[0], tick = ticker.add.mock.calls[0][0];
+  tick({ deltaMS: 3000 });
+  const arrow = root.getChildByLabel('idle-hint-arrow')!, source = root.getChildByLabel('campaign-hint-source')!;
+  const destination = root.getChildByLabel('idle-hint-destination')!;
+  expect(root.getChildByLabel('campaign-hint-lane')).toBeNull();
+  expect([source.x, source.y]).toEqual([arrow.x, arrow.y]);
+  expect(destination.x - source.x).toBe(120);
+  expect(destination.y).toBe(source.y);
+  expect(arrow.getChildByLabel('hint-shaft-color')?.visible).toBe(false);
+  expect(arrow.getChildByLabel('campaign-hint-trail')?.visible).toBe(true);
+  expect((arrow.getChildByLabel('hint-head-color') as import('pixi.js').Graphics).tint).toBe(0xfff3dc);
+  expect((arrow.getChildByLabel('hint-head-halo') as import('pixi.js').Graphics).tint).toBe(0x104f49);
+  expect(arrow.alpha).toBeGreaterThanOrEqual(.84);
+  expect(destination.alpha).toBe(arrow.alpha);
+  expect(session.begin(1, 3.5, 4.5)).toBe(true);
+  tick({ deltaMS: 1 });
+  expect(source.visible).toBe(false);
+  expect(destination.visible).toBe(false);
+  expect(session.state).toBe(attempt);
+  view.destroy();
+});
+
 it('waits 750ms for the onboarding hint, wobbles only the indicated line and repeats the identical clue without authority changes', () => {
   const session = onboardingSession(), before = session.state;
   session.update(FIRST_IDLE_HINT_WAIT_MS - 1); expect(session.frame.hint).toBeUndefined();

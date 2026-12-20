@@ -3,6 +3,7 @@ import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import { CAT_GESTURE_CLIPS } from './catGestureFrames';
 import { CatPortrait, clipPose, mixPose, REST, type CatTake, type PortraitArt } from './CatPortrait';
 import type { WardrobeAttachments } from './BaubleWardrobeAccessories';
+import { isBoardReaction, reactionPose, type BoardReaction } from './catBoardReactions';
 
 const IDLES = [
   { take: 'pocket', wait: 8500 }, { take: 'bulb', wait: 10500 }, { take: 'doze', wait: 14000 },
@@ -11,7 +12,7 @@ const REDUCED_HOLD_MS = 420;
 const HANDOFF_MS = 135;
 const RELEASE_MS = 150;
 const BLINK_START_MS = 2200;
-export type CatReaction = 'pounce' | 'clamp';
+export type CatReaction = 'pounce' | 'clamp' | BoardReaction;
 export type CatActivity = 'quiet' | 'resolving' | 'interrupted';
 export type CatIdle = (typeof IDLES)[number]['take'];
 
@@ -35,12 +36,20 @@ function frameAt(durations: readonly number[], age: number): number | undefined 
 }
 
 export class CampaignCatGestures {
-  private readonly portrait: CatPortrait;
-  get sprite() { return this.portrait.body; }
-  get root() { return this.portrait.root; }
+  private readonly portrait?: CatPortrait;
+  private drawn = false;
+  private poseLabel?: string;
+  get sprite() {
+    if (!this.portrait) throw new Error('This gesture clock has no legacy portrait.');
+    return this.portrait.body;
+  }
+  get root() {
+    if (!this.portrait) throw new Error('This gesture clock has no legacy portrait.');
+    return this.portrait.root;
+  }
   onIdle?: (take: CatIdle) => () => void;
   private stopIdle?: () => void;
-  private active?: { take: CatTake; reaction: boolean; elapsed: number; cued: boolean };
+  private active?: { take: CatTake | BoardReaction; reaction: boolean; elapsed: number; cued: boolean };
   private quiet = 0;
   private blinkClock = 0;
   private nextIdle = 0;
@@ -52,12 +61,11 @@ export class CampaignCatGestures {
   private settleAge = 0;
   private settling = false;
 
-  constructor(art: PortraitArt, _bow?: Sprite, _stageScale = { x: 1, y: 1 }) {
-    this.portrait = new CatPortrait(art);
-    this.sprite.visible = false;
+  constructor(art?: PortraitArt, _bow?: Sprite, _stageScale = { x: 1, y: 1 }) {
+    if (art) this.portrait = new CatPortrait(art);
   }
 
-  private start(take: CatTake, reaction: boolean, elapsed = 0) {
+  private start(take: CatTake | BoardReaction, reaction: boolean, elapsed = 0) {
     this.endIdle();
     this.startPose = this.pose;
     this.active = { take, reaction, elapsed, cued: false };
@@ -71,7 +79,10 @@ export class CampaignCatGestures {
   }
 
   react(reaction: CatReaction, column = 3): void {
-    const take = reaction === 'clamp' ? reaction : column < 3 ? 'pounce-left' : column >= 5 ? 'pounce-right' : 'pounce';
+    const take = reaction !== 'pounce' ? reaction : column < 3 ? 'pounce-left' : column >= 5 ? 'pounce-right' : 'pounce';
+    if (isBoardReaction(take) && this.active && this.recovering === undefined) {
+      if (this.active.take === take || (take === 'combo' && (this.active.take === 'ice' || this.active.take === 'chain'))) return;
+    }
     this.start(take, true);
   }
 
@@ -139,7 +150,7 @@ export class CampaignCatGestures {
   private release(delta: number, reduced: boolean) {
     this.endIdle();
     this.quiet = this.blinkClock = 0;
-    if (!reduced && this.sprite.visible) {
+    if (!reduced && (this.portrait?.body.visible ?? this.drawn)) {
       if (this.recovering === undefined) {
         this.recovering = 0;
         this.startPose = this.pose;
@@ -148,14 +159,20 @@ export class CampaignCatGestures {
       this.recovering += delta;
       const t = Math.min(1, this.recovering / RELEASE_MS);
       if (t < 1) {
-        this.draw(mixPose(this.startPose, REST, t*t*(3-2*t)), this.sprite.texture.label ?? 'campaign-cat-release');
+        this.draw(mixPose(this.startPose, REST, t*t*(3-2*t)), this.portrait?.body.texture.label ?? this.poseLabel ?? 'campaign-cat-release');
         return;
       }
     }
     this.rest();
   }
 
-  private play(take: CatTake, age: number, reduced: boolean) {
+  private play(take: CatTake | BoardReaction, age: number, reduced: boolean) {
+    if (isBoardReaction(take)) {
+      const target = reactionPose(take, age, reduced, this.startPose);
+      if (!target) return false;
+      this.draw(target, `campaign-cat-${take}-${target.expression}`);
+      return true;
+    }
     const clip = CAT_GESTURE_CLIPS[take];
     const index = reduced ? (age < REDUCED_HOLD_MS ? clip.reducedFrame : undefined) : frameAt(clip.durations, age);
     if (index === undefined) return false;
@@ -174,12 +191,15 @@ export class CampaignCatGestures {
 
   private draw(pose: typeof REST, label: string) {
     this.pose = pose;
-    this.portrait.draw(pose, label);
+    this.drawn = true;
+    this.poseLabel = label;
+    this.portrait?.draw(pose, label);
   }
 
   private rest() {
     this.endIdle();
-    this.sprite.visible = false;
+    this.drawn = false;
+    if (this.portrait) this.portrait.body.visible = false;
     this.pose = REST;
     this.active = undefined;
     this.recovering = undefined;

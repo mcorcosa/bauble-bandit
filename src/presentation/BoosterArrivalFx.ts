@@ -8,7 +8,7 @@ import { BOARD_CELL } from './layout';
 import type { TileProjection } from './playProjection';
 import { boardPoint, screenPoint } from './BakedDepth';
 import type { PixiCampaignBoardLayer } from './CampaignBoardLayer';
-import { comet, contactSparks, sparkDust } from './BoosterSparkArt';
+import { comet, contactSparks, sparkDust, swirlRibbon, RUBY_LIGHT, CROSS_LIGHT } from './BoosterSparkArt';
 
 type Point = { x: number; y: number };
 type Booster = { id: string; kind: BoosterKind };
@@ -92,18 +92,18 @@ function flight(g: Graphics, from: Point, to: Point, t: number, purchased: boole
 function makeFan() {
   const g = new Graphics({ label: 'arrival-gold-fan', eventMode: 'none' });
   g.context.batchMode = 'no-batch';
-  for (let r=72; r>=46; r-=4) g.circle(0,0,r).fill({ color: 0xffc653, alpha: .09 });
+  for (let r=72; r>=46; r-=4) g.circle(0,0,r).fill({ color: 0xe9c485, alpha: .035 });
   for (let i=0;i<16;i++) {
     const a=i*Math.PI/8, r=i%2 ? 56 : 70, half=i%2 ? .09 : .13;
     const point=(angle: number,radius: number) => [Math.cos(angle)*radius,Math.sin(angle)*radius];
     const left=point(a-half,32), right=point(a+half,32), tip=point(a,r), base=point(a,31);
-    g.poly([...left,...tip,...right]).fill(i%2 ? 0xf3b24d : 0xe7a43c);
-    g.poly([...left,...tip,...base]).fill(i%2 ? 0xffda73 : 0xffe6a3);
+    g.poly([...left,...tip,...right]).fill({color: i%2 ? 0xe9a75b : 0xc98e4c,alpha:.86});
+    g.poly([...left,...tip,...base]).fill({color: i%2 ? 0xffedb5 : 0xffe6a3,alpha:.93});
     if (!(i%2)) g.circle(tip[0],tip[1],1.7).fill(CORE);
   }
-  g.circle(0,0,44).fill(0xae6222).stroke({color:0xffe296,width:2})
-    .circle(0,0,40).fill(0xffcf67).stroke({color:0xdb8b2c,width:1.6})
-    .circle(0,0,35).fill(0xffe7a5).stroke({color:CORE,width:2});
+  g.circle(0,0,44).fill({color:0x15382b,alpha:.88}).stroke({color:0xffe296,width:2})
+    .circle(0,0,40).stroke({color:0xb78d57,width:2.1})
+    .circle(0,0,35).fill({color:0xe9c485,alpha:.18}).stroke({color:CORE,width:1.6});
   for (const [x,y,size] of [[-48,-34,7],[47,-32,5],[-42,40,4],[49,32,8]]) glint(g,{x,y},size,1);
   return g;
 }
@@ -241,7 +241,19 @@ export class BoosterArrivalFx {
       for (const side of [-1,1]) glint(this.ink,{x:p.x+side*(20+9*seat)*scale,y:ovalY-(5+10*seat)*scale},
         (4+2*seat)*scale,Math.sin(seat*Math.PI));
     }
-    if (!arrival.sources) contactSparks(this.impact, p, reduced ? age : age - 225, tile.y * SIZE + tile.x, reduced, 1.2);
+    const jewel = arrival.kind === 'bomb' ? RUBY_LIGHT : arrival.kind === 'crossburst' ? CROSS_LIGHT : GOLD;
+    const contactAge = reduced ? age : age - (arrival.sources ? 200 : 225);
+    contactSparks(this.impact, p, contactAge, tile.y * SIZE + tile.x, reduced, arrival.sources ? 1.3 : 1.2,
+      arrival.sources ? jewel : GOLD);
+    if (!reduced && contactAge >= 0 && contactAge < 165) {
+      const pulse = contactAge / 165;
+      const orbit = Array.from({ length: 25 }, (_, i) => {
+        const a = i * Math.PI / 12;
+        const radius = (14 + 27 * pulse) * scale;
+        return { x: p.x + radius * Math.cos(a), y: p.y + radius * .9 * Math.sin(a) };
+      });
+      swirlRibbon(this.impact, orbit, jewel, 1 - pulse, scale);
+    }
 
     this.hero.visible = pose.alpha > 0;
     this.hero.texture = art.body;

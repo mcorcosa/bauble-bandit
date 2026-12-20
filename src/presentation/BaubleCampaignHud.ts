@@ -3,7 +3,7 @@ import type { CampaignAttempt } from '../domain';
 import { PUBLIC_TITLE } from '../branding';
 import { baubleGoalTexture } from './BaubleBanditArt';
 import { BANDIT_FONT, banditVignette } from './BaubleBanditHud';
-import { BANDIT_CREAM, BANDIT_INK, BANDIT_TEAL, LANDSCAPE_CAMPAIGN } from './BaubleBanditLayout';
+import { BANDIT_CREAM, BANDIT_INK, LANDSCAPE_CAMPAIGN } from './BaubleBanditLayout';
 import {
   CampaignEvergreen, caughtLightsBackground, caughtLightsGestureArt, caughtLightsStage, caughtLightsWinArt,
   landscapeMascotMask, LANDSCAPE_MASCOT_CROP, LIGHTS_SCALE,
@@ -16,29 +16,27 @@ import type { WardrobeLoadout } from '../application/CampaignWardrobeCatalog';
 import { CAT_WARDROBE_ENABLED } from '../application/campaignFeatures';
 import { createWardrobeAttachments } from './BaubleWardrobeAccessories';
 import { CollectibleStarArt } from './CollectibleStarArt';
-import { campaignUiPanel, campaignUiX } from './BaubleCampaignPerspective';
 import type { BoardProjection } from './BaubleBoardPerspective';
 import type { BrandArt } from './BrandArt';
 import { PENGUIN_TEXTURES, type PolarArt } from './PolarArt';
 
 const pointsFormat = new Intl.NumberFormat('en');
 const COMPLETE_GREEN = 0x286b38;
-const GOAL_BAR = { x: 26, y: 166, width: 338, height: 41 } as const;
-const GOAL_START = 84, GOAL_END = 306;
-const GOAL_ICON_Y = 178, GOAL_COUNT_Y = 195, GOAL_FONT = 19, GOAL_GUTTER = 10;
-const PLATE_INSET = 3;
-const levelRibbon = new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
-  colorStops: [{ offset: 0, color: 0x29716b }, { offset: 1, color: 0x18574f }] });
-const movesRibbon = new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
+const GOAL_FONT = 19;
+const GOAL_COMPLETE_MS = 330;
+const CHECK_POP_MS = 220;
+const FINAL_MOVE_MS = 330;
+const supportsCanvasGradients = typeof CanvasRenderingContext2D !== 'undefined';
+const levelRibbon = !supportsCanvasGradients ? 0x17645f : new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
+  colorStops: [{ offset: 0, color: 0x307b6f }, { offset: 1, color: 0x18574f }] });
+const movesRibbon = !supportsCanvasGradients ? 0xf6d499 : new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
   colorStops: [{ offset: 0, color: 0xffebc0 }, { offset: 1, color: 0xf0cd91 }] });
-const campaignRailPaper = new FillGradient({
-  start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
-  colorStops: [{ offset: 0, color: 0xfff9ed }, { offset: 1, color: 0xfbedd5 }],
-});
+const paper = !supportsCanvasGradients ? 0xfff9ef : new FillGradient({ start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
+  colorStops: [{ offset: 0, color: 0xfff9ef }, { offset: 1, color: 0xf9edda }] });
 
 export function campaignRailPanel(panel: Graphics, x: number, y: number, width: number, height: number, radius: number): void {
-  panel.roundRect(x, y + 1.5, width, height, radius).fill({ color: 0x754d27, alpha: .10 })
-    .roundRect(x, y, width, height, radius).fill(campaignRailPaper).stroke({ color: 0xcba876, width: 1.1 });
+  panel.roundRect(x, y + 2, width, height, radius).fill({ color: 0x775029, alpha: .12 })
+    .roundRect(x, y, width, height, radius).fill(paper).stroke({ color: 0xd9ab61, width: 1.1 });
 }
 // Tint the existing gold ribbon so its fold, edge and highlight keep their shading.
 const MOVE_TONES = [
@@ -60,8 +58,23 @@ function pointsBadge(): Container {
   badge.addChild(new Graphics()
     .roundRect(-15, -9, 30, 18, 4).fill(0x205d56).stroke({ color: 0xd7b475, width: 1.15 })
     .moveTo(-10.5, -6.5).lineTo(10.5, -6.5).stroke({ color: 0xa2c2a8, width: .65 }),
-  caption('PTS', 0, .4, 15, BANDIT_CREAM));
+  caption('PTS', 0, .4, 10.5, BANDIT_CREAM));
   return badge;
+}
+
+interface GoalView {
+  count: Text;
+  check: Graphics;
+  icon: Container;
+  completePlate: Graphics;
+  completionLight: Graphics;
+  completionSparkle: Graphics;
+  name: string;
+  measured: number;
+  iconScaleX: number;
+  iconScaleY: number;
+  completed?: boolean;
+  completionAge?: number;
 }
 
 export class BaubleCampaignHud {
@@ -76,35 +89,31 @@ export class BaubleCampaignHud {
   private readonly portraitBackground?: Container;
   private readonly stage = caughtLightsStage();
   private readonly title?: Container;
+  private readonly titleScale: number;
   private readonly level: Text;
   private readonly levelLabel: Text;
   private readonly moves: Text;
   private readonly movesLabel: Text;
   private remaining?: number;
   private pulseAge?: number;
-  private projection?: BoardProjection;
   private readonly milestone: boolean;
   private landscape = false;
-  private readonly wideGoals: boolean;
   private landscapeGuide?: boolean;
   readonly gestures?: CampaignCatGestures;
   private win?: CaughtLightsWin;
-  private readonly goalViews: {
-    count: Text; check: Graphics; icon: Container; completePlate: Graphics; name: string;
-    measured: number; iconScaleX: number; iconScaleY: number;
-  }[];
+  private readonly goalViews: GoalView[];
 
   constructor(attempt: CampaignAttempt, art: PolarArt, brand?: BrandArt, stageMounted = false, equipped: WardrobeLoadout = {}) {
     this.milestone = attempt.level % 10 === 0;
-    this.wideGoals = attempt.goals.some(goal => !goal.color);
     this.root.label = 'campaign-hud';
     this.root.eventMode = 'none';
+    const mascot = this.mascot;
     if (this.stage) {
       const worn = CAT_WARDROBE_ENABLED ? createWardrobeAttachments('campaign', equipped) : undefined;
       // The reference plate includes the resting pose. The animated crop registers
       // to that pose exactly, including its lit tail and the neighboring tree.
       if (!stageMounted) this.portraitBackground = this.root.addChild(caughtLightsBackground(this.stage));
-      this.mascotPaint = this.mascot.addChild(new Sprite({ texture: this.stage, visible: false }));
+      this.mascotPaint = mascot.addChild(new Sprite({ texture: this.stage, visible: false }));
       this.mascotPaint.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
       const art = caughtLightsGestureArt();
       if (art) {
@@ -113,10 +122,10 @@ export class BaubleCampaignHud {
         const expression = this.gestures.root;
         expression.position.set(CAT_GESTURE_ART.x * LIGHTS_SCALE.x, CAT_GESTURE_ART.y * LIGHTS_SCALE.y);
         expression.scale.set(LIGHTS_SCALE.x, LIGHTS_SCALE.y);
-        this.mascot.addChild(expression);
+        mascot.addChild(expression);
       }
-      if (worn) this.mascot.addChild(worn.root);
-      this.root.addChild(this.mascot);
+      if (worn) mascot.addChild(worn.root);
+      this.root.addChild(mascot);
       this.title = brand?.logo('horizontal', 112, 72, 157, 67) ?? caption(PUBLIC_TITLE.replace(' ', '\n'), 112, 72, 26);
       this.root.addChild(this.title);
     } else {
@@ -131,26 +140,23 @@ export class BaubleCampaignHud {
       cat.scale.set(.74);
       cat.position.set(79, 3);
       this.title = brand?.logo('horizontal', 101, 57, 159, 78) ?? caption(PUBLIC_TITLE.replace(' ', '\n'), 101, 57, 28);
-      this.mascot.addChild(cat);
-      this.root.addChild(this.mascot, this.title);
+      mascot.addChild(cat);
+      this.root.addChild(mascot, this.title);
     }
-
+    this.titleScale = this.title!.scale.x;
     this.level = caption(String(attempt.level), 53.5, 191, 23, BANDIT_CREAM);
     this.level.label = 'campaign-level';
     this.moves = caption('', 336.5, 191, 23, 0x68472c);
     this.moves.label = 'campaign-moves';
-    this.movesLabel = caption('Moves', 336.5, 174.5, 16, 0x765030);
+    this.movesLabel = caption('Moves', 336.5, 174.5, 15, 0x765030);
     this.movesLabel.label = 'campaign-moves-label';
-    this.levelLabel = Object.assign(caption('Level', 53.5, 174.5, 16, BANDIT_CREAM), { label: 'campaign-level-label' });
+    this.levelLabel = Object.assign(caption('Level', 53.5, 174.5, 15, BANDIT_CREAM), { label: 'campaign-level-label' });
     this.root.addChild(this.bar, this.meters, this.moveBadge, this.movesExhausted,
       this.levelLabel, this.movesLabel, this.level, this.moves);
-    this.drawRibbon(this.meters, 26, this.stage ? levelRibbon : BANDIT_TEAL, 0x245a50, 0x8db6a3);
-    this.drawRibbon(this.moveBadge, 309, this.stage ? movesRibbon : 0xf6d499, 0xc49b63, 0xffebbe);
-    this.drawRibbon(this.movesExhausted, 309, 0x85283e, 0xffdb9c, 0xf4a771, 2);
     const starArt = attempt.goals.some(goal => goal.kind === 'stars') ? new CollectibleStarArt() : undefined;
     if (starArt) this.root.once('destroyed', () => starArt.destroy());
     this.goalViews = attempt.goals.map(({ color, kind, target }) => {
-      const count = caption('', 0, GOAL_COUNT_Y, GOAL_FONT);
+      const count = caption('', 0, 181, GOAL_FONT);
       const key = color ?? kind;
       const name = color ? color.charAt(0).toUpperCase() + color.slice(1) + ' baubles' : kind === 'stars' ? 'Stars' : 'Points';
       count.label = 'campaign-goal:' + key;
@@ -159,6 +165,8 @@ export class BaubleCampaignHud {
       count.accessiblePointerEvents = 'none';
       count.tabIndex = -1;
       const completePlate = this.root.addChild(new Graphics({ label: 'campaign-complete-plate:' + key }));
+      const completionLight = this.root.addChild(new Graphics({ label: 'campaign-complete-light:' + key,
+        eventMode: 'none', visible: false }));
       const check = new Graphics().circle(0, 0, 6.5).fill(COMPLETE_GREEN).stroke({ color: 0xfff9e9, width: 1 })
         .moveTo(-3.2, 0).lineTo(-.9, 2.4).lineTo(3.7, -2.7).stroke({ color: 0xffffff, width: 1.8, cap: 'round', join: 'round' });
       check.label = 'campaign-complete:' + key;
@@ -180,45 +188,88 @@ export class BaubleCampaignHud {
       } else {
         icon = pointsBadge();
       }
-      icon.y = GOAL_ICON_Y;
-      this.root.addChild(icon, count, check);
+      icon.y = 181;
+      const completionSparkle = new Graphics({ label: 'campaign-complete-sparkle:' + key, eventMode: 'none', visible: false })
+        .poly([0, -4.1, 1, -1.1, 3.8, 0, 1, 1.1, 0, 4.1, -1, 1.1, -3.8, 0, -1, -1.1])
+        .fill(0xfff1bc).stroke({ color: 0xc28c38, width: .75, join: 'round' });
+      this.root.addChild(icon, count, check, completionSparkle);
       // Reserve the widest possible numeral in every numerator column, including grouped points.
       const digits = '0123456789'.split('');
       const widest = digits.reduce((a, b) => CanvasTextMetrics.measureText(a, count.style).width >=
         CanvasTextMetrics.measureText(b, count.style).width ? a : b);
       const denominator = kind === 'points' ? pointsFormat.format(target) : String(target);
       count.text = denominator.replace(/\d/g, widest) + '/' + denominator;
-      return { count, check, icon, completePlate, name, measured: count.bounds.width,
+      return { count, check, icon, completePlate, completionLight, completionSparkle, name, measured: count.bounds.width,
         iconScaleX: icon.scale.x, iconScaleY: icon.scale.y };
     });
     this.layoutPortraitGoals();
-    this.drawPanel();
+    this.positionStatus(false);
     this.update(attempt);
   }
 
   private layoutPortraitGoals(): void {
+    this.layoutGoalRow(84, 155, 222, 50, false);
+  }
+
+  private layoutGoalRow(x: number, y: number, width: number, height: number, landscape: boolean): void {
     const fields = this.goalViews;
-    const width = GOAL_END - GOAL_START;
-    const equalWidth = width / fields.length;
-    const weights = fields.map(({ measured, icon }) => Math.max(measured, icon.width + 14));
+    const maxFont = landscape ? 25 : fields.length === 1 ? 25 : 23;
+    const iconFactor = landscape ? 1.3 : 1;
+    for (const { icon, iconScaleX, iconScaleY } of fields) icon.scale.set(iconScaleX * iconFactor, iconScaleY * iconFactor);
+    const weights = fields.map(({ measured, icon }) => Math.max(measured * maxFont / GOAL_FONT, icon.width + 14));
     const total = weights.reduce((sum, weight) => sum + weight, 0);
-    const equal = Math.max(...weights) + GOAL_GUTTER <= equalWidth;
-    const fit = Math.min(1, (width - fields.length * GOAL_GUTTER) / total);
+    const equalWidth = width / fields.length;
+    const equal = Math.max(...weights) + 10 <= equalWidth;
+    const fit = Math.min(1, (width - fields.length * 10) / total);
     const spare = (width - total * fit) / fields.length;
-    let left = GOAL_START;
-    fields.forEach(({ count, check, icon, completePlate, measured, iconScaleX, iconScaleY }, index) => {
+    let left = x;
+    this.bar.clear();
+    if (landscape) {
+      const { status } = LANDSCAPE_CAMPAIGN;
+      campaignRailPanel(this.bar, status.x, status.y, status.width, status.height, 12);
+    }
+    else if (!this.stage) campaignRailPanel(this.bar, 26, y, 338, height, 12);
+    fields.forEach(({ count, check, icon, completePlate, completionLight, completionSparkle, measured }, index) => {
       const slotWidth = equal ? equalWidth : weights[index] * fit + spare;
       const center = left + slotWidth / 2;
-      left += slotWidth;
-      count.style.fontSize = GOAL_FONT * fit;
-      count.position.set(center, GOAL_COUNT_Y);
-      icon.scale.set(iconScaleX, iconScaleY);
-      icon.position.set(center, GOAL_ICON_Y);
-      check.position.set(icon.x + icon.width / 2 + 1.5, icon.y - 3);
-      const plateWidth = Math.min(slotWidth - 2, Math.max(measured * fit + 9, icon.width + 19));
-      completePlate.clear().roundRect(center - plateWidth / 2, GOAL_BAR.y + PLATE_INSET, plateWidth, GOAL_BAR.height - PLATE_INSET * 2, 8)
+      count.style.fontSize = maxFont * fit;
+      icon.position.set(center, y + (landscape ? 18 : 14));
+      count.position.set(center, y + (landscape ? 47 : 32));
+      check.position.set(icon.x + icon.width / 2 + 1.5, icon.y - 2);
+      const plateWidth = Math.min(slotWidth - 2, Math.max(measured * maxFont / GOAL_FONT * fit + 12, icon.width + 19));
+      completePlate.clear().roundRect(center - plateWidth / 2, y + 3, plateWidth, height - 6, 8)
         .fill(0xe3f0d7).stroke({ color: 0x84a777, width: 1 });
+      completionLight.clear().roundRect(center - plateWidth / 2 + 1.5, y + 4.5, plateWidth - 3, height - 9, 6)
+        .fill(0xffe6a3).stroke({ color: 0xd9ab61, width: 1.2 });
+      completionSparkle.position.set(Math.max(center - plateWidth / 2 + 5, icon.x - icon.width / 2 - 6), icon.y - 2);
+      left += slotWidth;
     });
+  }
+
+  private positionStatus(landscape: boolean): void {
+    const levelX = landscape ? 66 : 53.5;
+    const movesX = landscape ? 406 : 336.5;
+    const top = landscape ? LANDSCAPE_CAMPAIGN.status.y + 10 : 155;
+    const width = landscape ? 61 : 58;
+    this.levelLabel.position.set(levelX, top + 11.5);
+    this.level.position.set(levelX, top + 28);
+    this.movesLabel.position.set(movesX, top + 11.5);
+    this.moves.position.set(movesX, top + 28);
+    this.levelLabel.style.fontSize = this.movesLabel.style.fontSize = landscape ? 19 : 20;
+    this.level.style.fontSize = this.moves.style.fontSize = 26;
+    this.meters.clear();
+    this.drawRibbon(this.meters, levelX - width / 2, top, width, levelRibbon, 0x245a50, 0x8db6a3);
+    this.drawRibbon(this.moveBadge.clear(), movesX - width / 2, top, width, movesRibbon, 0xc49b63, 0xffebbe);
+    this.drawRibbon(this.movesExhausted.clear(), movesX - width / 2, top, width, 0x85283e, 0xffdb9c, 0xf4a771);
+  }
+
+  private drawRibbon(graphics: Graphics, x: number, y: number, width: number,
+    face: number | FillGradient, edge: number, highlight: number): void {
+    graphics.moveTo(x + 2, y).lineTo(x + width - 2, y).quadraticCurveTo(x + width, y, x + width, y + 3)
+      .lineTo(x + width, y + 37).quadraticCurveTo(x + width, y + 40, x + width - 3, y + 40.5)
+      .lineTo(x + width / 2, y + 46).lineTo(x + 3, y + 40.5).quadraticCurveTo(x, y + 40, x, y + 37)
+      .lineTo(x, y + 3).quadraticCurveTo(x, y, x + 2, y).closePath().fill(face).stroke({ width: 1, color: edge })
+      .moveTo(x + 5, y + 3).lineTo(x + width - 5, y + 3).stroke({ width: .9, color: highlight });
   }
 
   layout(landscape: boolean, guided: boolean): void {
@@ -226,93 +277,57 @@ export class BaubleCampaignHud {
     const orientationChanged = this.landscape !== landscape;
     this.landscape = landscape;
     this.landscapeGuide = guided;
+    const mascot = this.mascot;
     if (orientationChanged) {
-      if (this.portraitBackground && !(this.portraitBackground instanceof CampaignEvergreen)) {
-        this.portraitBackground.visible = !landscape;
-      }
-      if (this.mascotPaint) {
+      if (this.portraitBackground && !(this.portraitBackground instanceof CampaignEvergreen)) this.portraitBackground.visible = !landscape;
+      if (this.mascotPaint && mascot) {
         this.mascotPaint.visible = landscape;
         if (landscape) {
           const mask = this.mascotMask ??= landscapeMascotMask();
-          this.mascot.addChild(mask);
-          this.mascot.mask = mask;
+          mascot.addChild(mask);
+          mascot.mask = mask;
         } else {
-          this.mascot.mask = null;
+          mascot.mask = null;
           if (this.mascotMask) this.mascotMask.renderable = false;
         }
       }
-      const { status } = LANDSCAPE_CAMPAIGN;
-      const ribbon = (plate: Graphics, center: number, restX: number) => {
-        const scale = landscape ? 1.17 : 1;
-        plate.scale.set(scale);
-        plate.position.set(center - restX * scale, landscape ? 107 - 163 * scale : 0);
-      };
-      const levelX = landscape ? status.x + 50 : 53.5, movesX = landscape ? status.x + status.width - 50 : 336.5;
-      ribbon(this.meters, levelX, 53.5);
-      ribbon(this.moveBadge, movesX, 336.5);
-      ribbon(this.movesExhausted, movesX, 336.5);
-      for (const [label, value, x] of [[this.levelLabel, this.level, levelX], [this.movesLabel, this.moves, movesX]] as const) {
-        label.position.set(x, landscape ? 122 : 174.5);
-        value.position.set(x, landscape ? 142 : 191);
-        label.style.fontSize = landscape ? 18 : 16;
-        value.style.fontSize = landscape ? 27 : 23;
-      }
-      this.bar.clear();
-      if (landscape) this.layoutLandscapeGoals();
-      else {
-        this.layoutPortraitGoals();
-        this.drawPanel();
-      }
+      this.positionStatus(landscape);
+      if (landscape) {
+        const { status, goalsY } = LANDSCAPE_CAMPAIGN;
+        this.layoutGoalRow(status.x + 80, goalsY, status.width - 160, status.height, true);
+      } else this.layoutPortraitGoals();
     }
-
+    if (!mascot) return;
     if (landscape) {
       const { art } = LANDSCAPE_CAMPAIGN;
       this.title?.position.set(art.x, guided ? art.logoY : art.dismissedLogoY);
+      this.title?.scale.set(this.titleScale * 1.22);
       const y = guided ? art.mascotY : art.dismissedMascotY;
       if (this.mascotPaint && this.mascotMask) {
-        const scaleX = 204 / (LANDSCAPE_MASCOT_CROP.width * LIGHTS_SCALE.x);
-        const scaleY = 140 / (LANDSCAPE_MASCOT_CROP.height * LIGHTS_SCALE.y);
-        this.mascot.scale.set(scaleX, scaleY);
-        this.mascot.position.set(art.x - 102 - this.mascotMask.x * scaleX, y - this.mascotMask.y * scaleY);
+        const scale = Math.min(258 / (LANDSCAPE_MASCOT_CROP.width * LIGHTS_SCALE.x), 212 / (LANDSCAPE_MASCOT_CROP.height * LIGHTS_SCALE.y));
+        mascot.scale.set(scale);
+        const width = LANDSCAPE_MASCOT_CROP.width * LIGHTS_SCALE.x * scale;
+        mascot.position.set(322 - width / 2 - this.mascotMask.x * scale, y - this.mascotMask.y * scale);
       } else {
-        const bounds = this.mascot.getLocalBounds();
-        const scale = Math.min(204 / bounds.width, 140 / bounds.height);
-        this.mascot.scale.set(scale);
-        this.mascot.position.set(art.x - (bounds.x + bounds.width / 2) * scale, y - bounds.y * scale);
+        const bounds = mascot.getLocalBounds();
+        const scale = Math.min(258 / bounds.width, 212 / bounds.height);
+        mascot.scale.set(scale);
+        mascot.position.set(322 - (bounds.x + bounds.width / 2) * scale, y - bounds.y * scale);
       }
     } else {
       this.title?.position.set(this.stage ? 112 : 101, this.stage ? 72 : 57);
-      this.mascot.position.set(0);
-      this.mascot.scale.set(1);
+      this.title?.scale.set(this.titleScale);
+      mascot.position.set(0);
+      mascot.scale.set(1);
     }
   }
-
-  private layoutLandscapeGoals(): void {
-    const { status, goalsY } = LANDSCAPE_CAMPAIGN;
-    campaignRailPanel(this.bar, status.x, status.y, status.width, status.height, 13);
-    const gap = this.wideGoals ? 8 : 5;
-    const height = this.wideGoals ? 47 : 60;
-    const width = this.wideGoals ? status.width : (status.width - gap * (this.goalViews.length - 1)) / this.goalViews.length;
-    this.goalViews.forEach(({ count, check, icon, completePlate, measured, iconScaleX, iconScaleY }, index) => {
-      const x = status.x + (this.wideGoals ? 0 : index * (width + gap));
-      const y = goalsY + (this.wideGoals ? index * (height + gap) : 0);
-      const countRoom = width - (this.wideGoals ? 54 : 9);
-      count.style.fontSize = Math.min(this.wideGoals ? 22 : 21, GOAL_FONT * countRoom / measured);
-      count.position.set(x + (this.wideGoals ? 49 + countRoom / 2 : width / 2), y + (this.wideGoals ? height / 2 : 44));
-      icon.scale.set(iconScaleX * 1.15, iconScaleY * 1.15);
-      icon.position.set(x + (this.wideGoals ? 25 : width / 2), y + (this.wideGoals ? height / 2 : 17));
-      check.position.set(icon.x + icon.width / 2 + 2, icon.y - 5);
-      campaignRailPanel(this.bar, x, y, width, height, 12);
-      completePlate.clear().roundRect(x + 2, y + 2, width - 4, height - 4, 10)
-        .fill(0xe3f0d7).stroke({ color: 0x84a777, width: 1 });
-    });
-  }
-
   updateMascot(deltaMS: number, reduced: boolean, boardHealthy: boolean, activity: CatActivity = 'quiet', winAge?: number): void {
     this.gestures?.update(deltaMS, reduced, boardHealthy ? activity : 'interrupted', boardHealthy ? winAge : undefined, this.milestone);
   }
 
   showTreeWin(age: number | undefined, level: number, reduced: boolean): void {
+    const mascot = this.mascot;
+    if (!mascot) return;
     if (age === undefined) {
       if (this.win) this.win.root.visible = false;
       return;
@@ -322,49 +337,34 @@ export class BaubleCampaignHud {
       if (!art) return;
       this.win = new CaughtLightsWin(art, level % 10 === 0);
       // The tree lights stay behind accessories and HUD controls.
-      const foreground = this.mascot.getChildByLabel('wardrobe-attachments') ?? this.mascotMask;
-      if (foreground) this.mascot.addChildAt(this.win.root, this.mascot.getChildIndex(foreground));
-      else this.mascot.addChild(this.win.root);
+      const foreground = mascot.getChildByLabel('wardrobe-attachments') ?? this.mascotMask;
+      if (foreground) mascot.addChildAt(this.win.root, mascot.getChildIndex(foreground));
+      else mascot.addChild(this.win.root);
     }
     this.win.update(age, reduced);
   }
 
   get checklistSlots() { return this.goalViews; }
 
-  private drawRibbon(graphics: Graphics, x: number, face: number | FillGradient, edge: number, highlight: number, rim = 1): void {
-    graphics.moveTo(x + 2, 163).lineTo(x + 53, 163).quadraticCurveTo(x + 55, 163, x + 55, 166)
-      .lineTo(x + 55, 200).quadraticCurveTo(x + 55, 203, x + 52, 203.5)
-      .lineTo(x + 27.5, 209).lineTo(x + 3, 203.5).quadraticCurveTo(x, 203, x, 200)
-      .lineTo(x, 166).quadraticCurveTo(x, 163, x + 2, 163).closePath()
-      .fill(face).stroke({ width: rim, color: edge })
-      .moveTo(x + 5, 166).lineTo(x + 50, 166).stroke({ width: .9, color: highlight });
-  }
-
-  private drawPanel(): void {
-    if (this.landscape || this.stage) return; // The portrait panel and garland are part of the campaign stage.
-    campaignUiPanel(this.bar.clear(), GOAL_BAR, 16, this.projection).fill(0xfff9ef).stroke({ color: 0xe2d1bd, width: 1.2 });
-    if (this.title) this.title.x = this.projection ? campaignUiX(this.projection, 16, 127.5) + 79.5 : 101;
-  }
-
-  update(attempt: CampaignAttempt, projection?: BoardProjection): void {
-    if (this.projection !== projection) {
-      this.projection = projection;
-      this.drawPanel();
-    }
+  update(attempt: CampaignAttempt, _projection?: BoardProjection): void {
     const remaining = attempt.movesRemaining;
     if (remaining !== this.remaining) {
       const tone = MOVE_TONES[Math.max(0, Math.min(3, remaining - 1))];
       this.moveBadge.tint = tone.tint;
+      this.moveBadge.alpha = 1;
+      this.moveBadge.visible = true;
       this.moves.style.fill = tone.ink;
       this.movesLabel.style.fill = tone.label;
       this.moves.text = String(remaining);
+      this.movesLabel.text = remaining === 1 ? 'Move' : 'Moves';
       this.moves.scale.set(1);
-      this.pulseAge = this.remaining !== undefined && remaining < this.remaining && (remaining === 1 || remaining === 2)
+      this.pulseAge = this.remaining !== undefined && remaining < this.remaining && remaining === 1
         && attempt.outcome.status === 'playing' ? 0 : undefined;
       this.remaining = remaining;
     }
     attempt.goals.forEach(({ collected, target, kind }, index) => {
-      const { count, check, completePlate, name } = this.goalViews[index];
+      const slot = this.goalViews[index];
+      const { count, check, completePlate, name } = slot;
       const numerator = Math.min(collected, target);
       const complete = collected >= target;
       count.text = kind === 'points' ? pointsFormat.format(numerator) + '/' + pointsFormat.format(target) : numerator + '/' + target;
@@ -376,20 +376,57 @@ export class BaubleCampaignHud {
       count.style.fill = complete ? COMPLETE_GREEN : BANDIT_INK;
       check.visible = complete;
       completePlate.visible = complete;
+      if (complete !== slot.completed) {
+        if (complete && slot.completed === false) slot.completionAge = 0;
+        else this.resetGoalFeedback(slot);
+        slot.completed = complete;
+      }
     });
+  }
+
+  /** A completion beat belongs to the displayed clear edge, including the final arrival of a winning move. */
+  advanceGoalFeedback(deltaMS: number, reduced: boolean): void {
+    for (const slot of this.goalViews) {
+      if (slot.completionAge === undefined) continue;
+      slot.completionAge += Math.max(0, deltaMS);
+      const age = slot.completionAge;
+      if (reduced || age >= GOAL_COMPLETE_MS) {
+        this.resetGoalFeedback(slot);
+        continue;
+      }
+      const { check, completionLight, completionSparkle } = slot;
+      const bounce = Math.sin(Math.PI * Math.min(1, age / CHECK_POP_MS)) ** 2;
+      const progress = age / GOAL_COMPLETE_MS;
+      check.scale.set(1 + .16 * bounce);
+      completionLight.visible = true;
+      completionLight.alpha = .33 * (1 - progress) ** 1.5;
+      const glint = Math.min(1, age / 65, (GOAL_COMPLETE_MS - age) / 125);
+      completionSparkle.visible = glint > 0;
+      completionSparkle.alpha = glint;
+      completionSparkle.scale.set(.55 + .45 * glint);
+    }
+  }
+
+  private resetGoalFeedback(slot: GoalView): void {
+    slot.completionAge = undefined;
+    slot.check.scale.set(1);
+    slot.completionLight.visible = false;
+    slot.completionLight.alpha = 0;
+    slot.completionSparkle.visible = false;
+    slot.completionSparkle.alpha = 0;
+    slot.completionSparkle.scale.set(1);
   }
 
   advanceMovePulse(deltaMS: number, still: boolean): void {
     if (this.pulseAge === undefined) return;
-    const duration = this.remaining === 1 ? 380 : 320;
     this.pulseAge += Math.max(0, deltaMS);
-    if (still || this.pulseAge >= duration) {
+    if (still || this.pulseAge >= FINAL_MOVE_MS) {
       this.pulseAge = undefined;
       this.moves.scale.set(1);
       return;
     }
-    const crest = Math.sin(Math.PI * this.pulseAge / duration) ** 2;
-    this.moves.scale.set(1 + (this.remaining === 1 ? .23 : .16) * crest);
+    const crest = Math.sin(Math.PI * this.pulseAge / FINAL_MOVE_MS) ** 2;
+    this.moves.scale.set(1 + .12 * crest);
   }
 
   showOutOfMoves(age: number | undefined, reduced: boolean): void {

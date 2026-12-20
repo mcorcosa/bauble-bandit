@@ -1,5 +1,5 @@
 import { attemptCampaignShift, legalMoves, SIZE, type Board, type CampaignAttempt, type Shift } from '../domain';
-import { campaignOpeningCue } from '../domain/campaignDifficulty';
+import { campaignAttemptRevision, campaignOpeningCue, CAMPAIGN_FIRST_SWIPES_REVISION } from '../domain/campaignDifficulty';
 import type { IdleHintMove } from './IdleHintPlayback';
 
 function shortestOffset(offset: number): number {
@@ -26,6 +26,7 @@ export function selectCampaignHint(attempt: CampaignAttempt): IdleHintMove | und
   const { board, goals } = attempt;
   const unfinished = goals.filter(goal => goal.collected < goal.target);
   const cue = campaignOpeningCue(attempt);
+  const teachesShortSwipe = campaignAttemptRevision(attempt) === CAMPAIGN_FIRST_SWIPES_REVISION;
   const candidates = legalMoves(board).flatMap(move => {
     const authored = cue && move.axis === cue.shift.axis && move.index === cue.shift.index && (move.offset - cue.shift.offset) % SIZE === 0;
     const shift: Shift = { ...move, offset: shortestOffset(authored ? cue.shift.offset : move.offset) };
@@ -68,6 +69,7 @@ export function selectCampaignHint(attempt: CampaignAttempt): IdleHintMove | und
   const best = candidates.sort((a, b) => Number(b.progressingCue) - Number(a.progressingCue)
     || outcomeRank[b.outcome] - outcomeRank[a.outcome]
     || Number(b.progress > 0) - Number(a.progress > 0) || Number(!!b.objectiveAnchor) - Number(!!a.objectiveAnchor)
+    || (teachesShortSwipe ? Number(Math.abs(b.anchor.shift.offset) === 1) - Number(Math.abs(a.anchor.shift.offset) === 1) : 0)
     || b.progress - a.progress || Number(b.lesson) - Number(a.lesson)
     || Number(b.authored) - Number(a.authored) || Number(b.thaws) - Number(a.thaws)
     || Math.abs(a.anchor.shift.offset) - Math.abs(b.anchor.shift.offset))[0];

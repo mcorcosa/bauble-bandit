@@ -13,9 +13,9 @@ export class FrozenBubble {
     text.label = 'frozen-speech-text'; text.anchor.set(.5);
     this.root.addChild(this.tail, panel, text);
   }
-  update({board, blocked}:PlayFrame, projection?: BoardProjection):void {
+  update({board, blocked}:PlayFrame, projection?: BoardProjection, showSpeech = true):void {
     const cell = blocked ? board.cells.indexOf(blocked.nearestId) : -1;
-    this.root.visible = cell >= 0 && !!blocked && blocked.elapsed < FROZEN_BUBBLE_MS;
+    this.root.visible = showSpeech && cell >= 0 && !!blocked && blocked.elapsed < FROZEN_BUBBLE_MS;
     if (!this.root.visible || !blocked) return;
     const centerX = (cell % 6 + .5) * 60, centerY = (Math.floor(cell / 6) + .5) * 60;
     const anchor = projection?.project(centerX, centerY);

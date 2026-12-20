@@ -99,11 +99,12 @@ const FAN = [
 
 export class CampaignWinRibbon extends Container {
   private readonly satin: Texture;
-  private readonly fabric = new Container();
-  private readonly tails = new Container();
+  private readonly fabric = new Container({ label: 'campaign-win-ribbon-face' });
+  private readonly tails = new Container({ label: 'campaign-win-ribbon-tails' });
   private readonly lettering: Text;
   private readonly stars: Graphics[];
   private handoffOrigin = HEADER;
+  private header = HEADER;
 
   constructor(milestone: boolean, resolution: number) {
     super({ label: 'campaign-win-ribbon', eventMode: 'none', visible: false });
@@ -160,19 +161,21 @@ export class CampaignWinRibbon extends Container {
     });
   }
 
-  startHandoff(): void {
+  startHandoff(y = HEADER.y): void {
     this.handoffOrigin = { x: this.x, y: this.y, scale: this.scale.x };
+    this.header = { ...HEADER, y };
   }
 
   dock(progress: number): void {
     const from = this.handoffOrigin;
     const eased = progress * progress * (3 - 2 * progress);
-    this.position.set(from.x + (HEADER.x - from.x) * eased, from.y + (HEADER.y - from.y) * eased);
-    this.scale.set(from.scale + (HEADER.scale - from.scale) * eased);
+    this.position.set(from.x + (this.header.x - from.x) * eased, from.y + (this.header.y - from.y) * eased);
+    this.scale.set(from.scale + (this.header.scale - from.scale) * eased);
     for (const star of this.stars) star.alpha = 1 - eased;
   }
 
-  showHeader(): void {
+  showHeader(y = this.header.y): void {
     this.update(500, true);
+    this.position.y = y;
   }
 }

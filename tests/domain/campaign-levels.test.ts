@@ -14,6 +14,7 @@ import {
   CAMPAIGN_STAR_INCREASE_REVISION,
   CAMPAIGN_LEVEL_59_SCORE_REVISION, CAMPAIGN_LEVEL_69_RELIEF_REVISION, CAMPAIGN_LEVEL_70_SCORE_REVISION, CAMPAIGN_LEVEL_80_SCORE_REVISION,
   CAMPAIGN_LEVEL_86_RELIEF_REVISION, CAMPAIGN_LEVEL_89_RELIEF_REVISION, CAMPAIGN_LEVEL_95_BUDGET_REVISION, CAMPAIGN_LEVEL_106_BUDGET_REVISION,
+  CAMPAIGN_FIRST_SWIPES_REVISION,
   preBudgetCampaignRevision, preLengthCampaignRevision, preLongStageCampaignRevision,
   hasCampaignDefinition, CAMPAIGN_STARS_REVISION, CAMPAIGN_DEBUT_REVISION, CAMPAIGN_GOALS_REVISION, CAMPAIGN_SCORE_REVISION, REVISED_CAMPAIGN_REVISION,
 } from '../../src/domain/campaignDifficulty';
@@ -21,7 +22,8 @@ import { PRE_EXTENSION_LAST_LEVEL, type ExtensionCampaignLevelId, type LateCampa
 import { CAMPAIGN_EXTENSION_TUNING } from '../../src/domain/campaignExtensionTuning';
 import { CAMPAIGN_TUNING, type RevisedCampaignLevel } from '../../src/domain/campaignTuning';
 import replays from './campaign-winning-replays.json';
-import { beforeBudgetProof, beforeEarlyColorProof, beforeLateColorProof, beforeLengthProof, beforeLevel18ReliefProof, beforeLevel59ScoreProof, beforeLevel69ReliefProof, beforeLevel70ScoreProof, beforeLevel80ScoreProof, beforeLevel86ReliefProof, beforeLevel89ReliefProof, beforeLevel95BudgetProof, beforeLevel106BudgetProof, beforeLongStageProof, beforeStarIncreaseProof, beforeStarQuotaProof, preBoostersProof } from './campaign-proof-history';
+import { selectCampaignHint } from '../../src/application/CampaignHint';
+import { beforeFirstSwipesProof, beforeBudgetProof, beforeEarlyColorProof, beforeLateColorProof, beforeLengthProof, beforeLevel18ReliefProof, beforeLevel59ScoreProof, beforeLevel69ReliefProof, beforeLevel70ScoreProof, beforeLevel80ScoreProof, beforeLevel86ReliefProof, beforeLevel89ReliefProof, beforeLevel95BudgetProof, beforeLevel106BudgetProof, beforeLongStageProof, beforeStarIncreaseProof, beforeStarQuotaProof, preBoostersProof } from './campaign-proof-history';
 import quotaArchive from './campaign-star-quota-revision-archive.json';
 import lateScoreArchive from './campaign-late-color-revision-archive.json';
 import earlyScoreArchive from './campaign-early-color-revision-archive.json';
@@ -34,6 +36,68 @@ import archivedDebuts from './campaign-debut-revision-archive.json';
 import starsArchive from './campaign-star-revision-archive.json';
 import { applyEvent } from '../../src/application/PlaySession';
 
+test.each([1, 2] as const)('Level %i offers an objective-producing reply after every distinct legal opener', level => {
+  const opening = createCampaignAttempt(level);
+  const legal = legalMoves(opening.board);
+  expect(legal).toHaveLength(level === 1 ? 30 : 24);
+  for (const shift of legal) {
+    const first = attemptCampaignShift(opening, shift);
+    expect(first.accepted).toBe(true);
+    if (first.state.outcome.status === 'won') continue;
+    expect(first.state.outcome.status).toBe('playing');
+    const replies = legalMoves(first.state.board).map(move => attemptCampaignShift(first.state, move));
+    expect(replies.some(reply => reply.accepted && reply.state.outcome.status !== 'retry' &&
+      reply.state.goals[0].collected > first.state.goals[0].collected), JSON.stringify(shift)).toBe(true);
+  }
+  let state = opening;
+  for (const distance of level === 1 ? [1, 1] : [1, 2]) {
+    const hint = selectCampaignHint(state)!;
+    expect(Math.abs(hint.shift.offset)).toBe(distance);
+    const result = attemptCampaignShift(state, hint.shift);
+    expect(result.events.find(event => event.type === 'clear')?.score?.groups.flatMap(group => group.ids)).toContain(hint.piece);
+    expect(state.board.pieces[hint.piece].color).toBe(state.goals[0].color);
+    state = result.state;
+  }
+  expect(state.outcome.status).toBe('won');
+});
+
+test.each([4, 5] as const)('Level %i has at least ten goal-producing one-cell opening choices', level => {
+  const opening = createCampaignAttempt(level);
+  const helpful = legalMoves(opening.board).filter(shift => shift.offset === 1 || shift.offset === 5)
+    .map(shift => attemptCampaignShift(opening, shift)).filter(result => result.state.goals.some(goal => goal.collected > 0));
+  expect(helpful.length).toBeGreaterThanOrEqual(10);
+  expect(opening.goals.every((_, index) => helpful.some(move => move.state.goals[index].collected > 0))).toBe(true);
+  expect(Math.abs(selectCampaignHint(opening)!.shift.offset)).toBe(1);
+});
+
+test('Level 4 guided play advances an unfinished goal on every turn', () => {
+  let state = createCampaignAttempt(4);
+  for (let count = 0; count < 4; count++) {
+    const result = attemptCampaignShift(state, selectCampaignHint(state)!.shift);
+    expect(result.accepted).toBe(true);
+    expect(result.state.goals.some((goal, index) => state.goals[index].collected < goal.target &&
+      goal.collected > state.goals[index].collected)).toBe(true);
+    state = result.state;
+  }
+  expect(state.outcome.status).toBe('won');
+});
+
+test.each([1, 2, 4, 5] as const)('Level %i preserves its earlier rules and archived proof', level => {
+  expect(currentCampaignRevision(level)).toBe(CAMPAIGN_FIRST_SWIPES_REVISION);
+  const early = campaignDefinition(level, CAMPAIGN_LENGTH_REVISION);
+  const revised = campaignDefinition(level);
+  expect(revised.goals).toEqual(early.goals);
+  expect(revised.moveBudget).toBe(early.moveBudget);
+  expect(campaignPolicy(level, CAMPAIGN_FIRST_SWIPES_REVISION)).toEqual(campaignPolicy(level, CAMPAIGN_LENGTH_REVISION));
+  let state = createCampaignAttempt(level, CAMPAIGN_LENGTH_REVISION);
+  for (const shift of beforeFirstSwipesProof(level).moves as Shift[]) {
+    const result = attemptCampaignShift(state, shift);
+    expect(result.accepted).toBe(true);
+    state = result.state;
+  }
+  expect(state.outcome.status).toBe('won');
+  expect(state.goals.map(goal => goal.collected)).toEqual(beforeFirstSwipesProof(level).collected);
+});
 const historicalStarProofs = new Map(starsArchive.levels.map(row => [row.proof.level, row]));
 const preStarsProof = (level: number) => historicalStarProofs.get(level)?.proof ?? preBoostersProof(level);
 const preStarsRevision = (level: CampaignLevelId) =>

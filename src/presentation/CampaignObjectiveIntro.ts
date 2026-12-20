@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { BANDIT_FONT } from './BaubleBanditHud';
+import { BANDIT_CREAM, BANDIT_TEAL } from './BaubleBanditLayout';
 import type { BaubleCampaignHud } from './BaubleCampaignHud';
 import { LOGICAL_SCREEN } from './layout';
 
@@ -28,12 +29,12 @@ export class CampaignObjectiveIntro {
     const slots = hud.checklistSlots;
     const height = 50 + 59 * slots.length, top = centerY - height / 2;
     this.plate.addChild(new Graphics()
-      .roundRect(centerX - 100, top + 4, 200, height, 19).fill({ color: 0x523427, alpha: .19 })
-      .roundRect(centerX - 100, top, 200, height, 19).fill(0xfff5e1).stroke({ color: 0xb88a52, width: 2 })
-      .roundRect(centerX - 96, top + 4, 192, height - 8, 15).stroke({ color: 0xe7c991, width: 1 })
-      .roundRect(centerX - 77, top + 11, 154, 28, 14).fill(0x205d56));
+      .roundRect(centerX - 100, top + 4, 200, height, 19).fill({ color: 0x775029, alpha: .18 })
+      .roundRect(centerX - 100, top, 200, height, 19).fill(0xfff6e5).stroke({ color: 0xd9ab61, width: 2 })
+      .roundRect(centerX - 96, top + 4, 192, height - 8, 15).stroke({ color: 0xddc69f, width: 1, alpha: .7 })
+      .roundRect(centerX - 77, top + 11, 154, 28, 14).fill(BANDIT_TEAL));
     this.plate.addChild(new Text({ text: 'Level ' + level + (slots.length === 1 ? ' goal' : ' goals'), anchor: .5,
-      x: centerX, y: top + 25, style: { fontFamily: BANDIT_FONT, fontSize: 18, fontWeight: '600', fill: 0xfff6df } }));
+      x: centerX, y: top + 25, style: { fontFamily: BANDIT_FONT, fontSize: 18, fontWeight: '600', fill: BANDIT_CREAM } }));
 
     for (const { count, icon } of slots) {
       for (const node of [count, icon]) {
@@ -58,7 +59,7 @@ export class CampaignObjectiveIntro {
       const width = 45 + 8 + numberWidth;
       fly(icon, centerX - width / 2 + 22.5, fromY, 45 / icon.width);
       fly(count, centerX + 26.5, fromY, zoom);
-      chip.roundRect(-width / 2 - 7, -25, width + 14, 50, 13).fill(0xfff5e1).stroke({color: 0xddbc83, width: 1});
+      chip.roundRect(-width / 2 - 7, -25, width + 14, 50, 13).fill(0xfff6e5).stroke({color: 0xd9ab61, width: 1});
       const toX = items.reduce((x, item) => x + item.holder.pivot.x, 0) / items.length;
       const toY = items.reduce((y, item) => y + item.holder.pivot.y, 0) / items.length;
       return { chip, items, fromY, toX, toY };

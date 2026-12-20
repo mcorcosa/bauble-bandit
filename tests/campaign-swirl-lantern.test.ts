@@ -56,12 +56,13 @@ test('L8 launches one curved mini per target and starts the original textured sh
   expect(swollen).toMatchObject({ x: beat.blast.origin.column, y: beat.blast.origin.row });
   expect(swollen?.scale).toBeCloseTo(1.36);
   expect(effects.lantern.root.visible).toBe(false);
+  expect(effects.root.context.instructions).toHaveLength(6); // three luminous arms, two layers each
   expect(lanternAt(beat.windupMs)).toBeUndefined();
   expect(visible()).toHaveLength(1);
   const first = beat.targets[0];
   show(beat.windupMs + first.flightMs / 2);
   expect(visible()).toHaveLength(5);
-  expect(effects.root.context.instructions).toHaveLength(5 * 3);
+  expect(effects.root.context.instructions).toHaveLength(5 * 5);
   const rotor = visible()[0];
   expect(rotor.getLocalBounds().width * rotor.scale.x).toBeGreaterThan(24);
   const dx = (first.cell.column - beat.blast.origin.column) * 60, dy = (first.cell.row - beat.blast.origin.row) * 60;

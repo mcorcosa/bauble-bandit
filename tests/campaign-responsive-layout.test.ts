@@ -39,9 +39,9 @@ test.each([[821, 462], [907, 510], [1216, 684], [800, 450], [390, 844], [320, 56
         const bottomEdge = BAUBLE_PERSPECTIVE.project(SIZE * BOARD_CELL, SIZE * BOARD_CELL).y;
         const { utility, status, lesson } = LANDSCAPE_CAMPAIGN;
         const boardWidth = board.width * profile.boardScale;
-        expect(boardLeft + boardWidth / 2).toBeCloseTo(profile.screen.width / 2);
+        expect(boardLeft).toBeGreaterThan(profile.screen.width / 2);
         expect(lesson.x + lesson.width).toBeLessThan(boardLeft);
-        expect(status.x).toBeGreaterThan(boardLeft + boardWidth);
+        expect(status.x + status.width).toBeLessThan(boardLeft);
         expect(profile.tray.x).toBe(boardLeft);
         expect(profile.tray.width).toBeCloseTo(boardWidth);
         expect(profile.tray.x + profile.tray.width).toBeLessThan(profile.screen.width);
@@ -52,9 +52,8 @@ test.each([[821, 462], [907, 510], [1216, 684], [800, 450], [390, 844], [320, 56
         expect(54 * scale).toBeGreaterThanOrEqual(44);
       } else {
         expect(profile.walletX).toBe(profile.screen.width / 2);
-        // The caption is centered 23 px below the tray target center. Leave
-        // at least 8 px between its text bounds and the wallet's coin bounds.
-        const captionBottom = profile.tray.y + profile.tray.height / 2 + 23 + 10;
+        // The unframed price or unlock line finishes above the wallet.
+        const captionBottom = profile.tray.y + profile.tray.height - 2;
         expect(profile.walletY - 13.5 - captionBottom).toBeGreaterThanOrEqual(8);
         expect(profile.walletY + 13.5).toBeLessThan(profile.screen.height);
         expect(profile.tray.height * scale).toBeGreaterThanOrEqual(44);
@@ -63,7 +62,13 @@ test.each([[821, 462], [907, 510], [1216, 684], [800, 450], [390, 844], [320, 56
         const { y: lessonTop, height: lessonHeight } = profile.lesson;
         if (profile.landscape) {
           expect(profile.lesson.x + profile.lesson.width).toBeLessThan(boardLeft);
-          expect(lessonTop + lessonHeight).toBeLessThan(LANDSCAPE_CAMPAIGN.utility.y);
+          const { utility, status, wallet, notice } = LANDSCAPE_CAMPAIGN;
+          // The 54px control hit areas extend 5px beyond the visual utility pill.
+          expect(utility.y + utility.height + 5).toBeLessThan(lessonTop);
+          expect(utility.y - 5).toBeGreaterThan(status.y + status.height);
+          expect(wallet.y).toBe(utility.y + utility.height / 2);
+          expect(wallet.x + 64).toBeLessThan(utility.x); // Six-digit coin meter and gap.
+          expect(notice.y).toBeGreaterThan(lessonTop + lessonHeight);
         } else {
           expect(lessonTop).toBeGreaterThan(boardTop + board.height - 3);
           expect(lessonTop + lessonHeight).toBeLessThan(profile.tray.y);
@@ -74,9 +79,9 @@ test.each([[821, 462], [907, 510], [1216, 684], [800, 450], [390, 844], [320, 56
 );
 
 test.each([
-  [821, 462, [224.03, 15.57, 372.93, 396.65, 50.69]],
-  [907, 510, [247.5, 17, 412, 438, 56]],
-] as const)('option E stays fixed after lesson dismissal at %sx%s', (width, height, approved) => {
+  [821, 462, [436.3, 9.23, 371.12, 387.6, 68.79]],
+  [907, 510, [482, 10, 410, 428, 76]],
+] as const)('the right board stays fixed after lesson dismissal at %sx%s', (width, height, approved) => {
   const profile = campaignLayout(width, height, true);
   expect(campaignLayout(width, height, false)).toBe(profile);
   const { x, y, scale } = fitViewport(width, height, profile.screen);
@@ -85,27 +90,56 @@ test.each([
     .map(value => Number(value.toFixed(2)))).toEqual(approved);
 });
 
-test('opening copy uses the real color goals, and follows whichever hint the board displays', () => {
+test.each([[568, 320], [500, 500], [429, 500], [430, 500]] as const)(
+  'the compact %sx%s layout keeps the enlarged or standard board, lesson, tray and wallet on-screen', (width, height) => {
+    for (const guided of [false, true]) {
+      const profile = campaignLayout(width, height, guided);
+      const { boardRect, tray, lesson } = profile;
+      const { x, y, scale } = fitViewport(width, height, profile.screen);
+      const screenFits = (rect: { x: number; y: number; width: number; height: number }) => {
+        expect(x + rect.x * scale).toBeGreaterThanOrEqual(0);
+        expect(y + rect.y * scale).toBeGreaterThanOrEqual(0);
+        expect(x + (rect.x + rect.width) * scale).toBeLessThanOrEqual(width);
+        expect(y + (rect.y + rect.height) * scale).toBeLessThanOrEqual(height);
+      };
+      screenFits(boardRect); screenFits(tray);
+      if (guided) screenFits(lesson);
+      expect(profile.boardX + BANDIT_CAMPAIGN_LAYOUT.board.x * profile.boardScale).toBeCloseTo(boardRect.x);
+      expect(profile.boardY + BANDIT_CAMPAIGN_LAYOUT.board.y * profile.boardScale).toBeCloseTo(boardRect.y);
+      expect(tray.y).toBeGreaterThan(boardRect.y + boardRect.height);
+      if (profile.landscape) {
+        expect(boardRect.width).toBeGreaterThan(LANDSCAPE_CAMPAIGN.board.width);
+        expect(tray.height * scale).toBeGreaterThanOrEqual(44);
+      } else {
+        expect(boardRect.width).toBe(width >= height * .86 ? 470 : 386);
+        expect(lesson.y).toBe(boardRect.y + boardRect.height);
+        expect(profile.walletY + 13.5).toBeLessThan(profile.screen.height);
+      }
+    }
+  },
+);
+
+test('opening copy describes touching sides and the exact direction and distance of the visible hint', () => {
   const first = createCampaignAttempt(1);
   const second = createCampaignAttempt(2);
   expect(campaignLesson(first)).toEqual({
-    title: 'Drag a whole row or column',
-    detail: 'Join 3+ of one color edge to edge.\nCollect 5 red baubles.',
+    title: 'Slide to match 3+',
+    detail: 'Same color, touching sides.',
   });
-  expect(campaignLesson(first, selectCampaignHint(first)!.shift).title).toBe('Drag a whole row right');
+  expect(campaignLesson(first, selectCampaignHint(first)!.shift).detail).toBe('Row right · 1 space');
   expect(campaignLesson(second, selectCampaignHint(second)!.shift)).toEqual({
-    title: 'Drag a whole column down',
-    detail: 'Join 3+ of one color edge to edge.\nCollect 7 blue baubles.',
+    title: 'Slide to match 3+',
+    detail: 'Column down · 1 space',
   });
-  expect(campaignLesson(second, { axis: 'row', index: 4, offset: -2 }).title).toBe('Drag a whole row left');
+  expect(campaignLesson(second, { axis: 'row', index: 4, offset: -2 }).detail).toBe('Row left · 2 spaces');
 });
 
 test.each([
-  [{ kind: 'stars', target: 3, collected: 0 }, 'Collect 3 stars.'],
-  [{ kind: 'points', target: 1200, collected: 0 }, 'Score 1,200 points.'],
-] as const)('goal lesson renders %j', (goal, copy) => {
+  { kind: 'stars', target: 3, collected: 0 },
+  { kind: 'points', target: 1200, collected: 0 },
+] as const)('match lesson leaves the goal count to the objective HUD for %j', goal => {
   const attempt = { ...createCampaignAttempt(1), goals: [goal] };
-  expect(campaignLesson(attempt).detail).toContain(copy);
+  expect(campaignLesson(attempt)).toEqual({ title: 'Slide to match 3+', detail: 'Same color, touching sides.' });
 });
 
 test('booster lessons describe the current unlock rules and stay out of pre-booster saves', () => {
@@ -113,13 +147,13 @@ test('booster lessons describe the current unlock rules and stay out of pre-boos
   expect(hasCampaignLesson(firstBooster)).toBe(true);
   expect(campaignLesson(firstBooster)).toEqual({
     title: 'Blast Bell · Match 5 to craft',
-    detail: 'Match the Blast Bell to\nblast nearby baubles.',
+    detail: 'Match it to blast nearby.',
   });
   expect(hasCampaignLesson(createCampaignAttempt(3, 1))).toBe(false);
   expect(hasCampaignLesson(createCampaignAttempt(4))).toBe(false);
 });
 
-test.each([1, 2] as const)('Level %i completes on a saved matching slide, including legacy resume', level => {
+test.each([1, 2] as const)('Level %i retains the lesson until a saved win, including legacy resume', level => {
   for (const revision of [undefined, LEGACY_CAMPAIGN_REVISION] as const) {
     const opening = createCampaignAttempt(level, revision);
     const shift = selectCampaignHint(opening)!.shift;
@@ -129,9 +163,17 @@ test.each([1, 2] as const)('Level %i completes on a saved matching slide, includ
     expect(completedCampaignLesson({ id: 1, state: opening, ...history })).toBe(false);
 
     const match = attemptCampaignShift(opening, shift);
-    expect(completesCampaignLesson(match)).toBe(true);
+    const won = match.state.outcome.status === 'won';
+    expect(completesCampaignLesson(match)).toBe(won);
     expect(completedCampaignLesson({ id: 1, state: match.state,
-      ...(history.shifts ? { shifts: [shift] } : {}) })).toBe(true);
+      ...(history.shifts ? { shifts: [shift] } : {}) })).toBe(won);
+    if (!won && revision === undefined) {
+      const secondHint = selectCampaignHint(match.state)!;
+      expect(secondHint.shift.offset).toBe(level === 1 ? 1 : 2);
+      const final = attemptCampaignShift(match.state, secondHint.shift);
+      expect(completesCampaignLesson(final)).toBe(true);
+      expect(completedCampaignLesson({ id: 1, state: final.state, shifts: [shift, secondHint.shift] })).toBe(true);
+    }
   }
 });
 

@@ -14,6 +14,7 @@ interface ScrollLayout {
   width: number;
   rowHeight: number;
   visibleRows: number;
+  prominentScrollbar?: boolean;
 }
 
 function pointerTime(event: FederatedPointerEvent): number {
@@ -100,11 +101,13 @@ export class BaublePopupScroll {
     this.scrollbar.clear();
     this.thumb.clear();
     const { x, y, width } = this.layout;
-    const length = Math.max(24, this.height * this.height / (this.maxScroll + this.height));
+    const prominent = this.layout.prominentScrollbar;
+    const barWidth = prominent ? 5 : 3;
+    const length = Math.max(prominent ? 44 : 24, this.height * this.height / (this.maxScroll + this.height));
     this.thumbTravel = this.height - length;
     if (this.maxScroll) {
-      this.scrollbar.roundRect(x + width + 2, y, 3, this.height, 1.5).fill(0xe4ccaa);
-      this.thumb.roundRect(x + width + 2, y, 3, length, 1.5).fill(0x937956);
+      this.scrollbar.roundRect(x + width + 2, y, barWidth, this.height, barWidth / 2).fill(0xe4ccaa);
+      this.thumb.roundRect(x + width + 2, y, barWidth, length, barWidth / 2).fill(prominent ? 0xb5824c : 0x937956);
     }
     if (reset) this.stopMotion();
     this.scrollTo(reset ? 0 : this.offset);
@@ -120,6 +123,11 @@ export class BaublePopupScroll {
     this.stopMotion();
     this.scrollTo(target * rowHeight);
     return true;
+  }
+
+  goToRow(row: number): void {
+    this.stopMotion();
+    this.scrollTo(row * this.layout.rowHeight);
   }
 
   update(ms: number): void {
@@ -174,7 +182,7 @@ export class BaublePopupScroll {
 
   private readonly wheel = (event: FederatedWheelEvent): void => {
     if (this.drag || !event.deltaY) return;
-    const scale = this.viewport.parent?.scale.y || 1;
+    const scale = this.viewport.getGlobalTransform().d || 1;
     const units = event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? this.height : 1 / scale;
     if (!this.wheelIdle) this.wheelStart = this.offset;
     this.settle = undefined;

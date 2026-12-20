@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>__PUBLIC_GAME_TITLE__ Level Picker</title>
+    <script>
+      if (new URLSearchParams(location.search).has('review')) document.documentElement.classList.add('review-boot');
+    </script>
+    <link rel="icon" type="image/png" href="/assets/bauble-bandit/favicon.png" />
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; height: 100dvh; display: grid; grid-template-columns: minmax(16rem, 21rem) 1fr;
@@ -27,6 +31,27 @@
       [hidden] { display: none !important; }
       main { min-width: 0; min-height: 0; overflow: hidden; }
       canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+      body.review { grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+      body.review aside { display: none; }
+      html.review-boot, html.review-boot body, body.review #practice, body.review canvas {
+        background: #f3eee8; color: #104f49;
+      }
+      html.review-boot body:not(.journeys) aside { display: none; }
+      body.journeys { display: block; height: auto; }
+      body.journeys aside, body.journeys #practice { display: none; }
+      #journeys { max-width: 62rem; margin: auto; padding: 1.25rem; }
+      #journeys h1 { margin: .75rem 0 .25rem; font-size: 1.65rem; }
+      #journeys a { color: #17645f; }
+      #journeys h2 { font-size: 1.15rem; margin: 1.5rem 0 .4rem; }
+      #journeys ul { padding: 0; list-style: none; display: grid; gap: .6rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+      #journeys li a { display: block; height: 100%; padding: .8rem 1rem; border: 1px solid #d9ab61;
+        border-radius: .4rem; background: #fffaf3; text-decoration: none; }
+      #journeys strong { text-decoration: underline; }
+      #journeys span { display: block; margin-top: .25rem; font-size: .875rem; color: #104f49; }
+      #journeys a:focus-visible { outline: 3px solid #17645f; outline-offset: 2px; }
+      #journeys #featured-links { display: flex; flex-wrap: wrap; margin: .75rem 0 1.25rem; }
+      #featured-links li { flex: 1 1 12rem; }
       @media (max-width: 650px) {
         body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
         aside { gap: .4rem; padding: .6rem; border-inline-end: 0; border-bottom: 1px solid #d5c9b9; }
@@ -38,6 +63,7 @@
     <aside aria-label="Developer level selector">
       <h1>__PUBLIC_GAME_TITLE__ Level Picker</h1>
       <a href="/__dev/cat-animations">Cat animations</a>
+      <a href="?review=ui">Campaign UI journeys</a>
       <p>Practice resets when you switch levels, restart, or reload.</p>
       <div class="picker-actions">
         <label><input id="stars-only" type="checkbox" disabled /> <span id="star-filter-label">Star goals only</span></label>
@@ -47,6 +73,15 @@
       <div id="levels" role="group" aria-label="Campaign levels"></div>
     </aside>
     <main id="practice"><canvas id="game" aria-label="__PUBLIC_GAME_TITLE__ practice board" hidden></canvas></main>
+    <main id="journeys" hidden>
+      <a href="/__dev/level-picker">Level picker</a>
+      <h1>Campaign UI journeys</h1>
+      <p>Reload a journey to reset it. Swipe coordinates count rows and columns from the top left, starting at 1.</p>
+      <nav aria-label="Quick starts"><ul id="featured-links"></ul></nav>
+      <nav aria-label="Campaign UI journeys"><ul id="journey-links"></ul></nav>
+      <h2>More playable boards</h2>
+      <nav aria-label="More playable boards"><ul id="quick-links"></ul></nav>
+    </main>
     <script type="module" src="/scripts/dev-level-picker.ts"></script>
   </body>
 </html>

@@ -10,6 +10,7 @@ import { BANDIT_PAPER } from './presentation/BaubleBanditLayout';
 import { BAKED_CAMPAIGN_MATERIALS, loadBaubleBanditArt } from './presentation/BaubleBanditArt';
 import type { FacebookCampaignSDK } from './platform/FacebookCampaignHost';
 import { LocalPlatform } from './platform/LocalPlatform';
+import { watchCrazyGamesViewport } from './platform/CrazyGamesViewport';
 
 declare const __FACEBOOK__: boolean;
 declare const __CRAZYGAMES__: boolean;
@@ -18,6 +19,7 @@ declare global { interface Window { FBInstant?: FacebookCampaignSDK } }
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   if (!canvas) throw new Error('Missing canvas host');
+  if (__CRAZYGAMES__) document.documentElement.classList.add('crazygames-viewport');
   const facebook = __FACEBOOK__ ? prepareFacebookCampaign(document, window, () => window.FBInstant,
     import.meta.env.VITE_FB_APP_ID?.trim() || 'x-mas-bandit') : undefined;
   if (__FACEBOOK__) Assets.setPreferences({ preferWorkers: false });
@@ -37,6 +39,9 @@ async function main(): Promise<void> {
     return;
   }
   if (__CRAZYGAMES__) {
+    const stopViewport = watchCrazyGamesViewport(document.documentElement, document.body, window,
+      insets => shell.setViewportInsets(insets));
+    app.stage.once('destroyed', stopViewport);
     const { runCrazyGamesCampaign } = await import('./platform/CrazyGamesEntry');
     await runCrazyGamesCampaign(shell, document, window, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     return;

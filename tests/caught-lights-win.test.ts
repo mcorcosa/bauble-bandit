@@ -88,11 +88,14 @@ test.each([false, true])('carries one ribbon onto the result card (reduced motio
   else expect(ribbon.getGlobalPosition().y).toBeLessThan(origin.y - 1);
   card.update(255, reduced);
   expect(ribbon.getChildByLabel('campaign-win-headline')?.alpha).toBe(1);
+  expect(ribbon.getChildByLabel('campaign-win-ribbon-face')?.alpha).toBe(1);
+  expect(ribbon.getChildByLabel('campaign-win-ribbon-tails')?.alpha).toBe(1);
 
   const loaded = new BaubleCampaignResult(createCampaignAttempt(1), undefined, reduced, 1);
   loaded.mount(resultHost, reduced);
   const loadedRibbon = loaded.root.getChildByLabel('campaign-win-ribbon')!;
   expect(loadedRibbon.visible).toBe(true);
+  expect(loadedRibbon.getChildByLabel('campaign-win-ribbon-face')?.alpha).toBe(1);
   expect(loadedRibbon.getGlobalPosition().y).toBeCloseTo(ribbon.getGlobalPosition().y);
   expect(loadedRibbon.scale.x).toBeCloseTo(ribbon.scale.x);
   expect(loadedRibbon.eventMode).toBe('none');

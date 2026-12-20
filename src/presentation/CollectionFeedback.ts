@@ -13,6 +13,8 @@ import { CollectibleStarArt } from './CollectibleStarArt';
 const BURST_CAP = 216;
 const FLIGHT_CAP = 36;
 const TRAIL_COUNT = 4;
+const TRAIL_SEGMENTS = 5;
+const CASCADE_SPARKS = 2;
 const LANDING_COUNT = 6;
 const LANDING_MS = 174;
 const IMPACT_MS = 174;
@@ -56,6 +58,14 @@ const shellShards = [
 ];
 const flight = new GraphicsContext().poly([0, -6.5, 3.5, -.8, 0, 5.2, -3.5, -.8])
   .fill(0xffffff).stroke({ color: 0x9a9a9a, width: 1.2, join: 'round' });
+// Each soft segment is built once. Stretch and taper the fixed geometry along the arc.
+const pickupRibbon = new GraphicsContext()
+  .ellipse(0, 0, .68, .5).fill({ color: 0xffffff, alpha: .19 })
+  .ellipse(0, 0, .58, .26).fill({ color: 0xffffff, alpha: .66 });
+const pickupGlimmer = new GraphicsContext()
+  .circle(0, 0, 4.5).fill({ color: 0xffdf9a, alpha: .19 })
+  .poly([0, -7, 1.3, -1.5, 5.5, 0, 1.3, 1.5, 0, 7, -1.3, 1.5, -5.5, 0, -1.3, -1.5])
+  .fill(0xfff8d7).circle(0, 0, 1.2).fill(0xffffff);
 const ring = new GraphicsContext().circle(0, 0, 11).stroke({ color: 0xffffff, width: 2 });
 
 type Mote = { born: number; life: number; x: number; y: number; node: Graphics };
@@ -63,7 +73,8 @@ type Burst = Mote & { dx: number; dy: number; size: number; heading: number; spi
 type Impact = { core: Graphics; wave: Graphics; born: number; scale: number };
 type Flight = Omit<Mote, 'node'> & {
   node: Container; bauble: Sprite; star: Graphics; fallback: Graphics; trail: Graphics[];
-  slot: number; bend: number; tint: number;
+  ribbon: Graphics[]; glimmer: Graphics;
+  slot: number; bend: number; tint: number; sparkle: number;
 };
 type Arrival = { time: number; slot: number; amount: number };
 type SlotViews = { icon?: Container; count: Container; check: Graphics };
@@ -100,13 +111,14 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   }), dot);
   private readonly flights: Flight[];
   private readonly landingSparks: Graphics[][];
-  private readonly landed: { time: number; tint: number }[] = [];
+  private readonly landed: { time: number; tint: number; sparkle: number }[] = [];
   private readonly sweep = new Graphics({ label: 'collection-check-sweep', eventMode: 'none', visible: false });
   private readonly flashes: Graphics[] = [];
   private readonly checkPops: Graphics[] = [];
   private readonly yoke = new Point();
   private readonly origin = new Point();
   private readonly target = new Point();
+  private readonly tailPoint = new Point();
   private readonly pending: Arrival[] = [];
   private readonly seen = new Set<string>();
   private readonly creditedWaves = new Set<ResolutionEvent>();
@@ -136,15 +148,20 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       this.hudFx.once('destroyed', () => starArt.destroy());
       this.hudFx.on('removed', () => { this.landed.length = 0; });
     }
-    this.landingSparks = slots.map(() => sparkPool(this.hudFx, 'collection-pickup-contact', reduced ? 0 : LANDING_COUNT));
+    this.landingSparks = slots.map(() => sparkPool(this.hudFx, 'collection-pickup-contact', reduced ? 0 : LANDING_COUNT + CASCADE_SPARKS));
     this.flights = starArt ? Array.from({ length: FLIGHT_CAP }, () => {
       const node = this.hudFx.addChild(new Container({ label: 'collection-particle', eventMode: 'none', visible: false }));
-      const trail = sparkPool(node, 'collection-pickup-trail', TRAIL_COUNT);
+      const ribbon = Array.from({ length: TRAIL_SEGMENTS }, () => node.addChild(new Graphics({
+        context: pickupRibbon, label: 'collection-pickup-ribbon', eventMode: 'none', visible: false,
+      })));
+      const trail = sparkPool(node, 'collection-pickup-trail', TRAIL_COUNT + CASCADE_SPARKS);
       const bauble = node.addChild(new Sprite({ texture: Texture.EMPTY, anchor: .5, label: 'collection-pickup-bauble' }));
       const star = node.addChild(starArt.create());
       star.label = 'collection-pickup-star';
       const fallback = node.addChild(new Graphics(flight));
-      return { node, trail, bauble, star, fallback, born: -Infinity, life: 0, x: 0, y: 0, slot: 0, bend: 0, tint: GOLD };
+      const glimmer = node.addChild(new Graphics({ context: pickupGlimmer, label: 'collection-pickup-glimmer', eventMode: 'none' }));
+      return { node, ribbon, trail, bauble, star, fallback, glimmer,
+        born: -Infinity, life: 0, x: 0, y: 0, slot: 0, bend: 0, tint: GOLD, sparkle: 0 };
     }) : [];
     this.hudFx.addChild(this.sweep);
     for (let i = 0; i < slots.length; i++) {
@@ -243,16 +260,16 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       const credited = Math.min(this.remainingCredit[slot], awarded.length);
       if (credited <= 0) return;
       this.remainingCredit[slot] -= credited;
-      this.launch(board, awarded.slice(0, credited), slot, goal.color, credited, delay);
+      this.launch(board, awarded.slice(0, credited), slot, goal.color, credited, delay, event.cascade);
     });
   }
 
   advance(ms: number): void {
     const previous = this.clock;
     this.clock += ms;
-    for (const { born, life, slot, tint } of this.flights) {
+    for (const { born, life, slot, tint, sparkle } of this.flights) {
       const arrival = born + life;
-      if (previous < arrival && arrival <= this.clock) this.landed[slot] = { time: this.clock, tint };
+      if (previous < arrival && arrival <= this.clock) this.landed[slot] = { time: this.clock, tint, sparkle };
     }
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const { time, slot, amount } = this.pending[i];
@@ -314,8 +331,10 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       this.slotPosition(mote.slot, this.target);
       this.pickupPoint(t, mote.bend, this.yoke);
       node.position.copyFrom(this.yoke);
-      const size = t < .55 ? lerp(33, 38, Math.sin(Math.PI * t / 1.1))
-        : lerp(38, 15, ((t - .55) / .45) ** 2);
+      const start = mote.star.visible ? 39 : 34;
+      const peak = mote.star.visible ? 47 : 40;
+      const size = t < .55 ? lerp(start, peak, Math.sin(Math.PI * t / 1.1))
+        : lerp(peak, mote.star.visible ? 18 : 15, ((t - .55) / .45) ** 2);
       const tilt = Math.sin(Math.PI * t * 1.8) * (mote.bend < 0 ? -.38 : .38);
       if (mote.bauble.visible) {
         mote.bauble.setSize(size, size);
@@ -327,17 +346,12 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
         mote.fallback.scale.set(size / 16);
       }
       node.alpha = Math.min(1, .72 + 4 * t);
-      mote.trail.forEach((particle, i) => {
-        const earlier = t - (i + 1) * 23 / mote.life;
-        particle.visible = earlier > 0;
-        if (!particle.visible) return;
-        this.pickupPoint(earlier, mote.bend, this.yoke);
-        particle.position.set(this.yoke.x - node.x + (i % 2 ? -1 : 1) * (3 + i * 2),
-          this.yoke.y - node.y + 3 + i * 2);
-        particle.alpha = (.8 - i * .12) * Math.min(1, earlier * 15, (1 - t) * 14);
-        particle.scale.set(.74 - i * .105);
-        particle.rotation = t * (i % 2 ? -3 : 3);
-      });
+      this.drawPickupTrail(mote, t);
+      const gleam = Math.sin(Math.PI * clamp((t - .12) / .64)) ** 2;
+      mote.glimmer.visible = gleam > .05;
+      mote.glimmer.alpha = .9 * gleam;
+      mote.glimmer.position.set(size * .31, -size * .30);
+      mote.glimmer.scale.set((mote.star.visible ? 1.12 : .8) * (.8 + .25 * gleam));
     }
     const celebrationAge = this.clock - (this.celebrationAt ?? Infinity);
     this.drawSweep(celebrationAge);
@@ -377,21 +391,53 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       lerp(this.origin.y, this.target.y, travel) - arc * 48);
   }
 
+  private drawPickupTrail(mote: Flight, t: number): void {
+    const { node, bend, sparkle } = mote;
+    this.tailPoint.copyFrom(node.position);
+    const fade = Math.min(1, (1 - t) * 12);
+    mote.ribbon.forEach((segment, i) => {
+      const earlier = Math.max(0, t - (i + 1) * 21 / mote.life);
+      this.pickupPoint(earlier, bend, this.yoke);
+      const dx = this.tailPoint.x - this.yoke.x, dy = this.tailPoint.y - this.yoke.y;
+      const length = Math.hypot(dx, dy);
+      segment.visible = length > 1 && fade > 0;
+      if (segment.visible) {
+        segment.position.set((this.tailPoint.x + this.yoke.x) / 2 - node.x, (this.tailPoint.y + this.yoke.y) / 2 - node.y);
+        segment.rotation = Math.atan2(dy, dx);
+        segment.scale.set(length * 1.12, (8.5 - i * 1.42) * (mote.star.visible ? 1.14 : 1));
+        segment.alpha = (.82 - i * .105) * fade;
+      }
+      this.tailPoint.copyFrom(this.yoke);
+    });
+    mote.trail.forEach((particle, i) => {
+      const earlier = t - (i + 1) * 23 / mote.life;
+      particle.visible = i < TRAIL_COUNT + sparkle && earlier > 0;
+      if (!particle.visible) return;
+      this.pickupPoint(earlier, bend, this.yoke);
+      const offset = (i % 2 ? -1 : 1) * (4 + i * 1.8);
+      particle.position.set(this.yoke.x - node.x + offset, this.yoke.y - node.y + 2 + i * 1.8);
+      particle.alpha = (.95 - i * .105) * Math.min(1, earlier * 15, fade);
+      particle.scale.set(.83 - i * .095);
+      particle.rotation = t * (i % 2 ? -3 : 3);
+    });
+  }
+
   private drawLanding(slot: number, reduced: boolean): void {
     const landed = this.landed[slot];
     const t = landed && !reduced ? (this.clock - landed.time) / LANDING_MS : 1;
     const particles = this.landingSparks[slot];
     if (landed && t < 1) this.slotPosition(slot, this.target);
     particles.forEach((particle, i) => {
-      particle.visible = t < 1;
+      particle.visible = !!landed && t < 1 && i < LANDING_COUNT + landed.sparkle;
       if (!particle.visible || !landed) return;
-      const angle = i * Math.PI / 3 - .18;
-      const reach = 4 + (19 + i % 3 * 3) * (1 - (1 - t) ** 2);
+      const angle = i * Math.PI * 2 / (LANDING_COUNT + landed.sparkle) - .18;
+      const gold = landed.tint === GOLD;
+      const reach = 5 + (21 + i % 3 * 3 + (gold ? 4 : 0)) * (1 - (1 - t) ** 2);
       particle.position.set(this.target.x + Math.cos(angle) * reach, this.target.y + Math.sin(angle) * reach * .75);
       particle.tint = i % 3 ? landed.tint : 0xfff0cc;
       particle.rotation = angle + t;
-      particle.alpha = .91 * (1 - t);
-      particle.scale.set(.79 - .45 * t);
+      particle.alpha = .95 * (1 - t);
+      particle.scale.set((gold ? .99 : .88) - .5 * t);
     });
   }
 
@@ -500,7 +546,8 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     }
   }
 
-  private launch(board: Board, pieces: ResolutionEvent['removed'], slot: number, color: string | undefined, credited: number, delay: number): void {
+  private launch(board: Board, pieces: ResolutionEvent['removed'], slot: number, color: string | undefined,
+    credited: number, delay: number, cascade: number): void {
     const sources = pieces.map(piece => board.cells.indexOf(piece.id)).filter(index => index >= 0);
     const motes = this.reduced || !sources.length ? []
       : this.flights.filter(mote => this.clock >= mote.born + mote.life).slice(0, Math.min(sources.length, 5));
@@ -528,7 +575,9 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       mote.star.visible = !color;
       mote.fallback.visible = !mote.bauble.visible && !mote.star.visible;
       mote.tint = material?.body ?? (color ? TEAL : GOLD);
+      mote.sparkle = Math.min(CASCADE_SPARKS, Math.max(0, cascade - 1));
       mote.fallback.tint = mote.tint;
+      mote.ribbon.forEach(segment => { segment.tint = material?.lit ?? GOLD; });
       mote.trail.forEach((particle, j) => { particle.tint = j % 2 ? mote.tint : material?.lit ?? GOLD; });
       this.pending.push({ time: mote.born + mote.life, slot, amount: perMote + Number(i < remainder) });
     }

@@ -16,6 +16,7 @@ import level86Archive from './campaign-level-86-revision-archive.json';
 import level89Archive from './campaign-level-89-revision-archive.json';
 import level95Archive from './campaign-level-95-revision-archive.json';
 import level106Archive from './campaign-level-106-revision-archive.json';
+import firstSwipesArchive from './campaign-first-swipes-revision-archive.json';
 
 const historicalBoosterProofs = new Map(archive.map(({ proof }) => [proof.level, proof]));
 const revisionEightProofs = new Map(starQuotaArchive.map(proof => [proof.level, proof]));
@@ -25,7 +26,8 @@ const historicalBudgets = new Map(moveBudgetArchive.map(({ proof }) => [proof.le
 const historicalLongStages = new Map(longStageArchive.map(({ proof }) => [proof.level, proof]));
 const historicalStarIncreases = new Map(starIncreaseArchive.map(proof => [proof.level, proof]));
 
-export const beforeLevel106BudgetProof = (level: number) => level === 106 ? level106Archive[0] : replays[level - 1];
+export const beforeFirstSwipesProof = (level: number) => firstSwipesArchive.find(proof => proof.level === level) ?? replays[level - 1];
+export const beforeLevel106BudgetProof = (level: number) => level === 106 ? level106Archive[0] : beforeFirstSwipesProof(level);
 export const beforeLevel95BudgetProof = (level: number) => level === 95 ? level95Archive[0] : beforeLevel106BudgetProof(level);
 export const beforeLevel89ReliefProof = (level: number) => level === 89 ? level89Archive[0] : beforeLevel95BudgetProof(level);
 export const beforeLevel86ReliefProof = (level: number) => level === 86 ? level86Archive[0] : beforeLevel89ReliefProof(level);

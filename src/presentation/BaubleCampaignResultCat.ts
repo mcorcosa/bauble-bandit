@@ -56,6 +56,10 @@ export class BaubleCampaignResultCat {
   constructor(private readonly take: ResultCatTake, x: number, y: number, private readonly size: number, reduced: boolean,
     texture?: Promise<Texture | undefined>, equipped: WardrobeLoadout = {}) {
     this.root.position.set(x, y);
+    this.root.accessible = true;
+    this.root.accessibleType = 'section';
+    this.root.accessiblePointerEvents = 'none';
+    this.root.accessibleHint = take === 'loss' ? 'Disappointed Bandit' : 'Victorious Bandit';
     this.head.pivot.y = size*.30;
     this.head.position.y = this.head.pivot.y;
     this.head.addChild(this.restingHead, this.portrait);

@@ -3,7 +3,7 @@ import type { StrikeBeat } from '../application/BoosterStrikePlayback';
 import type { Cell } from '../domain';
 import { BAUBLE_ASSETS, bakedCampaignMaterial } from './BaubleBanditArt';
 import type { BoardScreenPoint } from './BaubleBoardPerspective';
-import { sparkDust } from './BoosterSparkArt';
+import { sparkDust, swirlRibbon } from './BoosterSparkArt';
 
 const INK = 0x482337;
 const IVORY = 0xfff0cf;
@@ -63,6 +63,22 @@ export class SwirlLanternEffects {
 
   draw(beat: StrikeBeat, age: number, reduced: boolean, color: string, project: (cell: Cell) => BoardScreenPoint, ink?: Graphics): void {
     const origin = project(beat.blast.origin);
+    const material = bakedCampaignMaterial(color) ?? bakedCampaignMaterial('cyan');
+    const light = Number.parseInt(material.lit.slice(1), 16);
+    if (ink && !reduced) {
+      const charge = Math.min(1, age / beat.windupMs);
+      const after = Math.max(0, age - beat.windupMs);
+      const fade = Math.max(0, 1 - after / 290);
+      if (fade > 0) for (let arm = 0; arm < 3; arm++) {
+        const points = Array.from({ length: 10 }, (_, index) => {
+          const t = index / 9;
+          const theta = arm * TURN / 3 + charge * TURN + t * 1.5;
+          const radius = (14 + 19 * t + 7 * charge) * origin.scale;
+          return { x: origin.x + radius * Math.cos(theta), y: origin.y + radius * Math.sin(theta) };
+        });
+        swirlRibbon(ink, points, light, (.2 + .75 * charge) * fade, origin.scale);
+      }
+    }
     let active = 0;
     for (const [index, target] of beat.targets.entries()) {
       const elapsed = age - beat.windupMs - (target.delayMs ?? 0);
@@ -81,7 +97,7 @@ export class SwirlLanternEffects {
       mark.visible = !stamp;
       if (stamp) {
         sprite.texture = stamp;
-        sprite.width = sprite.height = 31;
+        sprite.width = sprite.height = 39;
       } else if (this.colors[active] !== color) {
         paintRotor(mark, color);
         this.colors[active] = color;
@@ -107,8 +123,11 @@ export class SwirlLanternEffects {
         rotor.rotation = Math.atan2(dy, dx) + .0054 * elapsed;
         const bank = Math.sin(Math.PI * t);
         rotor.scale.set(.86 + .05 * bank, .91 - .05 * bank);
-        if (ink && elapsed > 25) sparkDust(ink, [35, 75, 110].map(lag => path(Math.max(0, (elapsed - lag) / target.flightMs))),
-          elapsed, index);
+        if (ink && elapsed > 25) {
+          const trail = Array.from({ length: 7 }, (_, step) => path(Math.max(0, (elapsed - 190 * (1 - step / 6)) / target.flightMs)));
+          swirlRibbon(ink, trail, light, .75);
+          sparkDust(ink, [35, 75, 110].map(lag => path(Math.max(0, (elapsed - lag) / target.flightMs))), elapsed, index);
+        }
       }
       active++;
     }

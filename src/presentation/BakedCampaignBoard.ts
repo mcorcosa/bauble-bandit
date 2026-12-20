@@ -10,15 +10,17 @@ import { BOARD_CELL as CELL, GAME_LAYOUT } from './layout';
 import { lockPose } from './lockFeedback';
 import type { TileProjection } from './playProjection';
 import type { MatchScoreLabel } from './MatchScores';
-import type { PixiCampaignBoardLayer } from './CampaignBoardLayer';
+import type { BoardGlassFrame, PixiCampaignBoardLayer } from './CampaignBoardLayer';
 import { bakedScoreColor, boardPoint, screenPoint, StampPose } from './BakedDepth';
 import { BakedShellBreak } from './BakedShellBreak';
+import { createBaubleBoardGround } from './BaubleBoardGround';
 
 const EDGE = GAME_LAYOUT.board.width;
 const TRAY_SURFACE = -32;
 const CONVEYOR_DEPTH = 63;
 const SCORE_DEPTH = 104;
 const SCORE_INK_INSET = 2;
+const SCORE_UNDERPRINT_OFFSETS = [[-.8, 0], [.8, 0], [0, -.8], [0, .8]] as const;
 const PREVIEW_SCALE_BOOST = .12;
 const SHEEN_SIZE = 72;
 const COLOR_INDEX: ReadonlyMap<string,number> = new Map(DEFAULT_COLORS.map((color,i)=>[color,i]));
@@ -196,6 +198,7 @@ class BakedBoard implements PixiCampaignBoardLayer {
   readonly root = new Container({ label: 'campaign-board-2d', eventMode: 'none' });
   readonly projection=BAUBLE_PERSPECTIVE;
   private readonly pose=new StampPose();
+  private readonly ground = createBaubleBoardGround();
   private readonly shadows=new Container();
   private readonly glow = new Container({ label: 'baked-preview-halos' });
   private readonly dipped=new Container({label:'dipped-stamps'});
@@ -204,8 +207,29 @@ class BakedBoard implements PixiCampaignBoardLayer {
   private readonly sheenSprites: Sprite[] = [];
   private sheenTexture?: Texture;
   private sheenCount = 0;
+  private glassAge = 0;
+  private idleActive = false;
+  private idleId?: string;
+  private idleLight = 0;
+  private starLight = 0;
+  private starGlintId?: string;
+  private anticipationEvent?: ResolutionEvent;
+  private anticipationIds = new Set<string>();
+  private anticipation = 0;
+  private touchId?: string;
+  private touchPressure = 0;
+  private swipeRoll = 0;
+  private movingAxis?: 'row' | 'column';
+  private movingIndex = 0;
+  private readonly starGlints = new Container({ label: 'glass-star-glints', eventMode: 'none' });
+  private readonly starGlintPool: Graphics[] = [];
+  private starGlintCount = 0;
   private readonly iceLayer=new Container();
-  private readonly starLayer=new Container();
+  private readonly starLayer=new Container({ label: 'baked-collectible-stars' });
+  private readonly foreground = new Container({ label: 'baked-board-foreground', eventMode: 'none', renderable: false });
+  private readonly scoreShadowLayer = new Container({ label: 'baked-score-separation' });
+  private readonly scoreShadows: Sprite[] = [];
+  private scoreShadowCount = 0;
   private readonly scoreLayer = new Container({ label: 'baked-score-labels' });
   private readonly scoreInk = new Bounds();
   private readonly scoreSprites: Sprite[] = [];
@@ -231,7 +255,11 @@ class BakedBoard implements PixiCampaignBoardLayer {
     this.density = manifest.density;
     this.shells = new BakedShellBreak(textures, manifest.density);
     const crop=new Graphics().rect(0,0,EDGE,EDGE).fill(0xffffff);
-    this.root.addChild(this.shadows,this.glow,this.dipped,this.bodyLayer,this.sheenLayer,this.shells.root,this.iceLayer,this.starLayer,this.scoreLayer,crop);
+    const foregroundCrop = new Graphics().rect(0,0,EDGE,EDGE).fill(0xffffff);
+    foregroundCrop.context.batchMode = 'no-batch';
+    this.foreground.addChild(this.starLayer,this.starGlints,this.scoreShadowLayer,this.scoreLayer,foregroundCrop);
+    this.foreground.mask = foregroundCrop;
+    this.root.addChild(this.ground,this.shadows,this.glow,this.dipped,this.bodyLayer,this.sheenLayer,this.shells.root,this.iceLayer,this.foreground,crop);
     this.root.mask=crop;
     const batch = (layer: Container, key: string, dipped?: Container, anchorX?: number) =>
       new BakedSpriteBatch(textures, layer, key, manifest.density, manifest.glyphColors[0], dipped, anchorX);
@@ -254,7 +282,7 @@ class BakedBoard implements PixiCampaignBoardLayer {
   arrivalArt(kind: BoosterKind, color: string) {
     return { body: this.textures.get(boosterFrame(kind,color))!, star: this.textures.get('star')!, density: this.density };
   }
-  update(frame:PlayFrame,tiles:readonly TileProjection[],_density:number,reduced:boolean,scores:readonly MatchScoreLabel[],iceBreaks?:BlockerBreakPlayback):boolean {
+  update(frame:PlayFrame,tiles:readonly TileProjection[],_density:number,reduced:boolean,scores:readonly MatchScoreLabel[],iceBreaks?:BlockerBreakPlayback,glass?:BoardGlassFrame):boolean {
     this.shells.update(frame, reduced);
     const changedCrack = this.wasCracking !== this.shells.cracking;
     this.wasCracking = this.shells.cracking;
@@ -267,12 +295,15 @@ class BakedBoard implements PixiCampaignBoardLayer {
       this.earnedBoosters = new Set(clear?.added.filter(piece => piece.booster).map(piece => piece.id));
     }
     const iceStress=iceBreaks?.bursts.some(burst=>burst.active&&burst.age<BLOCKER_STRESS_MS)??false;
-    if(!changedClear&&!changedCrack&&!this.lastIceStress&&!iceStress&&sameTiles(this.lastTiles,tiles)&&sameScoreLabels(this.lastScores,scores))return true;
+    const glassChanged = this.advanceGlass(frame, tiles, reduced, glass);
+    if(!glassChanged&&!changedClear&&!changedCrack&&!this.lastIceStress&&!iceStress&&sameTiles(this.lastTiles,tiles)&&sameScoreLabels(this.lastScores,scores))return true;
     this.lastIceStress=iceStress;
     this.lastTiles=tiles;
     this.lastScores=scores;
     for(const {mesh} of this.batches)mesh.count=0;
     this.sheenCount = 0;
+    this.starGlintCount = 0;
+    this.scoreShadowCount = 0;
     const directSwipe = reduced ? frame.preview?.shift : undefined;
     for (let tile of tiles) {
       if (this.clearedIds.has(tile.id) && !tile.starred) continue;
@@ -286,23 +317,42 @@ class BakedBoard implements PixiCampaignBoardLayer {
         if (opacity < 1) tile = { ...tile, alpha: tile.alpha * opacity * opacity * (3 - 2 * opacity) };
       }
       const cleared = this.clearedIds.has(tile.id);
+      if (frame.blocked && !tile.locked &&
+        (frame.blocked.axis === 'row' ? tile.y : tile.x) === frame.blocked.index) {
+        const recoil = blockedLinePose(frame.blocked.elapsed, reduced).offset * frame.blocked.direction * .7 / CELL;
+        tile = { ...tile, x: tile.x - (frame.blocked.axis === 'row' ? recoil : 0),
+          y: tile.y - (frame.blocked.axis === 'column' ? recoil : 0) };
+      }
       const ice=tile.locked&&!cleared?baubleIcePose(tile.lockAlpha,reduced,iceBreaks?.forId(tile.id)?.age,tile.blockedAge):undefined;
-      this.addTile(tile,cleared,ice);
+      this.addTile(tile,cleared,ice,reduced);
     }
     for(const score of scores)this.addScore(score,reduced);
     for(const batch of this.batches)batch.upload();
     for (let i = this.sheenCount; i < this.sheenSprites.length; i++) this.sheenSprites[i].visible = false;
+    for (let i = this.starGlintCount; i < this.starGlintPool.length; i++) this.starGlintPool[i].visible = false;
+    for (let i = this.scoreShadowCount; i < this.scoreShadows.length; i++) this.scoreShadows[i].visible = false;
+    this.foreground.renderable = this.star.mesh.count > 0 || scores.length > 0;
     return true;
   }
-  detach():void { this.lastTiles=undefined;this.lastScores=[];this.clear=undefined;this.clearedIds.clear();this.shells.reset(); }
+  detach():void {
+    // Return the cached foreground to the board before the next play view attaches it.
+    this.root.addChild(this.foreground);
+    this.lastTiles=undefined;this.lastScores=[];this.clear=undefined;this.clearedIds.clear();this.shells.reset();
+    this.glassAge = this.touchPressure = 0;
+    this.touchId = this.idleId = undefined;
+    this.idleActive = false;
+  }
   destroy(): void {
     this.shells.destroy();
+    this.ground.texture.destroy(true);
+    this.foreground.removeFromParent();
+    this.foreground.destroy({ children: true });
     this.root.destroy({ children: true });
     this.sheenTexture?.destroy(true);
     for (const texture of this.textures.values()) texture.destroy();
   }
 
-  private addTile(tile:TileProjection, cleared:boolean, ice?:ReturnType<typeof baubleIcePose>):void {
+  private addTile(tile:TileProjection, cleared:boolean, ice?:ReturnType<typeof baubleIcePose>, reduced = false):void {
     const color = COLOR_INDEX.get(tile.color);
     const x = (tile.x + .5) * CELL, y = (tile.y + .5) * CELL;
     if (color === undefined || tile.alpha <= .005 || x < -CELL || x > EDGE + CELL || y < -CELL || y > EDGE + CELL) return;
@@ -310,11 +360,17 @@ class BakedBoard implements PixiCampaignBoardLayer {
     const tuck = tile.wrap?.tuck ?? 0;
     const glow = tile.matchGlow ?? 0;
     const scale = tile.scale * (1 + PREVIEW_SCALE_BOOST * glow);
-    const sx = scale * tile.stretchX, sy = scale * tile.stretchY;
+    const pressure = tile.id === this.touchId ? this.touchPressure : 0;
+    const anticipation = this.anticipationIds.has(tile.id) ? this.anticipation : 0;
+    const sx = scale * tile.stretchX * (1 + .045 * pressure + .025 * anticipation);
+    const sy = scale * tile.stretchY * (1 - .055 * pressure - .025 * anticipation);
     const insetX = tile.wrap?.insetX ?? 0, insetY = tile.wrap?.insetY ?? 0;
-    const bentX = x + insetX * CELL, bentY = y + insetY * CELL;
+    const blockedAge = tile.blockedAge ?? 180;
+    const shake = !reduced && blockedAge < 180 ? 2 * Math.sin(blockedAge * .06) * (1 - blockedAge / 180) ** 2 : 0;
+    const bentX = x + insetX * CELL + shake, bentY = y + insetY * CELL;
     const turn = Math.sin(Math.PI * (tile.wrap?.travel ?? 0) / 2);
-    const roll = -tile.rotation + Math.sign(insetX) * .44 * turn;
+    const moving = this.movingAxis && (this.movingAxis === 'row' ? tile.y : tile.x) === this.movingIndex;
+    const roll = -tile.rotation + Math.sign(insetX) * .44 * turn + (moving ? this.swipeRoll : 0);
     const dipY = bentY + (insetY < 0 ? -6 : 14) * turn ** 2;
     const tileCenter = boardPoint(bentX, dipY, 0);
     tileCenter.z = -tuck * CONVEYOR_DEPTH;
@@ -341,7 +397,10 @@ class BakedBoard implements PixiCampaignBoardLayer {
       pose.rotateX(Math.sign(insetY) * .49 * turn);
       pose.rotateZ(roll);
       const body = this.body.add(pose, tile.alpha, color, glow, tuck, Math.sign(insetY) * .49 * turn, tile.booster, tile.id);
-      if (glow > .005) this.addPreviewSheen(this.body.spriteAt(body), tile, glow);
+      const idle = tile.id === this.idleId ? this.idleLight : 0;
+      const fall = !tile.locked && !tile.booster ? Math.min(.25, Math.abs(tile.stretchY - 1) * 1.6) : 0;
+      const reflection = Math.max(glow, idle, moving ? .17 + .14 * Math.abs(this.swipeRoll) / .065 : 0, fall, .3 * anticipation);
+      if (reflection > .005) this.addPreviewSheen(this.body.spriteAt(body), tile, reflection);
       if (ice) {
         pose.face(tileCenter);
         pose.rotateX(.21);
@@ -369,8 +428,59 @@ class BakedBoard implements PixiCampaignBoardLayer {
       pose.rotateZ(roll);
       pose.width = sx * boardPlaneScale(z);
       pose.height = sy * boardPlaneScale(z);
-      this.star.add(pose, tile.alpha * wrapOcclusion(tuck), 0, 0, tuck);
+      const index = this.star.add(pose, tile.alpha * wrapOcclusion(tuck), 0, 0, tuck);
+      if (this.starLight > .005 && tile.id === this.starGlintId) {
+        const stamp = this.star.spriteAt(index);
+        const glintIndex = this.starGlintCount++;
+        const glint = this.starGlintPool[glintIndex] ??= new Graphics({ eventMode: 'none' })
+          .poly([-4, 0, -1, -1, 0, -5, 1, -1, 4, 0, 1, 1, 0, 5, -1, 1]).fill(0xfff4ca);
+        if (!glint.parent) this.starGlints.addChild(glint);
+        glint.position.set(stamp.x - 3, stamp.y - 3);
+        glint.scale.set(this.starLight * .7);
+        glint.alpha = stamp.alpha * this.starLight * .8;
+        glint.visible = true;
+      }
     }
+  }
+
+  private advanceGlass(frame: PlayFrame, tiles: readonly TileProjection[], reduced: boolean, glass?: BoardGlassFrame): boolean {
+    const wasActive = this.idleActive;
+    const oldAnticipation = this.anticipation, oldAxis = this.movingAxis;
+    const oldPressure = this.touchPressure, oldId = this.touchId;
+    const touched = !reduced && !frame.preview && !frame.transition ? glass?.touchedId : undefined;
+    if (touched) this.touchId = touched;
+    const target = touched ? 1 : 0;
+    const step = reduced ? 1 : Math.min(1, Math.max(0, glass?.deltaMS ?? 0) / 75);
+    this.touchPressure += (target - this.touchPressure) * step;
+    if (Math.abs(target - this.touchPressure) < .005) this.touchPressure = target;
+    if (!this.touchPressure) this.touchId = undefined;
+    const idle = !reduced && !frame.preview && !frame.transition && !frame.blocked && !frame.hint &&
+      !frame.terminal && !frame.levelUp && !glass?.touchedId;
+    this.glassAge = idle ? this.glassAge + Math.min(50, Math.max(0, glass?.deltaMS ?? 0)) : 0;
+    const phase = this.glassAge % 8200;
+    this.idleLight = phase > 4200 && phase < 4850 ? .22 * Math.sin((phase - 4200) / 650 * Math.PI) ** 2 : 0;
+    this.starLight = phase > 6200 && phase < 6650 ? Math.sin((phase - 6200) / 450 * Math.PI) ** 2 : 0;
+    this.idleActive = this.idleLight > 0 || this.starLight > 0;
+    if (this.idleLight) {
+      if (!this.idleId) {
+        const normal = tiles.filter(tile => !tile.locked && !tile.starred && !tile.booster);
+        this.idleId = normal[(Math.floor(this.glassAge / 8200) * 13 + 7) % normal.length]?.id;
+      }
+    } else this.idleId = undefined;
+    if (this.starLight && !this.starGlintId) this.starGlintId = tiles.find(tile => tile.starred)?.id;
+    if (!this.starLight) this.starGlintId = undefined;
+    const anticipationEvent = frame.transition?.anticipation ? frame.transition.event : undefined;
+    if (anticipationEvent !== this.anticipationEvent) {
+      this.anticipationEvent = anticipationEvent;
+      this.anticipationIds = new Set(anticipationEvent?.removed.map(piece => piece.id));
+    }
+    this.anticipation = !reduced && anticipationEvent ? Math.sin(frame.transition!.progress * Math.PI / 2) : 0;
+    this.movingAxis = reduced ? undefined : frame.preview?.shift.axis;
+    this.movingIndex = frame.preview?.shift.index ?? 0;
+    this.swipeRoll = frame.preview && !reduced ? .065 * Math.sin(frame.preview.offset * Math.PI) : 0;
+    return ((glass?.deltaMS ?? 0) > 0 && (wasActive || this.idleActive)) ||
+      oldAnticipation !== this.anticipation || oldAxis !== this.movingAxis ||
+      oldPressure !== this.touchPressure || oldId !== this.touchId;
   }
 
   private addPreviewSheen(body: Sprite, tile: TileProjection, glow: number): void {
@@ -431,6 +541,20 @@ class BakedBoard implements PixiCampaignBoardLayer {
       cursor += glyph.advance;
     }
     if (this.scoreSprites.length === glyphs.length && glyphs.length) this.fitScoreInk();
+    for (const sprite of this.scoreSprites) {
+      for (const [x, y] of SCORE_UNDERPRINT_OFFSETS) {
+        const index = this.scoreShadowCount++;
+        const shadow = this.scoreShadows[index] ??= new Sprite({ eventMode: 'none', tint: 0x3e2a26 });
+        if (!shadow.parent) this.scoreShadowLayer.addChild(shadow);
+        shadow.texture = sprite.texture;
+        shadow.anchor.copyFrom(sprite.anchor);
+        shadow.position.set(sprite.x + x, sprite.y + y + .2);
+        shadow.scale.copyFrom(sprite.scale);
+        shadow.rotation = sprite.rotation;
+        shadow.alpha = sprite.alpha * .95;
+        shadow.visible = true;
+      }
+    }
   }
 
   private fitScoreInk(): void {

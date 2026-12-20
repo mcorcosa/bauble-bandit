@@ -4,6 +4,10 @@ export const BANDIT_PAPER = 0xf3eee8;
 export const BANDIT_INK = 0x104f49;
 export const BANDIT_TEAL = 0x17645f;
 export const BANDIT_CREAM = 0xfff3dc;
+export const BOUGH_INK = 0xffeed0;
+export const BOUGH_GOLD = 0xe9c485;
+export const BOUGH_PINE = 0x08251b;
+export const BOUGH_FONT = ['Georgia', 'Times New Roman', 'serif'];
 
 export const BANDIT_LAYOUT = {
   board: { ...GAME_LAYOUT.board, y: 223 },
@@ -24,10 +28,12 @@ export const BANDIT_CAMPAIGN_LAYOUT = {
   controlsY: 626,
 } as const;
 
-export const PORTRAIT_BOOSTER_TRAY = { x: 20, y: 590, width: 350, height: 60 } satisfies LayoutRect;
+export const PORTRAIT_BOOSTER_TRAY = { x: 16, y: 618, width: 358, height: 72 } satisfies LayoutRect;
 
 export interface CampaignLayout {
   screen: { width: number; height: number };
+  /** Board rim in the same logical coordinates as the HUD and booster tray. */
+  boardRect: LayoutRect;
   boardX: number;
   boardY: number;
   boardScale: number;
@@ -39,36 +45,38 @@ export interface CampaignLayout {
 }
 
 const portrait: CampaignLayout = {
-  screen: { ...LOGICAL_SCREEN, height: 704 },
+  screen: { ...LOGICAL_SCREEN, height: 730 },
+  boardRect: BANDIT_CAMPAIGN_LAYOUT.board,
   boardX: 0, boardY: 0, boardScale: 1,
-  tray: PORTRAIT_BOOSTER_TRAY, walletY: 681, walletX: 195,
-  lesson: { x: 20, y: 588, width: 350, height: 66 },
+  tray: PORTRAIT_BOOSTER_TRAY, walletY: 710, walletX: 195,
+  lesson: { x: 16, y: 590, width: 358, height: 64 },
   landscape: false,
 };
 
 const guidedPortrait: CampaignLayout = {
   ...portrait,
   screen: { width: 390, height: 770 },
-  tray: { ...PORTRAIT_BOOSTER_TRAY, y: 660 }, walletY: 747,
+  tray: { ...PORTRAIT_BOOSTER_TRAY, y: 660 }, walletY: 752,
 };
 
 export const LANDSCAPE_CAMPAIGN = {
   screen: { width: 907, height: 510 },
-  board: { x: 247.5, y: 17, width: 412, height: 412 },
-  tray: { x: 247.5, y: 438, width: 412, height: 56 },
-  lesson: { x: 28, y: 297, width: 194, height: 124 },
-  utility: { x: 74, y: 448, width: 102, height: 44 },
-  status: { x: 685, y: 111, width: 194, height: 46 },
-  goalsY: 181,
-  wallet: { x: 782, y: 331 },
-  achievements: { x: 705, y: 351 },
-  notice: { x: 685, y: 394, width: 194, height: 44 },
-  art: { x: 125, logoY: 90, mascotY: 137, dismissedLogoY: 148, dismissedMascotY: 214 },
+  board: { x: 482, y: 10, width: 410, height: 410 },
+  tray: { x: 482, y: 428, width: 410, height: 76 },
+  lesson: { x: 20, y: 394, width: 432, height: 62 },
+  utility: { x: 246, y: 343, width: 112, height: 44 },
+  status: { x: 20, y: 252, width: 432, height: 68 },
+  goalsY: 252,
+  wallet: { x: 172, y: 365 },
+  achievements: { x: 37, y: 190 },
+  notice: { x: 20, y: 460, width: 300, height: 44 },
+  art: { x: 114, logoY: 100, mascotY: 27, dismissedLogoY: 100, dismissedMascotY: 27 },
 } as const;
 
 const landscapeBoardScale = LANDSCAPE_CAMPAIGN.board.width / BANDIT_CAMPAIGN_LAYOUT.board.width;
 const landscape: CampaignLayout = {
   screen: LANDSCAPE_CAMPAIGN.screen,
+  boardRect: LANDSCAPE_CAMPAIGN.board,
   boardX: LANDSCAPE_CAMPAIGN.board.x - BANDIT_CAMPAIGN_LAYOUT.board.x * landscapeBoardScale,
   boardY: LANDSCAPE_CAMPAIGN.board.y - BANDIT_CAMPAIGN_LAYOUT.board.y * landscapeBoardScale,
   boardScale: landscapeBoardScale,
@@ -78,8 +86,38 @@ const landscape: CampaignLayout = {
   landscape: true,
 };
 
+function expandedPortrait(profile: CampaignLayout): CampaignLayout {
+  // Near-square screens have usable space beyond the centered portrait rail.
+  // Keep the header centered, and spend some of that space on the playfield.
+  const { board } = BANDIT_CAMPAIGN_LAYOUT;
+  const size = 470;
+  const delta = size - board.width;
+  const boardScale = size / board.width;
+  const boardRect = { x: (profile.screen.width - size) / 2, y: board.y, width: size, height: size };
+  return {
+    ...profile, boardRect, boardScale,
+    boardX: boardRect.x - board.x * boardScale, boardY: boardRect.y - board.y * boardScale,
+    screen: { ...profile.screen, height: profile.screen.height + delta },
+    lesson: { ...profile.lesson, x: boardRect.x, width: size, y: profile.lesson.y + delta },
+    tray: { ...profile.tray, x: boardRect.x, width: size, y: profile.tray.y + delta },
+    walletY: profile.walletY + delta,
+  };
+}
+
+const squarePortrait = expandedPortrait(portrait);
+const squareGuided = expandedPortrait(guidedPortrait);
+const shortBoard = { x: 475, y: 3, width: 424, height: 424 };
+const shortScale = shortBoard.width / BANDIT_CAMPAIGN_LAYOUT.board.width;
+const shortLandscape: CampaignLayout = {
+  ...landscape, boardRect: shortBoard, boardScale: shortScale,
+  boardX: shortBoard.x - BANDIT_CAMPAIGN_LAYOUT.board.x * shortScale,
+  boardY: shortBoard.y - BANDIT_CAMPAIGN_LAYOUT.board.y * shortScale,
+  tray: { x: shortBoard.x, y: 434, width: shortBoard.width, height: 73 },
+};
+
 export function campaignLayout(width: number, height: number, guided: boolean): CampaignLayout {
-  if (width >= height * 1.24) return landscape;
+  if (width >= height * 1.24) return height <= 380 ? shortLandscape : landscape;
+  if (width >= height * .86) return guided ? squareGuided : squarePortrait;
   return guided ? guidedPortrait : portrait;
 }
 

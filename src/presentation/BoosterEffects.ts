@@ -7,7 +7,7 @@ import type { BoardProjection } from './BaubleBoardPerspective';
 import { BOARD_CELL } from './layout';
 import { bakedCampaignMaterial } from './BaubleBanditArt';
 import { SwirlLanternEffects } from './SwirlLanternEffects';
-import { comet, contactSparks, sparkDust } from './BoosterSparkArt';
+import { bellWave, jewelBeam, contactSparks, sparkDust, CROSS_LIGHT, RUBY_LIGHT } from './BoosterSparkArt';
 
 type ScreenPoint = PointData & { scale: number };
 type Cue =
@@ -19,7 +19,6 @@ const limit = (t: number) => Math.min(1, Math.max(0, t));
 const MAX_CUES = 6;
 const GOLD = 0xffbd3e;
 const LIGHT = 0xfffbdc;
-const AMBER = 0xca7324;
 
 function screenCell({ row, column }: Cell, projection?: BoardProjection): ScreenPoint {
   const x = (column + .5) * BOARD_CELL, y = (row + .5) * BOARD_CELL;
@@ -56,7 +55,7 @@ export class BoosterEffects {
   private cues: Cue[] = [];
   private strikeCues: { cue: Cue; targets: readonly ScreenPoint[] }[] = [];
   private lastContactStrike?: BoosterStrikeFrame['strike'];
-  private contacts: { cell: Cell; atMs: number }[] = [];
+  private contacts: { cell: Cell; atMs: number; source: BoosterBlast['kind']; color: string }[] = [];
 
   update(frame: PlayFrame, reduced: boolean, projection?: BoardProjection): void {
     this.lantern.hide();
@@ -126,6 +125,13 @@ export class BoosterEffects {
       return;
     }
     const flight = elapsed - beat.windupMs;
+    const travel = beat.endMs - beat.startMs - beat.windupMs;
+    const front = limit(flight / Math.max(1, travel));
+    const radius = Math.max(24, ...targets.map(target => Math.hypot(target.x - cue.origin.x, target.y - cue.origin.y)));
+    const near = projection?.project(0, 0), far = projection?.project(BOARD_CELL * SIZE, BOARD_CELL * SIZE);
+    bellWave(this.root, cue.origin, lerp(14 * cue.origin.scale, radius + 5, front), cue.origin.scale,
+      1 - .5 * front, { left: Math.max(4, (far?.x ?? 360) - 360), top: Math.max(3, near?.y ?? 0),
+        right: Math.min(356, far?.x ?? 360), bottom: Math.min(356, far?.y ?? 360) });
     for (const [i, target] of beat.targets.entries()) {
       if (flight < target.flightMs) this.spark(origin, targets[i], flight / target.flightMs);
     }
@@ -146,25 +152,31 @@ export class BoosterEffects {
           }
         }
       }
-      this.contacts = [...byPiece.values()];
+      this.contacts = [...byPiece.values()].map(hit => ({ ...hit, color: hit.piece.color }));
     }
-    for (const { cell, atMs } of this.contacts) {
+    for (const { cell, atMs, source, color } of this.contacts) {
       const elapsed = age - atMs;
       if (elapsed < 0 || elapsed >= 88) continue;
       const p = screenCell(cell, projection);
-      contactSparks(this.root, p, elapsed * 1.62, cell.row * SIZE + cell.column, strike.reduced, p.scale);
+      const tint = source === 'bomb' ? RUBY_LIGHT : source === 'crossburst' ? CROSS_LIGHT :
+        bakedCampaignMaterial(color)?.lit ?? 'white';
+      contactSparks(this.root, p, elapsed * 1.62, cell.row * SIZE + cell.column, strike.reduced, p.scale,
+        typeof tint === 'string' ? Number.parseInt(tint.replace('#', ''), 16) || GOLD : tint);
+      if (!strike.reduced && elapsed < 45) this.root.beginPath().circle(p.x, p.y, (7 + elapsed * .23) * p.scale)
+        .stroke({ color: GOLD, width: 1.8 * p.scale, alpha: 1 - elapsed / 45 });
     }
   }
 
   private key({ blast, arms }: StrikeBeat, age: number, projection?: BoardProjection): void {
     for (const { cell, flightMs } of arms) {
       if (age >= flightMs) continue;
-      const trail = Array.from({ length: 5 }, (_, i) =>
-        keyPoint(blast.origin, cell, Math.max(0, age - i * KEY_CELL_MS / 8) / flightMs, projection));
-      comet(this.root, trail, 4.55 * trail[0].scale, {
-        x: Math.sign(cell.column - blast.origin.column), y: Math.sign(cell.row - blast.origin.row),
-      });
-      if (age > 8) sparkDust(this.root, [trail[2], trail[4]], age, cell.row + cell.column);
+      const head = keyPoint(blast.origin, cell, age / flightMs, projection);
+      const tail = keyPoint(blast.origin, cell, Math.max(0, age - KEY_CELL_MS * 1.35) / flightMs, projection);
+      const origin = screenCell(blast.origin, projection);
+      this.root.beginPath().moveTo(origin.x, origin.y).lineTo(head.x, head.y)
+        .stroke({ color: CROSS_LIGHT, alpha: .36, width: 7 * head.scale, cap: 'round' });
+      jewelBeam(this.root, tail, head, head.scale);
+      if (age > 8) sparkDust(this.root, [tail], age, cell.row + cell.column);
     }
   }
 
@@ -175,7 +187,7 @@ export class BoosterEffects {
       const start = keyPoint(blast.origin, cell, 1 - .63 / span, projection);
       const end = keyPoint(blast.origin, cell, 1 - .37 / span, projection);
       this.root.beginPath().moveTo(start.x, start.y).lineTo(end.x, end.y)
-        .stroke({ color: 0x7755a6, width: 2.5 * end.scale, alpha: .82, cap: 'round' });
+        .stroke({ color: CROSS_LIGHT, width: 3 * end.scale, alpha: .9, cap: 'round' });
     }
   }
 
@@ -186,7 +198,7 @@ export class BoosterEffects {
     const path = () => this.root.beginPath().moveTo(...point(-sides, 8))
       .bezierCurveTo(...point(-17, bottom - 1), ...point(-8, bottom), ...point(0, bottom))
       .bezierCurveTo(...point(8, bottom), ...point(17, bottom - 1), ...point(sides, 8));
-    path().stroke({ color: AMBER, width: 7.5 * scale, alpha: .58, cap: 'round' });
+    path().stroke({ color: RUBY_LIGHT, width: 9 * scale, alpha: .64, cap: 'round' });
     path().stroke({ color, width: 5.2 * scale, cap: 'round' });
     path().stroke({ color: LIGHT, width: 2.6 * scale, cap: 'round' });
   }
@@ -198,7 +210,7 @@ export class BoosterEffects {
     const targetY = end.y;
     const x = lerp(origin.x, end.x, head), headY = lerp(y, targetY, head);
     const path = () => this.root.beginPath().moveTo(lerp(origin.x, end.x, tail), lerp(y, targetY, tail)).lineTo(x, headY);
-    path().stroke({ color: AMBER, width: 7, alpha: .62, cap: 'round' });
+    path().stroke({ color: RUBY_LIGHT, width: 8, alpha: .8, cap: 'round' });
     path().stroke({ color: GOLD, width: 4.6, cap: 'round' });
     path().stroke({ color: LIGHT, width: 2.1, cap: 'round' });
     this.root.beginPath().circle(x, headY, 5.7 * end.scale).fill({ color: GOLD, alpha: .55 });

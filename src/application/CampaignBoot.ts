@@ -8,6 +8,7 @@ import { campaignLessonInstruction, completedCampaignLesson, completesCampaignLe
 import { CampaignSession, type CampaignAction, type CampaignSaveObserver } from './CampaignSession';
 import type { WardrobeLoadout } from './CampaignWardrobeCatalog';
 import { CAT_WARDROBE_ENABLED } from './campaignFeatures';
+import type { OpeningRetryGift } from './CampaignRetryGift';
 
 export interface CampaignBoardControls {
   readonly busy: boolean;
@@ -27,6 +28,7 @@ export interface CampaignBoardView {
   readonly lessonComplete?: () => boolean;
   readonly revealObjectives?: boolean;
   readonly arrivingPlacement?: { readonly id: string; readonly kind: BoosterKind };
+  readonly freshRetryGift?: OpeningRetryGift;
   readonly bowTieEquipped: boolean;
   readonly equipped?: WardrobeLoadout;
   selectBooster(kind: BoosterKind): void;
@@ -62,6 +64,7 @@ interface Command {
   readonly shift?: Shift;
   readonly placement?: BoosterKind;
   readonly startsAttempt?: boolean;
+  readonly retryAttempt?: boolean;
 }
 
 type CampaignScreen = 'startup' | 'board' | 'pause' | 'menu' | 'wardrobe' | 'end';
@@ -119,7 +122,7 @@ export class CampaignBoot {
     } else this.checkAchievements();
   }
 
-  private async showResume(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement'> = {},
+  private async showResume(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement' | 'freshRetryGift'> = {},
     paused = false): Promise<void> {
     this.boardFeedback = undefined;
     const session = this.session!;
@@ -162,7 +165,7 @@ export class CampaignBoot {
     }
   }
 
-  private showBoard(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement'> = {}): void {
+  private showBoard(cues: Pick<CampaignBoardView, 'revealObjectives' | 'arrivingPlacement' | 'freshRetryGift'> = {}): void {
     const playback = this.playback!;
     const session = this.session!;
     this.screen = 'board';
@@ -206,7 +209,7 @@ export class CampaignBoot {
       retryAttempt: () => {
         const { outcome, level } = playback.state;
         if (canAct() && (outcome.status === 'retry' || (outcome.status === 'won' && level < WARDROBE_UNLOCK_LEVEL))) {
-          void this.execute({ action: () => session.retryAttempt(), startsAttempt: true });
+          void this.execute({ action: () => session.retryAttempt(), startsAttempt: true, retryAttempt: true });
         }
       },
       retrySave: () => { if (this.playback === playback) void this.retrySave(); },
@@ -250,7 +253,7 @@ export class CampaignBoot {
       () => {
         if (!this.canAct('pause')) return;
         this.showBoard();
-        void this.execute({ action: () => this.session!.retryAttempt(), startsAttempt: true });
+        void this.execute({ action: () => this.session!.retryAttempt(), startsAttempt: true, retryAttempt: true });
       },
       progress.unlocks.mainMenu ? () => { if (this.canAct('pause')) this.showMenu(); } : undefined,
       CAT_WARDROBE_ENABLED && progress.unlocks.catWardrobe ? {
@@ -466,7 +469,10 @@ export class CampaignBoot {
       this.playback?.discardReleasedSwipe();
       if (result.status === 'saved' || result.status === 'stale' || result.status === 'superseded') {
         if (result.status !== 'saved') this.notice = 'Campaign updated from another tab.';
-        await this.showResume({ revealObjectives: result.status === 'saved' && command.startsAttempt });
+        const resume = result.snapshot.resume;
+        const freshRetryGift = result.status === 'saved' && command.retryAttempt && resume.kind === 'attempt'
+          ? resume.attempt.openingGift : undefined;
+        await this.showResume({ revealObjectives: result.status === 'saved' && command.startsAttempt, freshRetryGift });
       }
     }
   }

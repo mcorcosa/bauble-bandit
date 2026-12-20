@@ -3,7 +3,7 @@ import { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { selectCampaignHint } from '../src/application/CampaignHint';
 import { FROZEN_BUBBLE_MS } from '../src/application/BlockedLinePlayback';
 import { attemptCampaignShift, createCampaignAttempt, isLineLocked, shiftBoard, SIZE, type Shift } from '../src/domain';
-import { LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
+import { CAMPAIGN_LENGTH_REVISION, LEGACY_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import { campaignHintAlpha, projectTiles } from '../src/presentation/playProjection';
 
 test('locks to the touched axis, owns one pointer, and releases a one-cell wrap', () => {
@@ -195,7 +195,7 @@ test('campaign hints use deterministic legal row and column shifts with direct s
 });
 
 test('the reported Level 2 hint starts on the blue bauble that makes the column match', () => {
-  const first = attemptCampaignShift(createCampaignAttempt(2), { axis: 'column', index: 2, offset: 1 });
+  const first = attemptCampaignShift(createCampaignAttempt(2, CAMPAIGN_LENGTH_REVISION), { axis: 'column', index: 2, offset: 1 });
   if (!first.accepted) throw new Error('Invalid Level 2 setup');
   const { state } = first;
   expect(Array.from({ length: 6 }, (_, row) => state.board.cells.slice(row * 6, row * 6 + 6)
@@ -261,7 +261,7 @@ test('a directly matched unfinished color anchors the hint before an unrelated f
 });
 
 test('a wrap-equivalent hint keeps the objective bauble and both ends of the swipe on the board', () => {
-  const first = attemptCampaignShift(createCampaignAttempt(1), { axis: 'row', index: 2, offset: 1 });
+  const first = attemptCampaignShift(createCampaignAttempt(1, CAMPAIGN_LENGTH_REVISION), { axis: 'row', index: 2, offset: 1 });
   if (!first.accepted) throw new Error('Invalid Level 1 setup');
   const { state } = first;
   const hint = selectCampaignHint(state)!;
