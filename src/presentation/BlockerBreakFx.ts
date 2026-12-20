@@ -73,9 +73,9 @@ export class BlockerBreakFx {
       .poly([points[0],points[1],points[2],points[3],(points[2]+points[4])/2,(points[3]+points[5])/2])
       .fill({color:bubbles ? 0x5e9684 : 0x42accf,alpha:.85})));
     const projectedChips = ICE_EDGES.map(points => own(new GraphicsContext().poly([...points])
-      .fill({ color: 0x8cddf1, alpha: .56 }).stroke({ color: 0x488ba2, width: 1.3, alpha: .72 })
+      .fill({ color: 0xb7def7, alpha: .78 }).stroke({ color: 0x6399b9, width: 1.3, alpha: .59, join: 'round' })
       .moveTo(points[0], points[1]).lineTo(points[2], points[3]).lineTo(points[4], points[5])
-      .stroke({ color: 0xf4fdff, width: 1.7, alpha: .94 })));
+      .stroke({ color: 0xfffaf0, width: 1.7, alpha: .8, join: 'round', cap: 'round' })));
     const glow = own(new GraphicsContext().roundRect(-33,-33,66,66,9).stroke({color:0xf6fdff,width:3,alpha:.8}));
     const shard = own(new GraphicsContext().poly([-3,-8,4,-4,2,8,-3,3])
       .fill(bubbles ? 0xb5dad0 : 0x69cde9).stroke({color:bubbles ? 0x477e73 : 0x2a789e,width:1.3})
