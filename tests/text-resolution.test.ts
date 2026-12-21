@@ -42,7 +42,7 @@ it('rasterizes real shell labels and nested button text at the enlarged logical 
   f.shell.menu(() => {}, () => {});
   expect(f.stage.children[0].scale.x).toBe(2);
   expectResolution(f, 2);
-  expect(texts(f.stage).some(text => text.text === 'X-Mas Bandit')).toBe(true);
+  expect(texts(f.stage).some(text => text.text === 'Bye Bye Baubles')).toBe(true);
   f.shell.destroy();
 });
 

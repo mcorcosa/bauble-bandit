@@ -7,6 +7,7 @@ import { selectCampaignHint } from '../src/application/CampaignHint';
 import { BANDIT_CAMPAIGN_LAYOUT, campaignLayout, fitViewport, LANDSCAPE_CAMPAIGN } from '../src/presentation/BaubleBanditLayout';
 import { BAUBLE_PERSPECTIVE } from '../src/presentation/BaubleBoardPerspective';
 import { campaignLesson, hasCampaignLesson } from '../src/presentation/CampaignLesson';
+import { gameLocale } from '../src/localization/GameLocale';
 import { BOARD_CELL } from '../src/presentation/layout';
 
 test.each([[821, 462], [907, 510], [1216, 684], [800, 450], [390, 844], [320, 568]])(
@@ -132,6 +133,19 @@ test('opening copy describes touching sides and the exact direction and distance
     detail: 'Column down · 1 space',
   });
   expect(campaignLesson(second, { axis: 'row', index: 4, offset: -2 }).detail).toBe('Row left · 2 spaces');
+});
+
+test.each(['es', 'fr', 'pt', 'hi', 'ar'] as const)('the %s lesson describes the same physical move even in RTL', language => {
+  const preference = gameLocale.preference;
+  gameLocale.select(language);
+  try {
+    const attempt = createCampaignAttempt(2);
+    expect(campaignLesson(attempt).title).toContain(gameLocale.digits(3) + '+');
+    expect(campaignLesson(attempt, { axis: 'column', index: 2, offset: 1 }).detail).toBe(
+      gameLocale.text('Column down · {count} space', { count: gameLocale.digits(1) }));
+    expect(campaignLesson(attempt, { axis: 'row', index: 4, offset: 2 }).detail).toBe(
+      gameLocale.text('Row right · {count} spaces', { count: gameLocale.digits(2) }));
+  } finally { gameLocale.select(preference); }
 });
 
 test.each([

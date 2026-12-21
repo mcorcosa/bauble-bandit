@@ -11,6 +11,8 @@ import { BAKED_CAMPAIGN_MATERIALS, loadBaubleBanditArt } from './presentation/Ba
 import type { FacebookCampaignSDK } from './platform/FacebookCampaignHost';
 import { LocalPlatform } from './platform/LocalPlatform';
 import { watchCrazyGamesViewport } from './platform/CrazyGamesViewport';
+import { gameLocale, personalLanguageStorage } from './localization/GameLocale';
+import { preloadLocaleFont } from './presentation/LocaleText';
 
 declare const __FACEBOOK__: boolean;
 declare const __CRAZYGAMES__: boolean;
@@ -19,6 +21,8 @@ declare global { interface Window { FBInstant?: FacebookCampaignSDK } }
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   if (!canvas) throw new Error('Missing canvas host');
+  if (!__FACEBOOK__) gameLocale.usePreferenceStorage(personalLanguageStorage(window));
+  if (!__FACEBOOK__ && !__CRAZYGAMES__) await preloadLocaleFont(gameLocale.language);
   if (__CRAZYGAMES__) document.documentElement.classList.add('crazygames-viewport');
   const facebook = __FACEBOOK__ ? prepareFacebookCampaign(document, window, () => window.FBInstant,
     import.meta.env.VITE_FB_APP_ID?.trim() || 'x-mas-bandit') : undefined;

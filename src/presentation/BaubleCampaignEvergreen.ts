@@ -14,19 +14,24 @@ let winArt: TreeLightArt | undefined;
 let gestureArt: Awaited<ReturnType<typeof loadCatGestureArt>> | undefined;
 let portraitMatte: Texture | undefined;
 
-/** Reveal the matching paper under the obsolete baked achievement buttons. */
+/** Reveal the matching paper under the obsolete baked achievement buttons and goal strip. */
 function portraitHeaderMask(header: Texture): Sprite {
   if (!portraitMatte || portraitMatte.width !== header.width || portraitMatte.height !== header.height) {
     const { width, height } = header;
     const pixels = new Uint8Array(width * height * 4).fill(255);
     const feather = 12;
-    for (let y = 263 - feather; y < 362 + feather; y++) {
-      for (let x = 56 - feather; x < 426 + feather; x++) {
-        const distance = Math.max(56 - x, x - 426, 263 - y, y - 362, 0);
-        const opacity = Math.round(255 * Math.min(1, distance / feather));
-        pixels[(y * width + x) * 4] = opacity;
+    const erase = (left: number, top: number, right: number, bottom: number) => {
+      for (let y = Math.max(0, top - feather); y < Math.min(height, bottom + feather); y++) {
+        for (let x = Math.max(0, left - feather); x < Math.min(width, right + feather); x++) {
+          const distance = Math.max(left - x, x - right, top - y, y - bottom, 0);
+          const opacity = Math.round(255 * Math.min(1, distance / feather));
+          pixels[(y * width + x) * 4] = opacity;
+        }
       }
-    }
+    };
+    erase(56, 263, 426, 362);
+    // Include the painted drop shadow, with the feather starting below the cat and ornament.
+    erase(66, 389, 844, 522);
     portraitMatte = new Texture({ source: new BufferImageSource({ resource: pixels, width, height,
       format: 'rgba8unorm', scaleMode: 'linear' }) });
   }

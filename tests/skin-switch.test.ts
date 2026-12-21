@@ -52,8 +52,8 @@ it('cycles the Pixi skins, caches each set and preserves original textures', asy
     const text = all(f.stage).filter((c): c is Text => c instanceof Text);
     expect(text.every(t => t.style.fill === 0x604e47 || t.style.fill === 0x806c61)).toBe(true);
     await tap(f.stage, 'Skin: Soft Penguins');
-    expect(all(f.stage).some(c => c.label === 'control:Skin: X-Mas Bandit')).toBe(true);
-    await tap(f.stage, 'Skin: X-Mas Bandit');
+    expect(all(f.stage).some(c => c.label === 'control:Skin: Bye Bye Baubles')).toBe(true);
+    await tap(f.stage, 'Skin: Bye Bye Baubles');
     expect((all(f.stage).find(c => c.label === 'bg_polar_night_portrait') as Sprite).texture).toBe(f.penguins.texture('bg_polar_night_portrait'));
   }
   expect(f.factory).toHaveBeenCalledOnce(); expect(f.softFactory).toHaveBeenCalledOnce(); expect(f.banditFactory).toHaveBeenCalledOnce(); expect(play).not.toHaveBeenCalled(); expect(privacy).not.toHaveBeenCalled();

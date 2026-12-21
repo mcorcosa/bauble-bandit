@@ -2,7 +2,7 @@ import { Container, Graphics, Rectangle, Text, type Sprite } from 'pixi.js';
 import type { PlaySession } from '../application/PlaySession';
 import { SCORE_PUNCH_MS } from '../application/ScorePlayback';
 import { levelMultiplier } from '../domain';
-import { PUBLIC_TITLE } from '../branding';
+import { STACKED_TITLE } from '../branding';
 import type { BrandArt } from './BrandArt';
 import { BANDIT_CREAM, BANDIT_INK, BANDIT_LAYOUT, BANDIT_TEAL } from './BaubleBanditLayout';
 import type { LayoutRect } from './layout';
@@ -60,7 +60,7 @@ export class BaubleBanditHud {
     const { root, cat } = banditVignette(art);
     this.cat = cat;
     this.root.addChild(root);
-    const title = brand?.logo('horizontal', 98, 60, 164, 80) ?? text(PUBLIC_TITLE.replace(' ', '\n'), 97, 60, 34);
+    const title = brand?.logo('horizontal', 98, 60, 164, 80) ?? text(STACKED_TITLE, 97, 60, 34);
     this.root.addChild(title);
 
     const { score, level, progress } = BANDIT_LAYOUT;

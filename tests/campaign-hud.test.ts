@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { attemptCampaignShift, createCampaignAttempt, retryCampaignAttempt, type CampaignLevelId, type Shift } from '../src/domain';
 import { CAMPAIGN_BOOSTERS_REVISION, REVISED_CAMPAIGN_REVISION } from '../src/domain/campaignDifficulty';
 import { BaubleCampaignHud } from '../src/presentation/BaubleCampaignHud';
+import { gameLocale } from '../src/localization/GameLocale';
+import { STACKED_TITLE } from '../src/branding';
 import { CampaignObjectiveIntro } from '../src/presentation/CampaignObjectiveIntro';
 import { BANDIT_INK, LANDSCAPE_CAMPAIGN } from '../src/presentation/BaubleBanditLayout';
 import { BAUBLE_PERSPECTIVE } from '../src/presentation/BaubleBoardPerspective';
@@ -25,6 +27,24 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+test.each(['es', 'fr', 'pt', 'hi', 'ar'] as const)('the %s goal HUD retains awarded counts and localizes the fraction and labels', language => {
+  const preference = gameLocale.preference;
+  gameLocale.select(language);
+  try {
+    const attempt = createCampaignAttempt(172);
+    const hud = new BaubleCampaignHud(attempt, art);
+    const [stars, points] = hud.checklistSlots;
+    expect(stars.count.text).toBe(gameLocale.digits(0) + '/' + gameLocale.digits(attempt.goals[0].target));
+    expect(points.count.text).toBe(gameLocale.number(0) + '/' + gameLocale.number(attempt.goals[1].target));
+    expect((hud.root.getChildByLabel('campaign-level-label') as Text).text).toBe(gameLocale.text('Level'));
+    expect((hud.root.getChildByLabel('campaign-moves') as Text).text).toBe(gameLocale.digits(attempt.movesRemaining));
+    hud.update({ ...attempt, goals: attempt.goals.map(goal => ({ ...goal, collected: goal.target + 1 })) });
+    expect(points.count.text).toBe(gameLocale.number(attempt.goals[1].target) + '/' + gameLocale.number(attempt.goals[1].target));
+    expect(stars.check.visible && points.check.visible).toBe(true);
+    hud.root.destroy({ children: true });
+  } finally { gameLocale.select(preference); }
+});
+
 test('a mounted cream stage carries the mascot and goals while leaving the paper to its backdrop', () => {
   const hud = new BaubleCampaignHud(createCampaignAttempt(1), art, undefined, true);
   try {
@@ -36,6 +56,60 @@ test('a mounted cream stage carries the mascot and goals while leaving the paper
     hud.showTreeWin(500, 1, false);
     expect(hud.root.getChildByLabel('campaign-tree-win', true)).toBeNull();
   } finally { hud.root.destroy({ children: true }); }
+});
+
+test('landscape mirrors the whole mascot footprint and its paw anchor, with portrait restored', () => {
+  const hud = new BaubleCampaignHud(createCampaignAttempt(8), art, undefined, true);
+  const mascot = hud.root.getChildByLabel('campaign-mascot')!;
+  const title = hud.root.children.find(child => child instanceof Text && child.text === STACKED_TITLE)!;
+  const bounds = mascot.getLocalBounds();
+  const localCenter = bounds.x + bounds.width / 2;
+  const paw = { x: 208, y: 125 };
+  const portraitPaw = mascot.toGlobal(paw);
+  hud.layout(true, true);
+  const scale = mascot.scale.y;
+  expect(mascot.scale.x).toBe(-scale);
+  expect(mascot.toGlobal({ x: bounds.x, y: bounds.y }).x).toBeCloseTo(322 + bounds.width * scale / 2);
+  expect(mascot.toGlobal({ x: bounds.maxX, y: bounds.y }).x).toBeCloseTo(322 - bounds.width * scale / 2);
+  expect(mascot.toGlobal(paw).x).toBeCloseTo(322 - (paw.x - localCenter) * scale);
+  expect(title.scale.x).toBeGreaterThan(0);
+  hud.layout(true, false);
+  expect(mascot.scale.x).toBe(-scale);
+  hud.layout(false, false);
+  expect([mascot.x, mascot.y, mascot.scale.x, mascot.scale.y]).toEqual([0, 0, 1, 1]);
+  expect(mascot.toGlobal(paw).x).toBeCloseTo(portraitPaw.x);
+  expect(mascot.toGlobal(paw).y).toBeCloseTo(portraitPaw.y);
+  hud.root.destroy({ children: true });
+});
+
+test.each([1, 8, 40, 172, 200] as const)('portrait Level %i has one bounded status strip and clear ribbon text', level => {
+  const hud = new BaubleCampaignHud(createCampaignAttempt(level), art, undefined, true);
+  const panel = hud.root.getChildByLabel('campaign-goals-panel') as Graphics;
+  const bounds = panel.getLocalBounds();
+  for (const slot of hud.checklistSlots) {
+    expect(slot.icon.y - slot.icon.height / 2).toBeGreaterThan(bounds.minY);
+    expect(slot.icon.y + slot.icon.height / 2).toBeLessThan(slot.count.y - Number(slot.count.style.fontSize) * .36);
+    expect(slot.count.y + slot.count.height / 2).toBeLessThan(bounds.maxY);
+  }
+  for (const [ribbonLabel, valueLabel, captionLabel] of [
+    ['campaign-meters', 'campaign-level', 'campaign-level-label'],
+    ['campaign-move-ribbon', 'campaign-moves', 'campaign-moves-label'],
+  ]) {
+    const ribbon = hud.root.getChildByLabel(ribbonLabel) as Graphics;
+    const value = hud.root.getChildByLabel(valueLabel) as Text;
+    const caption = hud.root.getChildByLabel(captionLabel) as Text;
+    const ribbonBounds = ribbon.getLocalBounds();
+    expect(ribbonBounds.minX).toBeGreaterThan(bounds.minX);
+    expect(ribbonBounds.maxX).toBeLessThan(bounds.maxX);
+    expect(ribbonBounds.minY).toBeGreaterThan(bounds.minY);
+    expect(ribbonBounds.maxY).toBeLessThan(bounds.maxY);
+    expect(value.y - caption.y).toBeGreaterThanOrEqual(18);
+    expect(Number(value.style.fontSize)).toBe(valueLabel === 'campaign-level' ? (level >= 100 ? 22 : 25) : 24);
+    expect(ribbon.context.instructions.filter(instruction => instruction.action === 'stroke')).toHaveLength(1);
+  }
+  hud.layout(true, false);
+  expect((hud.root.getChildByLabel('campaign-move-ribbon') as Graphics).context.instructions.filter(instruction => instruction.action === 'stroke')).toHaveLength(2);
+  hud.root.destroy({ children: true });
 });
 
 function play(level: CampaignLevelId, archive?: 'mixed' | 'legacy') {
@@ -463,7 +537,7 @@ test.each([
     }
 
     hud.layout(false, false);
-    expect([levelLabel.y, movesLabel.y]).toEqual([166.5, 166.5]);
+    expect([levelLabel.y, movesLabel.y]).toEqual([167, 167]);
     expect(positions()).toEqual(portrait);
     hud.layout(true, false);
     expect(hud.checklistSlots.map(({ count }) => count.y)).toEqual(goalYs);

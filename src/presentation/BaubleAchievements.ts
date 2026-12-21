@@ -4,7 +4,8 @@ import type { CampaignAchievementView } from '../application/CampaignBoot';
 import type { CampaignAchievementBookEntry } from '../application/CampaignProgress';
 import { baubleAchievementIcon } from './BaubleAchievementIcon';
 import { RewardCoinSparks } from './BaubleCampaignResult';
-import { BANDIT_FONT } from './BaubleBanditHud';
+import { gameLocale } from '../localization/GameLocale';
+import { fitText } from './LocaleText';
 import { BANDIT_CREAM, BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
 import { LOGICAL_SCREEN } from './layout';
 import type { BaublePopup } from './BaublePopup';
@@ -36,7 +37,31 @@ const rank = (entry: CampaignAchievementBookEntry) => entry.claimed ? 1 : entry.
 function compareEntries(a: CampaignAchievementBookEntry, b: CampaignAchievementBookEntry): number {
   return rank(a) - rank(b) || (a.earned ? 0 : b.progress / b.target - a.progress / a.target);
 }
-const number = new Intl.NumberFormat('en');
+// Read the displayed goal, not the stable ID or rank. Older saves can have different targets.
+function achievementTitle(title: string): string {
+  const [name, tier] = title.replace('Cross Key', 'Cross').split(' · ');
+  const label = gameLocale.text(name);
+  return tier ? label + ' · ' + gameLocale.number(Number(tier.replaceAll(',', ''))) : label;
+}
+
+function achievementGoal(description: string): string {
+  const goal = description.replace('Cross Keys', 'Crosses').replace('Cross Key', 'Cross');
+  if (gameLocale.language === 'en') return goal;
+  const steps = goal.match(/\d+\+(?:, \d+\+)+/)?.[0];
+  if (steps) {
+    const sizes = steps.split(', ').map(size => gameLocale.digits(parseInt(size)) + '+');
+    return gameLocale.text(goal.replace(steps, '{steps}'), {steps: sizes.join(gameLocale.rtl ? '، ' : ', ')});
+  }
+  const count = goal.match(/\d+(?:,\d{3})*/)?.[0];
+  return count ? gameLocale.text(goal.replace(count, '{n}'), {n:gameLocale.number(Number(count.replaceAll(',', '')))})
+    : gameLocale.text(goal);
+}
+
+function singleLine(text: Text, width: number, height?: number): void {
+  text.style.wordWrap = false;
+  fitText(text, width, height);
+}
+
 type ClaimOrigin = { id: string; coins: number; x: number; y: number };
 type FlyingCoin = { glyph: Container; shine: Graphics; x: number; y: number; bend: number; elapsed: number; value: number };
 
@@ -45,8 +70,7 @@ function appendWalletCoin(caption: Text, description?: string, width?: number): 
   const coin = walletCoin();
   const gap = 5;
   if (width !== undefined) {
-    caption.style.wordWrap = false;
-    caption.scale.set(Math.min(1, (width - 16 - gap) / Math.max(1, caption.width)));
+    singleLine(caption, width - 16 - gap);
   }
   caption.x -= (16 + gap) * caption.anchor.x;
   coin.position.set(caption.x + caption.width * (1 - caption.anchor.x) + gap + 8,
@@ -94,7 +118,8 @@ export class BaubleAchievements {
   private toast?: { root: Container; tick: Graphics; finished: () => void; clock: { elapsed: number } };
 
   constructor(view: CampaignAchievementView, private readonly resolution: () => number, menuActionY?: number,
-    private readonly reducedMotion = false, private readonly onClaim?: () => void) {
+    private readonly reducedMotion = false, private readonly onClaim?: () => void, private readonly starTexture?: Texture) {
+    if (starTexture) this.root.once('destroyed', () => starTexture.destroy());
     if (view.kind === 'button') {
       const button = menuActionY === undefined
         ? this.button(this.root, 'Achievements', 27, 112, 154, 36, view.open, false, 17, 18)
@@ -106,21 +131,23 @@ export class BaubleAchievements {
           .roundRect(0, 0, 154, 36, 16).fill(secondaryFill).stroke({color:EDGE,width:1});
         const caption = button.children[1] as Text;
         caption.x = 94;
-        caption.style.fontFamily = BANDIT_FONT;
         caption.style.fontSize = 16;
         caption.style.fill = BANDIT_INK;
+        singleLine(caption, 111, 29);
         button.addChild(medal(18, 15.5, .68));
       }
       if (view.count) {
         const badge = button.addChild(new Container({ label: 'achievement-badge', eventMode: 'none' }));
         badge.position.set(menuActionY === undefined ? 151 : 313, 2);
         badge.addChild(new Graphics().roundRect(-14,-11,28,22,10).fill(0x9b3443).stroke({color:0xffe6b2,width:1.6}));
-        this.text(badge, String(view.count), 0, 0, 15, 0xffffff, 30, true, true).anchor.set(.5);
-        button.accessibleTitle = `Achievements, ${view.count} unclaimed`;
+        const n = gameLocale.digits(view.count);
+        this.text(badge, n, 0, 0, 15, 0xffffff, 30, true, true).anchor.set(.5);
+        button.accessibleTitle = gameLocale.text('Achievements, {n} unclaimed', {n});
       }
       if (view.toast && !view.toast.entry.claimed) {
         const {title, coins} = view.toast.entry;
-        button.accessibleHint = `${button.accessibleTitle}. Achievement unlocked: ${title}. ${spokenCoins(coins)} to claim.`;
+        button.accessibleHint = button.accessibleTitle + '. ' + gameLocale.text('Achievement unlocked: {title}. {amount} to claim.',
+          {title:achievementTitle(title), amount:spokenCoins(coins)});
         this.unlockToast(view.toast);
       }
     } else {
@@ -143,8 +170,8 @@ export class BaubleAchievements {
       const next = this.button(this.page, '›', 303, 50, 60, 60, () => this.turnFilter(1));
       this.unclaimed = this.text(this.page, '', 194, 93, 18, BRASS_INK, 200, true);
       this.unclaimed.anchor.set(.5);
-      previous.accessibleTitle = 'Previous category';
-      next.accessibleTitle = 'Next category';
+      previous.accessibleTitle = gameLocale.text('Previous category');
+      next.accessibleTitle = gameLocale.text('Next category');
       this.category = this.text(this.page, '', 194, 68, 20, BANDIT_INK, 219, true, true);
       this.category.anchor.set(.5);
     }
@@ -182,7 +209,8 @@ export class BaubleAchievements {
       .roundRect(x,y,w,h,16).fill(panelFill).stroke({color:EDGE,width:1.5})
       .roundRect(x+4,y+4,w-8,h-8,12).stroke({color:EDGE,width:.8,alpha:.55}));
     page.addChild(medal(wide ? 26 : 40,wide ? 26 : 27,.72));
-    this.text(page,'Achievements',wide ? 46 : 61,wide ? 12 : 14,wide ? 25 : 22,BANDIT_INK,224,false,true);
+    const heading = this.text(page,gameLocale.text('Achievements'),wide ? 46 : 61,wide ? 12 : 14,wide ? 25 : 22,BANDIT_INK,224,false,true);
+    singleLine(heading,wide ? 224 : 169,31);
     const walletPlate = page.addChild(new Graphics({eventMode:'none'}));
     const wallet = page.addChild(new Container({label:'achievement-balance',eventMode:'none'}));
     wallet.tabIndex = -1;
@@ -193,14 +221,14 @@ export class BaubleAchievements {
     const close = page.addChild(new Container({label:'control:Close',eventMode:'static'}));
     close.position.set(wide ? 417 : 35,wide ? 26 : 612);
     close.hitArea = wide ? new Rectangle(-24,-24,48,48) : new Rectangle(0,-4,320,60);
-    close.accessibleTitle = 'Close';
+    close.accessibleTitle = gameLocale.text('Close');
     close.accessiblePointerEvents = 'none';
     close.cursor = 'pointer';
     if (wide) close.addChild(new Graphics().circle(0,0,15).fill(secondaryFill).stroke({color:EDGE,width:1})
       .moveTo(-5,-5).lineTo(5,5).moveTo(5,-5).lineTo(-5,5).stroke({color:BRASS_INK,width:2,cap:'round'}));
     else {
       close.addChild(new Graphics().roundRect(0,0,320,52,7).fill(secondaryFill).stroke({color:EDGE,width:1.3}));
-      this.text(close,'Close',160,26,18,BANDIT_INK,260,true,true).anchor.set(.5);
+      this.text(close,close.accessibleTitle,160,26,18,BANDIT_INK,260,true,true).anchor.set(.5);
     }
     pressFeedback(close);
     close.on('pointertap',()=>{ if (!this.book?.saving) this.book?.close(); });
@@ -221,12 +249,13 @@ export class BaubleAchievements {
       const amount = coinAmount(value);
       if (balance.text === amount) return;
       balance.text = amount;
+      singleLine(balance,wide ? 50 : 88,24);
       const center = wide ? 351 : 305;
       const plateWidth = Math.max(70, balance.width + 47);
       walletPlate.clear().roundRect(center - plateWidth / 2,13,plateWidth,28,14)
         .fill(0xf4e4c4).stroke({color:EDGE,width:.7,alpha:.65});
       wallet.position.set(center - (balance.width + 6) / 2,27);
-      describeAmount(wallet,'Wallet balance, ' + spokenCoins(value));
+      describeAmount(wallet,gameLocale.text('Wallet balance, {amount}', {amount: spokenCoins(value)}));
     },setCloseEnabled: enabled => {
       close.accessible = enabled;
       close.eventMode = enabled ? 'static' : 'none';
@@ -263,13 +292,14 @@ export class BaubleAchievements {
     row.addChild(new Graphics().roundRect(1,2,407,49,5).fill(entry.earned && !entry.claimed ? COMPLETE_PAPER : ROW_PAPER)
       .stroke({color:EDGE,width:.8,alpha:entry.earned && !entry.claimed ? .85 : .48})
       .circle(23,26,16.5).fill(BANDIT_CREAM).stroke({color:EDGE,width:.8}));
-    row.addChild(baubleAchievementIcon(entry.id,27)).position.set(23,26);
+    row.addChild(baubleAchievementIcon(entry.id,27,this.starTexture)).position.set(23,26);
     const title = this.text(row,entry.title,46,5,15,BANDIT_INK,198,false,true);
+    singleLine(title,198,20);
     const description = this.text(row,entry.description,46,0,14.5,BANDIT_INK,197);
     // Let long goals use the space beneath the progress indicator before reducing type.
     const wideGoal = description.height + title.height > 46;
     if (wideGoal) {
-      title.style.wordWrapWidth = 181;
+      singleLine(title,181,20);
       description.style.wordWrapWidth = 263;
       description.style.lineHeight = 14.5;
     }
@@ -277,10 +307,11 @@ export class BaubleAchievements {
       description.style.fontSize = Number(description.style.fontSize) - .5;
       description.style.lineHeight = Number(description.style.fontSize);
     }
+    fitText(description,wideGoal ? 263 : 197,48 - title.height);
     const gap = wideGoal ? 1 : 2;
     title.y = (53 - title.height - description.height - gap) / 2;
     description.y = title.y + title.height + gap;
-    const count = this.text(row,number.format(entry.progress)+'/'+number.format(entry.target),251,wideGoal ? 4 : 13,12,BANDIT_INK,60,false,true);
+    const count = this.text(row,gameLocale.number(entry.progress)+'/'+gameLocale.number(entry.target),251,wideGoal ? 4 : 13,12,BANDIT_INK,60,false,true);
     count.style.wordWrap = false;
     count.scale.set(Math.min(1, 57 / count.width));
     if (wideGoal) count.x = 308 - count.width;
@@ -292,7 +323,7 @@ export class BaubleAchievements {
     else if (entry.claimed) {
       row.addChild(new Graphics({label:'achievement-complete'}).moveTo(336,26).lineTo(340,30).lineTo(346,21)
         .stroke({width:2,color:CHECK_GREEN,cap:'round',join:'round'}));
-      this.text(row,'Claimed',350,18,13,CHECK_GREEN,53,false,true);
+      singleLine(this.text(row,gameLocale.text('Claimed'),350,18,13,CHECK_GREEN,53,false,true),53,21);
     } else appendWalletCoin(this.text(row,coinAmount(entry.coins),380,17,14,BRASS_INK,30,true,true));
 
   }
@@ -300,9 +331,9 @@ export class BaubleAchievements {
   private text(parent: Container, value: string, x: number, y: number, size: number, color = BANDIT_INK,
     width = 324, centered = false, bold = false): Text {
     const resolution = this.landscape ? Math.min(4, Math.max(2, this.resolution(), Math.ceil(2 * this.root.scale.x))) : Math.max(2, this.resolution());
-    const text = new Text({ text: value.replace(/\bCross Keys?\b/g, match => match.endsWith('s') ? 'Crosses' : 'Cross'), resolution, eventMode: 'none', roundPixels:this.landscape,
-      style: { fontFamily: BANDIT_FONT, fontSize: size, lineHeight: size * 1.12, fill: color,
-        fontWeight: bold ? '700' : '500', wordWrap: true, wordWrapWidth: width, align: centered ? 'center' : 'left' } });
+    const text = new Text({ text: value, resolution, eventMode: 'none', roundPixels:this.landscape,
+      style: { fontFamily: gameLocale.fonts(), fontSize: size, lineHeight: size * 1.12, fill: color,
+        fontWeight: bold ? '700' : '500', wordWrap: true, wordWrapWidth: width, align: centered ? 'center' : gameLocale.rtl ? 'right' : 'left' } });
     text.anchor.set(centered ? .5 : 0, 0);
     text.position.set(x, y);
     return parent.addChild(text);
@@ -325,15 +356,16 @@ export class BaubleAchievements {
       chevron.scale.x = title === '‹' ? -1 : 1;
       chevron.position.set(width / 2, height / 2);
     } else {
-      const caption = this.text(button, title, width / 2, height / 2, size, claim ? BANDIT_CREAM : BANDIT_INK, width - 7, true);
+      const caption = this.text(button, claim ? title : gameLocale.text(title), width / 2, height / 2, size, claim ? BANDIT_CREAM : BANDIT_INK, width - 7, true);
       caption.label = 'button-caption';
       caption.style.fontWeight = claim ? '700' : '600';
       caption.anchor.set(.5);
+      if (!claim) singleLine(caption, width - 12, height - 8);
     }
     if (act) {
       button.accessible = true;
       button.accessiblePointerEvents = 'none';
-      button.accessibleTitle = title;
+      button.accessibleTitle = claim ? title : gameLocale.text(title);
       button.cursor = 'pointer';
       pressFeedback(button);
       button.on('pointertap', act);
@@ -343,17 +375,17 @@ export class BaubleAchievements {
 
   private unlockToast(toast: NonNullable<Extract<CampaignAchievementView, {kind: 'button'}>['toast']>): void {
     const root = this.root.addChild(new Container({ label: 'achievement-toast', eventMode: 'none' }));
-    const title = this.text(root, toast.entry.title, 46, 1, 18, BANDIT_INK, 200, false, true);
-    title.style.wordWrap = false;
-    title.scale.set(Math.min(1, 170 / Math.max(1, title.width)));
-    const width = Math.max(165, Math.ceil(56 + title.width));
+    const title = this.text(root, achievementTitle(toast.entry.title), 46, 1, 18, BANDIT_INK, 200, false, true);
+    singleLine(title,170,23);
+    const reward = this.text(root, gameLocale.text('{n} to claim', {n:coinAmount(toast.entry.coins)}), 67, 25, 16, BRASS_INK);
+    singleLine(reward,149,19);
+    const width = Math.max(165, Math.ceil(56 + title.width), Math.ceil(77 + reward.width));
     root.addChildAt(new Graphics().roundRect(0,2,width,45,17).fill({color:0x84653b,alpha:.28})
       .roundRect(0,0,width,45,17).fill(panelFill).stroke({color:EDGE,width:1.4})
       .roundRect(3,3,width-6,39,14).stroke({color:0xfffdf3,width:1})
       .circle(22,22,16).fill(0xf4e5c4).stroke({color:EDGE,width:.8}),0);
-    root.addChild(baubleAchievementIcon(toast.entry.id, 27)).position.set(20,21);
+    root.addChild(baubleAchievementIcon(toast.entry.id, 27, this.starTexture)).position.set(20,21);
     root.addChild(walletCoin()).position.set(54,35);
-    this.text(root, coinAmount(toast.entry.coins) + ' to claim', 67, 25, 16, BRASS_INK);
     root.addChild(new Graphics().circle(34,35,7).fill(CHECK_GREEN).stroke({color:0xfff5dc,width:1}));
     const tick = root.addChild(new Graphics({label:'achievement-check'}));
     tick.position.set(30,35);
@@ -451,9 +483,11 @@ export class BaubleAchievements {
     this.popup!.setCloseEnabled(!book.saving);
     this.refreshBalance();
     const count = book.entries.filter(entry => entry.earned && !entry.claimed).length;
-    this.unclaimed.text = count + ' unclaimed';
-    this.category.text = this.landscape && this.filter === 'All' ? 'All categories' : this.filter;
-    if (this.landscape) this.category.parent!.accessibleTitle = 'Filter achievements: ' + this.category.text;
+    this.unclaimed.text = gameLocale.text('{n} unclaimed', {n:gameLocale.digits(count)});
+    singleLine(this.unclaimed, 200, 23);
+    this.category.text = gameLocale.text(this.landscape && this.filter === 'All' ? 'All categories' : this.filter);
+    singleLine(this.category, this.landscape ? 132 : 211, 26);
+    if (this.landscape) this.category.parent!.accessibleTitle = gameLocale.text('Filter achievements: {category}', {category:this.category.text});
     this.rows = book.entries.filter(entry => this.filter === 'All' || entry.category === this.filter).sort(compareEntries);
     this.firstVisible = -1;
     for (const card of this.scroll!.content.removeChildren()) card.destroy({ children: true });
@@ -504,15 +538,17 @@ export class BaubleAchievements {
     }
   }
 
-  private card(entry: CampaignAchievementBookEntry, x: number, y: number, index: number): void {
+  private card(item: CampaignAchievementBookEntry, x: number, y: number, index: number): void {
+    const entry = {...item, title:achievementTitle(item.title), description:achievementGoal(item.description)};
     const row = this.scroll!.content.addChildAt(new Container({ label: 'achievement:' + entry.id }), index);
     row.position.set(x,y);
     if (this.landscape) { this.landscapeCard(row, entry); return; }
     row.addChild(new Graphics().roundRect(1,1,CARD_WIDTH,ROW_STEP-9,14)
       .fill(entry.earned ? COMPLETE_PAPER : ROW_PAPER).stroke({color:EDGE,alpha:entry.earned ? .85 : .50,width:1}));
-    const icon = row.addChild(baubleAchievementIcon(entry.id, 27));
+    const icon = row.addChild(baubleAchievementIcon(entry.id, 27, this.starTexture));
     icon.position.set(21, 21);
     const title = this.text(row, entry.title, 40, 7, 16, BANDIT_INK, 124, false, true);
+    fitText(title,124,39);
     const description = this.text(row, entry.description, 9, Math.max(36, title.y + title.height + 2), 17.5, BANDIT_INK, 152);
     // Keep multi-line goals above the first control, including for previously earned tiers.
     const bottom = entry.earned && !entry.claimed ? 107 : 116;
@@ -520,12 +556,14 @@ export class BaubleAchievements {
       description.style.fontSize = Number(description.style.fontSize) - .5;
       description.style.lineHeight = Number(description.style.fontSize) * 1.08;
     }
+    fitText(description,152,bottom - description.y);
     if (!entry.earned) {
       const ratio = entry.progress / entry.target;
       const meter = row.addChild(new Graphics({label: 'achievement-progress'}).roundRect(11,119,148,5,2.5).fill(0xe6dac3));
       if (ratio > 0) meter.roundRect(11,119,Math.max(4,148 * ratio),5,2.5).fill(BANDIT_TEAL);
-      this.text(row, `${number.format(entry.progress)} / ${number.format(entry.target)}`, 11, 130, 14);
-      appendWalletCoin(this.text(row, coinAmount(entry.coins), 139, 129, 15, BRASS_INK, 45, true, true), `${entry.title} reward, ${spokenCoins(entry.coins)}`);
+      singleLine(this.text(row, `${gameLocale.number(entry.progress)} / ${gameLocale.number(entry.target)}`, 11, 130, 14),102,24);
+      appendWalletCoin(this.text(row, coinAmount(entry.coins), 139, 129, 15, BRASS_INK, 45, true, true),
+        gameLocale.text('{title} reward, {amount}', {title:entry.title, amount:spokenCoins(entry.coins)}));
       return;
     }
 
@@ -533,8 +571,9 @@ export class BaubleAchievements {
       .circle(22,132,10).fill(0x347756)
       .moveTo(17,132).lineTo(21,136).lineTo(28,128).stroke({width:2.6,color:0xfff4da,cap:'round',join:'round'}));
     if (entry.claimed) {
-      this.text(row, 'Claimed', 39, 121, 16, CHECK_GREEN, 69, false, true);
-      appendWalletCoin(this.text(row, coinAmount(entry.coins), 139, 121, 16, BRASS_INK, 43, true, true), `Claimed ${spokenCoins(entry.coins)} for ${entry.title}`);
+      singleLine(this.text(row, gameLocale.text('Claimed'), 39, 121, 16, CHECK_GREEN, 69, false, true),69,25);
+      appendWalletCoin(this.text(row, coinAmount(entry.coins), 139, 121, 16, BRASS_INK, 43, true, true),
+        gameLocale.text('Claimed {amount} for {title}', {title:entry.title, amount:spokenCoins(entry.coins)}));
       return;
     }
 
@@ -546,7 +585,8 @@ export class BaubleAchievements {
     const failed = book.failed === entry.id;
     const saving = book.saving === entry.id;
     const enabled = !book.saving && (!book.failed || failed);
-    const button = this.button(row, saving ? `Saving · ${coinAmount(entry.coins)}` : failed ? 'Retry claim' : `Claim ${coinAmount(entry.coins)}`,
+    const n = coinAmount(entry.coins);
+    const button = this.button(row, gameLocale.text(saving ? 'Saving · {n}' : failed ? 'Retry claim' : 'Claim {n}', {n}),
       x, y, w, h, enabled ? event => {
         if (!this.scroll!.acceptsTap(event)) return;
         const coin = button.getChildByLabel('wallet-coin');
@@ -558,8 +598,8 @@ export class BaubleAchievements {
     button.label = 'claim:' + entry.id;
     if (!enabled) button.alpha = .82;
     button.hitArea = new Rectangle(0, this.landscape ? -7 : -9, w, this.landscape ? 47 : 60);
-    const action = saving ? 'Saving' : failed ? 'Save failed. Retry claim of' : 'Claim';
-    const description = `${action} ${spokenCoins(entry.coins)} for ${entry.title}`;
+    const action = saving ? 'Saving {amount} for {title}' : failed ? 'Save failed. Retry claim of {amount} for {title}' : 'Claim {amount} for {title}';
+    const description = gameLocale.text(action, {title:entry.title, amount:spokenCoins(entry.coins)});
     if (!enabled) describeAmount(button, description);
     else button.accessibleHint = description;
     button.accessibleTitle = description;
@@ -569,9 +609,9 @@ export class BaubleAchievements {
       caption.style.wordWrap = false;
     }
     if (failed) {
-      caption.scale.set(Math.min(1, (w - 12) / caption.width));
+      singleLine(caption,w - 12,h * .48);
       caption.y = h * .28;
-      appendWalletCoin(this.text(button, `Save failed · ${coinAmount(entry.coins)}`, w/2, h * .54, this.landscape ? 9 : 12, BANDIT_CREAM, w - 6, true), undefined, w - 10);
+      appendWalletCoin(this.text(button, gameLocale.text('Save failed · {n}', {n}), w/2, h * .54, this.landscape ? 9 : 12, BANDIT_CREAM, w - 6, true), undefined, w - 10);
     } else {
       appendWalletCoin(caption, undefined, w - 10);
     }

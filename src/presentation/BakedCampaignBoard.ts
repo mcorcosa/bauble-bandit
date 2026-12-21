@@ -1,11 +1,11 @@
-import { Assets, Bounds, Color, Container, DOMAdapter, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Assets, Bounds, Container, DOMAdapter, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { DEFAULT_COLORS, SIZE, type ResolutionEvent } from '../domain';
 import { BOOSTER_KINDS, type BoosterKind } from '../domain/boosters';
 import type { PlayFrame } from '../application/PlaySession';
 import { BLOCKER_STRESS_MS, type BlockerBreakPlayback } from '../application/BlockerBreakPlayback';
 import { blockedLinePose } from '../application/BlockedLinePlayback';
 import { BAUBLE_PERSPECTIVE, boardPlaneScale } from './BaubleBoardPerspective';
-import { BAUBLE_ASSETS, BAKED_CAMPAIGN_MATERIALS } from './BaubleBanditArt';
+import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import { BOARD_CELL as CELL, GAME_LAYOUT } from './layout';
 import { lockPose } from './lockFeedback';
 import type { TileProjection } from './playProjection';
@@ -24,7 +24,8 @@ const SCORE_UNDERPRINT_OFFSETS = [[-.8, 0], [.8, 0], [0, -.8], [0, .8]] as const
 const PREVIEW_SCALE_BOOST = .12;
 const SHEEN_SIZE = 72;
 const COLOR_INDEX: ReadonlyMap<string,number> = new Map(DEFAULT_COLORS.map((color,i)=>[color,i]));
-const PREVIEW_COLORS = DEFAULT_COLORS.map(color => new Color(BAKED_CAMPAIGN_MATERIALS[color].lit).toNumber());
+// Light spill stays bright on cream; body/shade colors read as a contact shadow.
+const PREVIEW_COLORS = [0xff385b, 0xff861c, 0xffce29, 0x68ce3e, 0x4095ff, 0xb456ef, 0x3bd7d1, 0xff84cf, 0xb8cde1];
 const GLYPHS = [...'0123456789+'];
 type AtlasFrame = { x: number; y: number; w: number; h: number };
 interface BakedManifest {
@@ -103,6 +104,21 @@ function makePreviewSheen(): Texture {
     ctx.lineWidth = width;
     ctx.stroke();
   }
+  return Texture.from(canvas);
+}
+
+/** One small white falloff, tinted per piece; rendered on the tray behind every body. */
+function makePreviewPool(): Texture {
+  const canvas = DOMAdapter.get().createCanvas(128, 128);
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 62);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(.4, 'rgba(255,255,255,1)');
+  gradient.addColorStop(.65, 'rgba(255,255,255,.75)');
+  gradient.addColorStop(.85, 'rgba(255,255,255,.24)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 128, 128);
   return Texture.from(canvas);
 }
 
@@ -237,6 +253,7 @@ class BakedBoard implements PixiCampaignBoardLayer {
   private readonly body;
   private readonly shadow;
   private readonly previewLight;
+  private readonly previewPoolTexture = makePreviewPool();
   private readonly ice;
   private readonly iceLock;
   private readonly star;
@@ -265,7 +282,7 @@ class BakedBoard implements PixiCampaignBoardLayer {
       new BakedSpriteBatch(textures, layer, key, manifest.density, manifest.glyphColors[0], dipped, anchorX);
     this.body=batch(this.bodyLayer,'body',this.dipped);
     this.shadow=batch(this.shadows,'shadow');
-    this.previewLight=batch(this.glow,'light');
+    this.previewLight=new BakedSpriteBatch(new Map([['light', this.previewPoolTexture]]),this.glow,'light',2,manifest.glyphColors[0]);
     this.ice=batch(this.iceLayer,'ice');
     this.iceLock=batch(this.iceLayer,'ice-lock');
     // The exported star already includes its rim.
@@ -349,6 +366,7 @@ class BakedBoard implements PixiCampaignBoardLayer {
     this.foreground.destroy({ children: true });
     this.root.destroy({ children: true });
     this.sheenTexture?.destroy(true);
+    this.previewPoolTexture.destroy(true);
     for (const texture of this.textures.values()) texture.destroy();
   }
 
@@ -381,10 +399,10 @@ class BakedBoard implements PixiCampaignBoardLayer {
       pose.position = boardPoint(bentX + 3.5, bentY + 22, TRAY_SURFACE + 1.6);
       this.shadow.add(pose, tile.alpha * (1 - .8 * tuck) * wrapOcclusion(tuck));
       if (glow > .005) {
-        pose.width = 1.35;
-        pose.height = .96;
-        pose.position = boardPoint(bentX + 2, bentY + 16, TRAY_SURFACE + 2.1);
-        const index = this.previewLight.add(pose, glow * tile.alpha * wrapOcclusion(tuck));
+        pose.width = 1.9;
+        pose.height = 1.3;
+        pose.position = boardPoint(bentX, bentY + 14, TRAY_SURFACE + 2.1);
+        const index = this.previewLight.add(pose, .9 * glow * tile.alpha * wrapOcclusion(tuck));
         const halo = this.previewLight.spriteAt(index);
         halo.tint = PREVIEW_COLORS[color];
         halo.label = `${tile.id}:preview-halo`;

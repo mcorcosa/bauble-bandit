@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type Texture } from 'pixi.js';
 import { achievementBook } from '../application/CampaignAchievements';
 import { BAKED_CAMPAIGN_MATERIALS, type BaublePalette } from './BaubleBanditArt';
 import { COLLECTIBLE_STAR_COLORS, COLLECTIBLE_STAR_POINTS } from './CollectibleStarArt';
@@ -22,7 +22,11 @@ function starPoints(x: number, y: number, radius: number) {
   return COLLECTIBLE_STAR_POINTS.flatMap(p => [x + p.x * radius / 10, y + p.y * radius / 10]);
 }
 
-function star(g: Graphics, x: number, y: number, radius: number) {
+function star(g: Graphics, x: number, y: number, radius: number, texture?: Texture) {
+  if (texture) {
+    g.texture(texture, 0xffffff, x - radius, y - radius, radius * 2, radius * 2);
+    return;
+  }
   const points = starPoints(x, y, radius);
   g.poly(points).fill(COLLECTIBLE_STAR_COLORS.gold).stroke({ ...edge, color: COLLECTIBLE_STAR_COLORS.edge });
   g.moveTo(x - radius * .26, y - radius * .27).lineTo(x, y - radius * .68)
@@ -119,11 +123,11 @@ function dominoes(g: Graphics) {
   }
 }
 
-function shootingStar(g: Graphics) {
+function shootingStar(g: Graphics, texture?: Texture) {
   g.moveTo(-15,10).quadraticCurveTo(-6,9, 3,-4).quadraticCurveTo(-.5,6,-5,9)
     .quadraticCurveTo(-10,13,-15,10).closePath().fill(brass).stroke(edge);
   g.moveTo(-13,5).quadraticCurveTo(-8,4,-3,-1).stroke({ color: brass, width: 2, cap: 'round' });
-  star(g, 3, -6.4, 9.4);
+  star(g, 3, -6.4, 9.4, texture);
 }
 
 function chain(g: Graphics) {
@@ -187,8 +191,8 @@ function lantern(g: Graphics) {
     .moveTo(8.7,.3).quadraticCurveTo(7,4.5,.4,9).stroke({ color: honey, width: 2.6, cap: 'round' });
 }
 
-const drawings: Readonly<Record<string, (g: Graphics) => void>> = {
-  level: trail, baubles: bauble, ice: g => ice(g,false), stars: g => star(g,-2,-1,14),
+const drawings: Readonly<Record<string, (g: Graphics, starTexture?: Texture) => void>> = {
+  level: trail, baubles: bauble, ice: g => ice(g,false), stars: (g, texture) => star(g,-2,-1,14,texture),
   group: match, 'follow-ups': dominoes, 'swipe-ice': g => ice(g,true), 'swipe-stars': shootingStar,
   chain, 'last-move-wins': whiskers, boosters: maker, 'made-bomb': bell, 'made-crossburst': crossKey, 'made-color-sweep': lantern,
 };
@@ -215,14 +219,14 @@ class Icon extends Container {
 }
 
 /** One synchronous, owned drawing. Both campaign surfaces use the same local origin and silhouette. */
-export function baubleAchievementIcon(id: string, size: number): Container {
+export function baubleAchievementIcon(id: string, size: number, starTexture?: Texture): Container {
   const root = new Icon({ label: `achievement-icon:${id}`, eventMode: 'none' });
   const art = root.addChild(new Graphics({ eventMode: 'none' }));
   const tier = iconTiers.get(id);
   if (tier?.metric.startsWith('color-')) {
     collector(art, BAKED_CAMPAIGN_MATERIALS[tier.metric.slice(6) as keyof BaublePalette]);
   } else {
-    (drawings[tier?.metric ?? 'baubles'] ?? bauble)(art);
+    (drawings[tier?.metric ?? 'baubles'] ?? bauble)(art, starTexture);
   }
   if (tier) rankMark(art, tier.rank);
   const bounds = art.getLocalBounds();

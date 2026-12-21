@@ -1,27 +1,19 @@
-import { Assets, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Assets, Sprite, Texture } from 'pixi.js';
 import { PUBLIC_TITLE } from '../branding';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 
-/** North Pole ribbon logos for the campaign header, loading screen and dialogs. */
-export const BRAND_IMAGES = {
-  square: { file: 'north-pole-square.webp', width: 512, height: 512, frame: { x: 0, y: 0, width: 512, height: 512 } },
-  horizontal: { file: 'north-pole-horizontal.webp', width: 750, height: 320, frame: { x: 0, y: 0, width: 750, height: 320 } },
-} as const;
-export type BrandVariant = keyof typeof BRAND_IMAGES;
+/** The same emblem fits both layout slots without changing its aspect ratio. */
+export const BRAND_IMAGE = { file: 'bye-bye-baubles.webp', width: 640, height: 421 } as const;
+type BrandVariant = 'square' | 'horizontal';
 
 export class BrandArt {
   readonly textures: Record<BrandVariant, Texture>;
-  constructor(images: Record<BrandVariant, Texture>) {
-    for(const variant of Object.keys(BRAND_IMAGES) as BrandVariant[]) {
-      const spec=BRAND_IMAGES[variant],image=images[variant];
-      if(image.width!==spec.width||image.height!==spec.height)throw new Error('Logo artwork dimensions do not match: '+variant);
-      image.source.autoGenerateMipmaps = true;
-      image.source.mipmapFilter = 'linear';
-    }
-    this.textures = Object.fromEntries((Object.keys(BRAND_IMAGES) as BrandVariant[]).map(variant => {
-      const spec = BRAND_IMAGES[variant], image = images[variant];
-      return [variant, new Texture({ source: image.source, frame: new Rectangle(spec.frame.x, spec.frame.y, spec.frame.width, spec.frame.height) })];
-    })) as Record<BrandVariant, Texture>;
+  constructor(image: Texture) {
+    if (image.width !== BRAND_IMAGE.width || image.height !== BRAND_IMAGE.height) throw new Error('Logo artwork dimensions do not match');
+    image.source.autoGenerateMipmaps = true;
+    image.source.mipmapFilter = 'linear';
+    const emblem = new Texture({ source: image.source });
+    this.textures = { square: emblem, horizontal: emblem };
   }
   logo(variant: BrandVariant, x: number, y: number, width: number, height: number): Sprite {
     const sprite = new Sprite(this.textures[variant]);
@@ -35,11 +27,10 @@ export class BrandArt {
     return sprite;
   }
   destroy(): void {
-    // Assets owns the shared image sources; this instance owns just its cropped views.
-    for (const texture of Object.values(this.textures)) if (!texture.destroyed) texture.destroy(false);
+    // Assets retains the source when the shell releases its view.
+    this.textures.horizontal.destroy(false);
   }
 }
 export async function loadBrandArt(load: (url: string) => Promise<Texture> = url => Assets.load<Texture>(url)): Promise<BrandArt> {
-  const [square, horizontal] = await Promise.all([load(BAUBLE_ASSETS + BRAND_IMAGES.square.file), load(BAUBLE_ASSETS + BRAND_IMAGES.horizontal.file)]);
-  return new BrandArt({ square, horizontal });
+  return new BrandArt(await load(BAUBLE_ASSETS + BRAND_IMAGE.file));
 }

@@ -35,7 +35,7 @@ test('88 individually identifiable tiers pay exactly 940 coins and reflect the p
     ['baubles-100', 100, 2], ['baubles-500', 1000, 4], ['baubles-2000', 2000, 8],
     ['baubles-7500', 7500, 15], ['baubles-20000', 20000, 30],
   ]);
-  expect(book.filter(tier => tier.id.startsWith('baubles-')).every(tier => tier.title.startsWith('X-Mas Bandit · '))).toBe(true);
+  expect(book.filter(tier => tier.id.startsWith('baubles-')).every(tier => tier.title.startsWith('Bye Bye Baubles · '))).toBe(true);
   expect(book.filter(tier => tier.earned).map(tier => tier.id)).toEqual(['level-10', 'baubles-100']);
   expect(book.filter(tier => tier.progress >= tier.target).map(tier => tier.id))
     .toEqual(['level-10', 'baubles-100', 'baubles-500', 'baubles-2000']);

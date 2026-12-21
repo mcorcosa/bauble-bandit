@@ -5,6 +5,7 @@ import { CAT_WARDROBE_ENABLED } from '../application/campaignFeatures';
 import { createWardrobeAttachments, type WardrobeAttachments } from './BaubleWardrobeAccessories';
 import { expressionFrames } from './CatPortrait';
 import type { CampaignAttempt } from '../domain';
+import { gameLocale } from '../localization/GameLocale';
 
 export const RESULT_CAT_DURATION = { win: 770, loss: 590, 'tee-hee-nod': 1050, 'tee-hee-tilt': 1180 } as const;
 export type ResultCatTake = keyof typeof RESULT_CAT_DURATION;
@@ -59,7 +60,7 @@ export class BaubleCampaignResultCat {
     this.root.accessible = true;
     this.root.accessibleType = 'section';
     this.root.accessiblePointerEvents = 'none';
-    this.root.accessibleHint = take === 'loss' ? 'Disappointed Bandit' : 'Victorious Bandit';
+    this.root.accessibleHint = gameLocale.text(take === 'loss' ? 'Disappointed Bandit' : 'Victorious Bandit');
     this.head.pivot.y = size*.30;
     this.head.position.y = this.head.pivot.y;
     this.head.addChild(this.restingHead, this.portrait);
@@ -92,6 +93,12 @@ export class BaubleCampaignResultCat {
     if (!this.frames) return;
     const t = Math.min(1, this.age / (RESULT_CAT_DURATION[this.take] * .76));
     let amount = t*t*(3-2*t);
+    if (this.take === 'win') {
+      const beat = this.age / RESULT_CAT_DURATION.win;
+      const motion = Math.sin(Math.PI * beat) * (1 - beat);
+      this.head.position.y = this.head.pivot.y - this.size * .065 * motion;
+      this.head.rotation = Math.sin(2 * Math.PI * beat) * (1 - beat) * .10;
+    }
     if (this.take === 'tee-hee-nod' || this.take === 'tee-hee-tilt') {
       const pose = chucklePose(CHUCKLES[this.take], this.age);
       this.head.position.set(this.size*pose.x, this.head.pivot.y + this.size*pose.y);

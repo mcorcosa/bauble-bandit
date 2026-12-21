@@ -7,6 +7,7 @@ import { CampaignSession } from '../src/application/CampaignSession';
 import { attemptCampaignShift, createCampaignAttempt, type Shift } from '../src/domain';
 import type { CampaignStore } from '../src/platform/CampaignSave';
 import { BaubleAchievements } from '../src/presentation/BaubleAchievements';
+import { gameLocale } from '../src/localization/GameLocale';
 import { beforeLengthProof } from './domain/campaign-proof-history';
 import { preLengthCampaignRevision } from '../src/domain/campaignDifficulty';
 import preExtension from './domain/campaign-pre-extension-level-100.json';
@@ -353,6 +354,49 @@ test.each([undefined, 408])('unlock at action y=%s shows the pending reward and 
     expect(stale.root.getChildByLabel('achievement-toast')).toBeNull();
     stale.root.destroy({children:true});
   } finally { ui.root.destroy({children: true}); measure.mockRestore(); }
+});
+
+test.each(['es', 'fr', 'pt', 'hi', 'ar'] as const)('achievement goals and claims use %s, including earlier targets', language => {
+  const previous = gameLocale.preference;
+  gameLocale.select(language);
+  const measure = vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text, style) => ({
+    width:text.length * Number(style.fontSize) * .55, height:Number(style.fontSize),
+  } as ReturnType<typeof CanvasTextMetrics.measureText>));
+  const model = {kind:'book', entries:[], balance:12345, claim:vi.fn(), close:vi.fn()} as const;
+  const ui = new BaubleAchievements(model, () => 1, undefined, true);
+  try {
+    for (const original of [[], 'all'] as const) {
+      const entries = achievementBook({}, 0, [], original).map(entry => ({...entry, claimed:false}));
+      for (let i = 0; i < entries.length; i += 6) {
+        const page = entries.slice(i, i + 6);
+        ui.updateBook({...model, entries:page});
+        for (const entry of page) {
+          const row = ui.root.getChildByLabel('achievement:' + entry.id, true)!;
+          const [name, goal] = row.children.filter(child => child instanceof Text);
+          expect(goal.text).not.toBe(entry.description);
+          expect(name.text + goal.text).not.toMatch(/\{|NaN|Cross Key/);
+          for (const count of entry.description.match(/\d+(?:,\d{3})*/g) ?? []) {
+            expect(goal.text).toContain(gameLocale.number(Number(count.replaceAll(',', ''))));
+          }
+        }
+      }
+    }
+    const entry = {...achievementBook({}, 10, ['level-10'])[0], claimed:false};
+    const book = {...model, entries:[entry]};
+    ui.updateBook(book);
+    const claim = () => ui.root.getChildByLabel('claim:' + entry.id,true)!;
+    expect(claim().accessibleTitle).toContain(gameLocale.text('Onward'));
+    expect(ui.root.getChildByLabel('control:Close',true)!.accessibleTitle).toBe(gameLocale.text('Close'));
+    claim().emit('pointertap', {} as never);
+    expect(model.claim).toHaveBeenCalledExactlyOnceWith(entry.id);
+    ui.updateBook({...book, failed:entry.id});
+    expect((claim().getChildByLabel('button-caption') as Text).text).toBe(gameLocale.text('Retry claim'));
+    expect(claim().accessibleHint).not.toContain('Save failed');
+  } finally {
+    ui.root.destroy({children:true});
+    measure.mockRestore();
+    gameLocale.select(previous);
+  }
 });
 
 test('card rewards and the balance use visible amounts and wallet icons through claim, save and retry', () => {

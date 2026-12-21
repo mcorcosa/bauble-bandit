@@ -1,5 +1,6 @@
 import { BufferImageSource, Container, Graphics, Matrix, Text, Texture } from 'pixi.js';
-import { BANDIT_FONT } from './BaubleBanditHud';
+import { gameLocale } from '../localization/GameLocale';
+import { fitText } from './LocaleText';
 import { BANDIT_CAMPAIGN_LAYOUT } from './BaubleBanditLayout';
 
 const progress = (ms: number, start: number, duration: number) => Math.max(0, Math.min(1, (ms - start) / duration));
@@ -102,6 +103,7 @@ export class CampaignWinRibbon extends Container {
   private readonly fabric = new Container({ label: 'campaign-win-ribbon-face' });
   private readonly tails = new Container({ label: 'campaign-win-ribbon-tails' });
   private readonly lettering: Text;
+  private readonly letteringScale: number;
   private readonly stars: Graphics[];
   private handoffOrigin = HEADER;
   private header = HEADER;
@@ -125,11 +127,13 @@ export class CampaignWinRibbon extends Container {
     this.satin = satinTexture(milestone);
     this.fabric.addChild(shadow, silkFace(this.satin));
     this.lettering = this.addChild(new Text({
-      label: 'campaign-win-headline', text: 'Level Clear!', resolution, anchor: .5,
-      style: { fontFamily: BANDIT_FONT, fontWeight: '700', fontSize: 41, fill: 0xfff4d8,
+      label: 'campaign-win-headline', text: gameLocale.text('Level Clear!'), resolution, anchor: .5,
+      style: { fontFamily: gameLocale.fonts(), fontWeight: '700', fontSize: 41, fill: 0xfff4d8,
         dropShadow: { color: milestone ? 0x661a25 : 0x043e37, alpha: .95, angle: Math.PI / 2, blur: 0, distance: 2 } },
     }));
     this.lettering.y = -7;
+    if (typeof window !== 'undefined') fitText(this.lettering, 218, 48);
+    this.letteringScale = this.lettering.scale.x;
   }
 
   override destroy(): void {
@@ -150,7 +154,7 @@ export class CampaignWinRibbon extends Container {
     this.tails.scale.set(.16 + .84 * tails, .72 + .28 * tails);
     const title = reduced ? 1 : easeOut(progress(age, 258, 172));
     this.lettering.alpha = title;
-    this.lettering.scale.set(.92 + .08 * title);
+    this.lettering.scale.set(this.letteringScale * (.92 + .08 * title));
     this.stars.forEach((star, i) => {
       const spec = FAN[i];
       const fan = reduced ? 1 : easeOut(progress(age, 215 + (i % 3) * 22, 234));

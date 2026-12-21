@@ -5,6 +5,8 @@ import {
   type FacebookCampaignSDK,
 } from '../platform/FacebookCampaignHost';
 import { FacebookCampaignStore } from '../platform/FacebookCampaignSave';
+import { applyHostLocale, scopedLanguageStorage } from '../localization/localeStartup';
+import { gameLocale, personalLanguageStorage } from '../localization/GameLocale';
 
 type FacebookShell = CampaignShell & {
   preload(load?: undefined, brand?: undefined, artwork?: undefined, timeoutMs?: number): Promise<void>;
@@ -64,6 +66,11 @@ export function prepareFacebookCampaign(page: Document, window: Window, getSDK: 
           shell.loading('Opening Facebook game…');
           await host.ready(api);
           scope = facebookCampaignScope(api, appScope);
+          const personal = personalLanguageStorage(window);
+          gameLocale.usePreferenceStorage(scopedLanguageStorage(scope, () => personal));
+          let locale: unknown;
+          try { locale = api.getLocale?.(); } catch { /* Browser preference remains available. */ }
+          await applyHostLocale('facebook', locale);
           shell.reloadSoundPreference();
           store = new FacebookCampaignStore(scope, api);
           boot = new CampaignBoot(store, shell, reduced);

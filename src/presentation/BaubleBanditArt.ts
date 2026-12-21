@@ -47,12 +47,14 @@ async function loadGoalAtlas(): Promise<GoalAtlas> {
 /** The HUD owns the frame view. Assets continues to own the shared atlas source. */
 export function baubleGoalTexture(art: PolarArt, color: string): Texture | undefined {
   const atlas = goalAtlases.get(art);
-  const frame = atlas?.frames?.[`body-${color}-2`];
+  const star = color === 'stars';
+  const frame = atlas?.frames?.[star ? 'star' : `body-${color}-2`];
   if (!atlas || !frame || ![frame.x, frame.y, frame.w, frame.h].every(Number.isInteger) ||
       frame.x < 0 || frame.y < 0 || frame.w < 2 || frame.h < 2 ||
       frame.x + frame.w > atlas.board.width || frame.y + frame.h > atlas.board.height) return;
   // Trim the stamp's conveyor clearance to fill the existing objective slot.
-  const size = Math.floor(Math.min(frame.w, frame.h) * .78);
+  // The collectible uses a centered 63 × 61 stamp inside the same 180 px conveyor frame.
+  const size = Math.floor(Math.min(frame.w, frame.h) * (star ? 66 / 180 : .78));
   return new Texture({
     source: atlas.board.source,
     frame: new Rectangle(frame.x + Math.floor((frame.w - size) / 2),

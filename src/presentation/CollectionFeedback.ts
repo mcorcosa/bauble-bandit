@@ -5,6 +5,7 @@ import type { StrikeHit } from '../application/BoosterStrikePlayback';
 import { bakedCampaignMaterial } from './BaubleBanditArt';
 import { CAMPAIGN_WIN_HOLD_MS, winExitOpacity } from './campaignWinTiming';
 import { CampaignWinRibbon } from './CampaignWinRibbon';
+import { CHRISTMAS_WIN_HOLD_MS, type ChristmasClear } from './ChristmasWinPresentation';
 import { BAUBLE_PERSPECTIVE } from './BaubleBoardPerspective';
 import { breaksBaubleShell, SHELL_SPARK_MS } from './baubleBreakTiming';
 import { BOARD_CELL, GAME_LAYOUT, type LayoutRect } from './layout';
@@ -72,7 +73,7 @@ type Mote = { born: number; life: number; x: number; y: number; node: Graphics }
 type Burst = Mote & { dx: number; dy: number; size: number; heading: number; spin: number; tumble: number; tailMs: number };
 type Impact = { core: Graphics; wave: Graphics; born: number; scale: number };
 type Flight = Omit<Mote, 'node'> & {
-  node: Container; bauble: Sprite; star: Graphics; fallback: Graphics; trail: Graphics[];
+  node: Container; bauble: Sprite; star: Sprite | Graphics; fallback: Graphics; trail: Graphics[];
   ribbon: Graphics[]; glimmer: Graphics;
   slot: number; bend: number; tint: number; sparkle: number;
 };
@@ -131,9 +132,12 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   private ribbon?: CampaignWinRibbon;
   private freshWin = false;
   private finalStrikeClear?: ResolutionEvent;
+  private finalWinClear?: ResolutionEvent;
+  private winClearAt?: number;
+  private winPoints: {x:number;y:number}[] = [];
   private clock = 0;
 
-  constructor(private readonly slots: readonly SlotViews[], private readonly reduced: boolean) {
+  constructor(private readonly slots: readonly SlotViews[], private readonly reduced: boolean, private readonly christmas = false) {
     // Keep the moving particle stencil out of the color batch to avoid Firefox/ANGLE triangles over the HUD.
     this.boardClip.context.batchMode = 'no-batch';
     this.boardFx.addChild(this.impactLayer);
@@ -143,20 +147,23 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
       this.impactLayer.addChild(wave, core);
       return { core, wave, born: -Infinity, scale: 1 };
     });
-    const starArt = reduced ? undefined : new CollectibleStarArt();
-    if (starArt) {
-      this.hudFx.once('destroyed', () => starArt.destroy());
-      this.hudFx.on('removed', () => { this.landed.length = 0; });
-    }
+    // Flights borrow the objective's framed texture for the lifetime of this HUD.
+    const badge = slots.find(slot => slot.icon?.label === 'campaign-star-badge')?.icon;
+    const starTexture = badge instanceof Sprite ? badge.texture : undefined;
+    const fallbackStar = reduced || starTexture ? undefined : new CollectibleStarArt();
+    if (fallbackStar) this.hudFx.once('destroyed', () => fallbackStar.destroy());
+    if (!reduced) this.hudFx.on('removed', () => { this.landed.length = 0; });
     this.landingSparks = slots.map(() => sparkPool(this.hudFx, 'collection-pickup-contact', reduced ? 0 : LANDING_COUNT + CASCADE_SPARKS));
-    this.flights = starArt ? Array.from({ length: FLIGHT_CAP }, () => {
+    this.flights = !reduced ? Array.from({ length: FLIGHT_CAP }, () => {
       const node = this.hudFx.addChild(new Container({ label: 'collection-particle', eventMode: 'none', visible: false }));
       const ribbon = Array.from({ length: TRAIL_SEGMENTS }, () => node.addChild(new Graphics({
         context: pickupRibbon, label: 'collection-pickup-ribbon', eventMode: 'none', visible: false,
       })));
       const trail = sparkPool(node, 'collection-pickup-trail', TRAIL_COUNT + CASCADE_SPARKS);
       const bauble = node.addChild(new Sprite({ texture: Texture.EMPTY, anchor: .5, label: 'collection-pickup-bauble' }));
-      const star = node.addChild(starArt.create());
+      const star = node.addChild(starTexture
+        ? new Sprite({ texture: starTexture, anchor: .5, eventMode: 'none' })
+        : fallbackStar!.create());
       star.label = 'collection-pickup-star';
       const fallback = node.addChild(new Graphics(flight));
       const glimmer = node.addChild(new Graphics({ context: pickupGlimmer, label: 'collection-pickup-glimmer', eventMode: 'none' }));
@@ -178,15 +185,27 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   }
 
   /** Elapsed time in the existing hold, only on the move that earned the win. */
+  get christmasClear(): ChristmasClear | undefined {
+    if (!this.christmas || !this.freshWin || this.winClearAt === undefined) return;
+    return {age:this.clock-this.winClearAt,points:this.winPoints};
+  }
+
+  get christmasAge(): number | undefined {
+    if (!this.christmas || !this.freshWin || this.celebrationAt === undefined) return;
+    return this.clock - this.celebrationAt;
+  }
+
   get winAge(): number | undefined {
     if (!this.freshWin || this.celebrationAt === undefined) return;
     const age = this.clock - this.celebrationAt;
-    return age < CAMPAIGN_WIN_HOLD_MS ? age : undefined;
+    return age < this.winHoldMs ? age : undefined;
   }
 
   get waitingForWin(): boolean {
-    return this.freshWin && (this.celebrationAt === undefined || this.clock < this.celebrationAt + CAMPAIGN_WIN_HOLD_MS);
+    return this.freshWin && (this.celebrationAt === undefined || this.clock < this.celebrationAt + this.winHoldMs);
   }
+
+  private get winHoldMs(): number { return this.christmas ? (this.reduced ? 180 : CHRISTMAS_WIN_HOLD_MS) : CAMPAIGN_WIN_HOLD_MS; }
 
   /** A reserved credit is due at the end of each flight or on its reduced-motion destination pulse. */
   get waitingForObjectiveArrivals(): boolean { return this.pending.length > 0; }
@@ -211,6 +230,8 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     this.finalStrikeClear = events.some(event => event.boosterBlasts?.some(blast => blast.kind !== 'bomb'))
       ? events.filter(event => event.type === 'clear').at(-1) : undefined;
     this.celebrationAt = undefined;
+    this.finalWinClear = this.freshWin ? events.filter(event=>event.type==='clear').at(-1) : undefined;
+    this.winClearAt=undefined;this.winPoints=[];
   }
 
   view(settled: CampaignAttempt): CampaignAttempt {
@@ -224,6 +245,11 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     if (this.finalStrikeClear === event) this.finalStrikeClear = undefined;
     const pieces = this.unseen(event.removed);
     const sparkDelay = !this.reduced && pieces.some(breaksBaubleShell) ? SHELL_SPARK_MS : 0;
+    if(this.christmas && this.freshWin && event===this.finalWinClear){
+      this.finalWinClear=undefined;
+      this.winClearAt=this.clock+sparkDelay;
+      this.winPoints=event.removed.slice(0,12).flatMap(piece=>{const index=board.cells.indexOf(piece.id);return index<0?[]:[cellCenter(index)];});
+    }
     this.showPieces(board, event, pieces, sparkDelay);
     this.projected.goals.forEach((goal, slot) => {
       if (goal.kind !== 'points') return;
@@ -306,7 +332,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
     this.boardFx.visible = active;
     if (!board || !this.hudFx.parent) return;
     const age = this.winAge;
-    if (age !== undefined && !this.ribbon && this.projected) {
+    if (!this.christmas && age !== undefined && !this.ribbon && this.projected) {
       this.ribbon = new CampaignWinRibbon(this.projected.level % 10 === 0, resolution);
       this.hudFx.addChild(this.ribbon);
     }
@@ -340,7 +366,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
         mote.bauble.setSize(size, size);
         mote.bauble.rotation = tilt;
       } else if (mote.star.visible) {
-        mote.star.scale.set(size / 21);
+        mote.star.scale.set(size / (mote.star instanceof Sprite ? mote.star.texture.width : 21));
         mote.star.rotation = tilt;
       } else {
         mote.fallback.scale.set(size / 16);
@@ -595,7 +621,7 @@ export class CollectionFeedback implements CampaignPlaybackPresentation {
   }
 
   private beginCelebration(): void {
-    if (!this.freshWin || this.celebrationAt !== undefined || this.pending.length || this.finalStrikeClear ||
+    if (!this.freshWin || this.celebrationAt !== undefined || this.pending.length || this.finalStrikeClear || (this.christmas && this.finalWinClear) ||
       !this.projected?.goals.every(goal => goal.collected >= goal.target)) return;
     this.celebrationAt = this.clock;
   }

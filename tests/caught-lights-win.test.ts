@@ -93,12 +93,9 @@ test.each([false, true])('carries one ribbon onto the result card (reduced motio
 
   const loaded = new BaubleCampaignResult(createCampaignAttempt(1), undefined, reduced, 1);
   loaded.mount(resultHost, reduced);
-  const loadedRibbon = loaded.root.getChildByLabel('campaign-win-ribbon')!;
-  expect(loadedRibbon.visible).toBe(true);
-  expect(loadedRibbon.getChildByLabel('campaign-win-ribbon-face')?.alpha).toBe(1);
-  expect(loadedRibbon.getGlobalPosition().y).toBeCloseTo(ribbon.getGlobalPosition().y);
-  expect(loadedRibbon.scale.x).toBeCloseTo(ribbon.scale.x);
-  expect(loadedRibbon.eventMode).toBe('none');
+  expect(loaded.root.getChildByLabel('campaign-win-ribbon')).toBeNull();
+  expect(loaded.root.getChildByLabel('campaign-christmas-card', true)?.visible).toBe(true);
+  expect(loaded.root.getChildByLabel('campaign-win-headline', true)?.visible).toBe(true);
   scene.destroy({ children: true });
 });
 

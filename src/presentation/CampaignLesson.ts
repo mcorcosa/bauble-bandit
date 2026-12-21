@@ -2,9 +2,9 @@ import { CanvasTextMetrics, Container, Graphics, Sprite, Text, type Texture } fr
 import { campaignLessonInstruction } from '../application/CampaignLessonProgress';
 import { SIZE, type CampaignAttempt, type Shift } from '../domain';
 import { campaignOpeningCue } from '../domain/campaignDifficulty';
+import { gameLocale } from '../localization/GameLocale';
 import { CAMPAIGN_BOOSTERS, BOOSTER_KINDS, type BoosterKind } from '../domain/boosters';
 import { BANDIT_INK } from './BaubleBanditLayout';
-import { BANDIT_FONT } from './BaubleBanditHud';
 import { campaignRailPanel } from './BaubleCampaignHud';
 import type { LayoutRect } from './layout';
 import type { PolarArt } from './PolarArt';
@@ -24,20 +24,21 @@ export function campaignLesson(attempt: CampaignAttempt, hint?: Shift): { title:
   if (level <= 2) {
     const direction = hint?.axis === 'row' ? (hint.offset > 0 ? 'right' : 'left')
       : hint?.axis === 'column' ? (hint.offset > 0 ? 'down' : 'up') : undefined;
+    const minimum = gameLocale.digits(3) + '+';
     return {
-      title: 'Slide to match 3+',
-      detail: hint ? `${hint.axis === 'row' ? 'Row' : 'Column'} ${direction} · ${Math.abs(hint.offset)} ${Math.abs(hint.offset) === 1 ? 'space' : 'spaces'}`
-        : 'Same color, touching sides.',
+      title: gameLocale.text('Slide to match {count}', { count: gameLocale.rtl ? '\u2066' + minimum + '\u2069' : minimum }),
+      detail: hint ? gameLocale.text(`${hint.axis === 'row' ? 'Row' : 'Column'} ${direction} · {count} ${Math.abs(hint.offset) === 1 ? 'space' : 'spaces'}`, { count: gameLocale.digits(Math.abs(hint.offset)) })
+        : gameLocale.text('Same color, touching sides.'),
     };
   }
-  if (level === 9) return { title: 'Chain boosters', detail: 'Blast one booster with another.' };
+  if (level === 9) return { title: gameLocale.text('Chain boosters'), detail: gameLocale.text('Blast one booster with another.') };
   const kind = BOOSTER_KINDS.find(kind => CAMPAIGN_BOOSTERS[kind].level === level)!;
   const name = kind === 'crossburst' ? 'Cross' : CAMPAIGN_BOOSTERS[kind].name;
   const effect = kind === 'bomb' ? 'Match it to blast nearby.'
     : kind === 'crossburst' ? 'Match it to clear row + column.' : 'Match it to clear its color.';
   return {
-    title: `${name} · Match ${5 + BOOSTER_KINDS.indexOf(kind)} to craft`,
-    detail: effect,
+    title: gameLocale.text('{name} · Match {count} to craft', { name: gameLocale.text(name), count: gameLocale.digits(5 + BOOSTER_KINDS.indexOf(kind)) }),
+    detail: gameLocale.text(effect),
   };
 }
 
@@ -120,7 +121,7 @@ export class CampaignLesson {
 
   private text(label: string, fontSize: number, fontWeight: '600' | '700') {
     return this.root.addChild(new Text({ label, anchor: .5, style: {
-      fontFamily: BANDIT_FONT, fontSize, fontWeight, fill: BANDIT_INK, align: 'center', lineHeight: fontSize + 2,
+      fontFamily: gameLocale.fonts(), fontSize, fontWeight, fill: BANDIT_INK, align: 'center', lineHeight: fontSize + 2,
     } }));
   }
 
@@ -169,7 +170,7 @@ export class CampaignLesson {
     }
     const { title, detail } = campaignLesson(attempt, hint ?? this.diagramHint);
     const heading = this.demo?.showUnlock && this.introduced
-      ? `${this.introduced === 'crossburst' ? 'Cross' : CAMPAIGN_BOOSTERS[this.introduced].name} unlocked!` : title;
+      ? gameLocale.text('{name} unlocked!', { name: gameLocale.text(this.introduced === 'crossburst' ? 'Cross' : CAMPAIGN_BOOSTERS[this.introduced].name) }) : title;
     const body = detail.replace('\n', ' ');
     if (this.title.text !== heading) {
       this.title.text = heading;
@@ -183,7 +184,8 @@ export class CampaignLesson {
 
   private fitText(text: Text, fontSize: number): void {
     text.style.fontSize = fontSize;
-    const { width } = CanvasTextMetrics.measureText(text.text, text.style);
-    if (width > this.textWidth) text.style.fontSize = fontSize * this.textWidth / width;
+    const { width, height } = CanvasTextMetrics.measureText(text.text, text.style);
+    const fit = Math.min(1, this.textWidth / Math.max(1, width), gameLocale.language !== 'en' ? 25 / Math.max(1, height) : 1);
+    if (fit < 1) text.style.fontSize = fontSize * fit;
   }
 }

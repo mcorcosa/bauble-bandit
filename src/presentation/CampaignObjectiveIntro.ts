@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { BANDIT_FONT } from './BaubleBanditHud';
+import { gameLocale } from '../localization/GameLocale';
+import { fitText } from './LocaleText';
 import { BANDIT_CREAM, BANDIT_TEAL } from './BaubleBanditLayout';
 import type { BaubleCampaignHud } from './BaubleCampaignHud';
 import { LOGICAL_SCREEN } from './layout';
@@ -33,8 +34,9 @@ export class CampaignObjectiveIntro {
       .roundRect(centerX - 100, top, 200, height, 19).fill(0xfff6e5).stroke({ color: 0xd9ab61, width: 2 })
       .roundRect(centerX - 96, top + 4, 192, height - 8, 15).stroke({ color: 0xddc69f, width: 1, alpha: .7 })
       .roundRect(centerX - 77, top + 11, 154, 28, 14).fill(BANDIT_TEAL));
-    this.plate.addChild(new Text({ text: 'Level ' + level + (slots.length === 1 ? ' goal' : ' goals'), anchor: .5,
-      x: centerX, y: top + 25, style: { fontFamily: BANDIT_FONT, fontSize: 18, fontWeight: '600', fill: BANDIT_CREAM } }));
+    const heading = this.plate.addChild(new Text({ text: gameLocale.text(slots.length === 1 ? 'Level {level} goal' : 'Level {level} goals', { level: gameLocale.digits(level) }), anchor: .5,
+      x: centerX, y: top + 25, style: { fontFamily: gameLocale.fonts(), fontSize: 18, fontWeight: '600', fill: BANDIT_CREAM } }));
+    if (gameLocale.language !== 'en') fitText(heading, 146, 25);
 
     for (const { count, icon } of slots) {
       for (const node of [count, icon]) {

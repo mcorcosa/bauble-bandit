@@ -2,6 +2,7 @@ import { createCrazyGamesPlatform, type CrazyGamesSdk } from '@playbridge/crazyg
 import { CampaignBoot, type CampaignShell } from '../application/CampaignBoot';
 import { bindBrowserLifecycle } from '../application/browserLifecycle';
 import { CrazyGamesCampaignStore } from './CrazyGamesCampaignStore';
+import { applyHostLocale } from '../localization/localeStartup';
 
 export const CRAZYGAMES_SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 declare global { interface Window { CrazyGames?: { SDK?: CrazyGamesSdk } } }
@@ -51,6 +52,7 @@ export async function runCrazyGamesCampaign(shell: Shell, page: Document, host: 
     try {
       await loadSDK();
       await platform.lifecycle.initialize();
+      await applyHostLocale('crazygames', platform.locale?.());
       hostReady = true;
       shell.setHostMuted(platform.hostAudio.muted);
       if (!loaded) {

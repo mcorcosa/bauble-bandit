@@ -1,8 +1,8 @@
 import { Graphics, type Container } from 'pixi.js';
+import { gameLocale } from '../localization/GameLocale';
 
-const numbers = new Intl.NumberFormat('en');
-export const coinAmount = (value: number): string => numbers.format(value);
-export const spokenCoins = (value: number): string => `${coinAmount(value)} ${value === 1 ? 'coin' : 'coins'}`;
+export const coinAmount = (value: number): string => gameLocale.number(value);
+export const spokenCoins = (value: number): string => gameLocale.text(value === 1 ? '{count} coin' : '{count} coins', { count: coinAmount(value) });
 
 /** The origin is the centre of the mark, including when used as a flight target. */
 export function walletCoin(): Graphics {

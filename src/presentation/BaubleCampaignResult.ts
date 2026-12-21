@@ -5,24 +5,25 @@ import { WARDROBE_UNLOCK_LEVEL } from '../application/CampaignProgress';
 import { campaignClearReward, FIRST_CLEAR_BASE_COINS } from '../application/CampaignReward';
 import type { CampaignAttempt } from '../domain';
 import { LAST_CAMPAIGN_LEVEL } from '../domain/campaignLevels';
-import { BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_INK } from './BaubleBanditLayout';
+import { gameLocale } from '../localization/GameLocale';
+import { fitText } from './LocaleText';
 import { BaubleCampaignResultCat, resultCatTake } from './BaubleCampaignResultCat';
 import type { WardrobeLoadout } from '../application/CampaignWardrobeCatalog';
 import { CAT_WARDROBE_ENABLED } from '../application/campaignFeatures';
 import { CampaignWinRibbon } from './CampaignWinRibbon';
 import { LOGICAL_SCREEN, type LayoutRect } from './layout';
+import { ChristmasResultCard, styleChristmasWinAction } from './ChristmasResultCard';
+import { CHRISTMAS_REVEAL_MS, ChristmasRewardImpact } from './ChristmasWinPresentation';
 
 const CENTER = LOGICAL_SCREEN.width / 2;
-const GOLD_INK = 0x80501e;
 const CHAMPAGNE = 0xd9ab61;
 const REWARD_X = 275;
 const HERO_COIN_Y = 287;
-const CARD = { x: -25, y: 142, width: 440, height: 406 };
-const REPEAT_CARD = { x: -25, y: 175, width: 440, height: 334 };
 const LOSS_CARD = { x: 28, y: 174, width: 334, height: 350 };
-const COUNT_MS = 460;
-const CELEBRATION_MS = 660;
+const COIN_ARRIVAL_MS = [665, 729, 793, 857, 921];
+const COUNT_MS = COIN_ARRIVAL_MS[4];
+const CELEBRATION_MS = 1430;
 const RIBBON_DOCK_MS = 340;
 const REDUCED_DISSOLVE_MS = 140;
 const cardPaper = new FillGradient({
@@ -32,28 +33,21 @@ const cardPaper = new FillGradient({
 
 type ResultButton = (label: string, action: () => void, bounds: LayoutRect, parent: Container, secondary: boolean) => Container;
 
-function heroCoin(): Graphics {
-  const medal = walletCoin();
-  medal.label = 'campaign-result-coin';
-  medal.position.set(REWARD_X, HERO_COIN_Y);
-  medal.scale.set(3.75);
-  return medal;
+function fitResultText(text: Text, width: number, height?: number): void {
+  // Headless geometry tests have no raster text context.
+  if (typeof window !== 'undefined') fitText(text, width, height);
 }
 
-function coinGlints(): Graphics {
-  const glints = new Graphics({ label: 'campaign-result-glints' });
-  glints.ellipse(0, 0, 72, 65).fill({ color: 0xe9b45c, alpha: .06 })
-    .ellipse(0, 0, 54, 49).fill({ color: 0xf9d687, alpha: .10 });
-  for (const [x, y, radius] of [[-60, -26, 4], [54, -44, 5], [72, 4, 6]]) {
-    glints.circle(x, y, radius + 4).fill({ color: 0xffd173, alpha: .18 })
-      .poly([x, y-radius, x+radius*.28,y-radius*.28, x+radius,y, x+radius*.28,y+radius*.28,
-        x,y+radius, x-radius*.28,y+radius*.28, x-radius,y, x-radius*.28,y-radius*.28])
-      .fill(0xc59338);
-  }
-  glints.position.set(REWARD_X, HERO_COIN_Y);
-  glints.scale.set(.84);
-  glints.eventMode = 'none';
-  return glints;
+function heroCoin(x: number): Graphics {
+  const medal = new Graphics().circle(0,1.3,8.7).fill(0xa56527).circle(0,0,8.7).fill(0xe4ac4e)
+    .circle(0,-.25,8).fill(0xffda83).stroke({color:0xb97831,width:.7})
+    .circle(0,-.3,6.65).fill(0xffdf8d).stroke({color:0xd19a48,width:.8})
+    .poly([0,-4.8,1.45,-1.7,4.7,0,1.45,1.7,0,4.4,-1.5,1.7,-4.7,0,-1.5,-1.7]).fill(0xaf742d)
+    .moveTo(-4.3,-5.7).quadraticCurveTo(0,-8,4.4,-5.7).stroke({color:0xfff0bc,width:.65,cap:'round'});
+  medal.label = 'campaign-result-coin';
+  medal.position.set(x, HERO_COIN_Y);
+  medal.scale.set(3.75);
+  return medal;
 }
 
 const MAX_COIN_SPARKS = 36;
@@ -123,6 +117,15 @@ export class BaubleCampaignResult {
   private readonly veil = new Graphics().rect(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height)
     .fill({ color: 0x153d39, alpha: .68 });
   private readonly card = new Graphics({ label: 'campaign-result-card', eventMode: 'none' });
+  private christmasCard?: ChristmasResultCard;
+  private impact?: ChristmasRewardImpact;
+  private levelText?: Text;
+  private headline?: Text;
+  private repeatText?: Text;
+  private medal?: Graphics;
+  private readonly divider = new Graphics({eventMode: 'none'});
+  private readonly rowBack = new Graphics({eventMode: 'none'});
+  private readonly rows: { label: Text; amount: Text; coin: Graphics }[] = [];
   private readonly actions = new Container({ label: 'campaign-result-actions' });
   private readonly details = new Container({ label: 'campaign-result-stats' });
   private readonly amount?: Text;
@@ -135,57 +138,85 @@ export class BaubleCampaignResult {
   private storageStatus = false;
   private readonly glint?: Graphics;
   private readonly coins: number;
-  private readonly milestone: boolean;
+  private rewardX = gameLocale.rtl ? 2 * CENTER - REWARD_X : REWARD_X;
+  private rewardY = HERO_COIN_Y;
   private elapsed = CELEBRATION_MS;
   private movingRibbon?: CampaignWinRibbon;
   private handoffAge = 0;
+  private revealAge = CHRISTMAS_REVEAL_MS;
 
   constructor(attempt: CampaignAttempt, reward: CampaignBoardControls['clearReward'], reduced: boolean,
     private readonly resolution: number, portrait?: Promise<Texture | undefined>, equipped?: WardrobeLoadout,
-    private onAward?: () => void) {
+    private onAward?: () => void, preparedImpact?: ChristmasRewardImpact, freshPresentation = !!reward?.fresh) {
     const { level, score, movesRemaining, outcome } = attempt;
     this.loss = outcome.status === 'retry';
+    if (!this.loss && freshPresentation && !reduced) this.revealAge = 0;
     this.repeat = !this.loss && !reward;
     this.coins = reward?.coins ?? 0;
     if (!reward?.fresh) this.onAward = undefined;
-    this.milestone = level % 10 === 0;
     this.root.eventMode = 'static';
     this.root.hitArea = new Rectangle(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height);
     this.veil.eventMode = 'none';
     this.root.addChild(this.veil, this.paper);
     this.paper.addChild(this.card);
+    if (!this.loss) {
+      this.card.visible = false;
+      this.christmasCard = new ChristmasResultCard();
+      this.paper.addChild(this.christmasCard.root, this.divider);
+      if (reward?.fresh && !reduced) {
+        this.impact = preparedImpact ?? new ChristmasRewardImpact();
+        this.root.addChildAt(this.impact.root, 1);
+      }
+    }
     this.drawCard();
+    const levelCaption = gameLocale.text('Level {level}', { level: gameLocale.digits(level) }).toLocaleUpperCase();
     // Reserve room below the loss headline for the highest hat and the portrait's settle.
     const lossHeadwear = CAT_WARDROBE_ENABLED && !!equipped?.head;
     this.cat = this.loss ? new BaubleCampaignResultCat('loss', CENTER, 340,
       lossHeadwear ? 150 : 170, reduced, portrait, equipped)
-      : new BaubleCampaignResultCat(resultCatTake(attempt), 83, this.repeat ? 362 : 320, 174, reduced, portrait, equipped);
+      : new BaubleCampaignResultCat(resultCatTake(attempt), gameLocale.rtl ? 2 * CENTER - 83 : 83,
+        this.repeat ? 362 : 320, 174, reduced, portrait, equipped);
     this.paper.addChild(this.cat.root);
 
     if (outcome.status === 'retry') {
-      this.text(`LEVEL ${level}`, CENTER, 198, 15, 700);
-      this.text('Try Again', CENTER, 229, 35, 700);
+      const levelText = this.text(levelCaption, CENTER, 198, 15, 700);
+      fitResultText(levelText, 276, 22);
+      const title = this.text(gameLocale.text('Try Again'), CENTER, 229, 35, 700);
+      fitResultText(title, 294, 43);
       const reason = outcome.reason === 'out-of-moves' ? 'Out of moves' : 'No matches available';
-      this.text(reason, CENTER, 441, 20, 600).label = 'campaign-result-loss-reason';
+      const reasonText = this.text(gameLocale.text(reason), CENTER, 441, 20, 600);
+      reasonText.label = 'campaign-result-loss-reason';
+      fitResultText(reasonText, 294, 27);
       this.paper.addChild(this.actions);
       return;
     }
-    this.text(`LEVEL ${level}`, CENTER, this.repeat ? 194 : 160, 15, 700);
+    this.levelText = this.text(levelCaption, CENTER, 194, 15, 700, 0xf0cd88);
+    this.headline = this.text(gameLocale.text('Level Clear!'), CENTER, 225, 40, 700, 0xffefc8);
+    this.headline.label = 'campaign-win-headline';
+    this.headline.style.stroke = { color: 0x9d672f, width: 1.6, join: 'round' };
+    this.headline.style.dropShadow = { color: 0x59381e, alpha: .9, angle: Math.PI / 2, blur: 0, distance: 3 };
+    fitResultText(this.levelText, 320, 22);
+    fitResultText(this.headline, 320, 52);
 
     if (reward) {
-      this.paper.addChild(coinGlints(), heroCoin());
-      const amountSize = Math.min(53, Math.floor(215 / (coinAmount(reward.coins).length + 1)));
-      this.amount = this.text('', REWARD_X, 350, amountSize, 700, GOLD_INK);
+      this.medal = heroCoin(this.rewardX);
+      this.paper.addChild(this.medal);
+      const formatted = coinAmount(reward.coins);
+      const amountSize = Math.min(53, Math.floor(215 / (formatted.length + 1)));
+      this.amount = this.text(`+${formatted}`, this.rewardX, 350, amountSize, 700, 0xffde81);
+      fitResultText(this.amount, 176, 67);
       this.amount.label = 'campaign-result-award';
-      describeAmount(this.amount, `Level reward, ${spokenCoins(reward.coins)}`);
+      this.amount.style.stroke = {color:0x9b6227,width:1.6,join:'round'};
+      this.amount.style.dropShadow = {color:0x643a18,alpha:.9,angle:Math.PI/2,blur:0,distance:2};
+      describeAmount(this.amount, gameLocale.text('Level reward, {amount}', { amount: spokenCoins(reward.coins) }));
       if (reward.fresh && !reduced) {
         this.elapsed = 0;
         this.sparks = this.paper.addChildAt(new RewardCoinSparks(), this.paper.getChildIndex(this.amount));
         this.glint = new Graphics({ label: 'campaign-result-rim-glint', eventMode: 'none' })
           .circle(0, 0, 5).fill({ color: 0xffe491, alpha: .58 })
           .poly([0,-12, 2.4,-2, 9.5,0, 2.4,1.8, 0,12, -1.9,2, -9.5,0, -2.4,-1.8]).fill(0xfffdef);
-        this.glint.position.set(REWARD_X + 12, HERO_COIN_Y - 25);
-        for (let i = 0; i < 8; i++) {
+        this.glint.position.set(this.rewardX + (gameLocale.rtl ? -12 : 12), HERO_COIN_Y - 25);
+        for (let i = 0; i < 5; i++) {
           const particle = walletCoin();
           this.particles.push(particle);
           this.paper.addChild(particle);
@@ -193,21 +224,22 @@ export class BaubleCampaignResult {
         this.paper.addChild(this.glint);
       }
     } else {
-      this.text('First-clear reward', REWARD_X, 346, 21, 600);
-      this.text('already collected', REWARD_X, 374, 19, 500);
+      const message = this.repeatText = this.text(gameLocale.text('First-clear reward\nalready collected'), this.rewardX, 360, 20, 600, 0xffedc8);
+      message.style.lineHeight = 24;
+      fitResultText(message, 182, 63);
     }
 
     const breakdown = campaignClearReward(score, movesRemaining);
     if (reward?.coins === breakdown.coins) {
       // Restored first clears carry the same validated total. Repeat and legacy wins without a receipt have no payout rows.
       this.paper.addChild(this.details);
-      this.details.addChild(new Graphics().roundRect(5, 399, 380, 82, 12).fill({ color: 0xe6c591, alpha: .13 })
-        .moveTo(15, 399).lineTo(375, 399).stroke({ color: CHAMPAGNE, alpha: .65, width: 1, cap: 'round' }));
+      this.details.addChild(this.rowBack);
       this.rewardRow('Level win', FIRST_CLEAR_BASE_COINS, 416);
       this.rewardRow('Final score', breakdown.scoreCoins, 440);
       this.rewardRow('Moves left', breakdown.moveCoins, 464);
     }
-    this.paper.addChild(this.actions);
+    this.root.addChild(this.actions);
+    this.layoutWinContents();
     this.update(0, reduced);
   }
 
@@ -215,10 +247,8 @@ export class BaubleCampaignResult {
     parent.addChild(this.root);
     if (this.loss) return;
     const headerY = this.repeat ? 236 : 202;
-    if (!ribbon) {
-      this.root.addChild(new CampaignWinRibbon(this.milestone, this.resolution)).showHeader(headerY);
-      return;
-    }
+    if (!ribbon) return;
+    if (this.headline) this.headline.visible = false;
     // The result container has not rendered yet. Compute both poses from current local transforms.
     const pose = ribbon.getGlobalTransform();
     this.root.addChild(ribbon);
@@ -232,28 +262,32 @@ export class BaubleCampaignResult {
     if (landscape !== this.landscape) {
       this.landscape = landscape;
       this.drawCard();
+      this.layoutWinContents();
     }
     const card = this.cardBounds;
-    const scale = landscape ? Math.min(1.08, (height - 24) / card.height, (width - 24) / card.width)
+    const scale = landscape ? Math.min(this.loss ? 1.08 : 1.105, (height - 24) / card.height, (width - 24) / card.width)
       : Math.min(1, (sceneWidth - 24) / card.width, (height - 24) / card.height);
     const centerY = card.y + card.height / 2;
     const x = sceneWidth / 2 - CENTER * scale;
-    const y = sceneHeight / 2 - centerY * scale;
+    const y = sceneHeight / 2 - centerY * scale + (!this.loss ? Math.min(landscape?15:34, (height - card.height*scale - 24)/2) : 0);
     this.root.position.set(x, y);
     this.root.scale.set(scale);
     const bounds = new Rectangle((sceneWidth / 2 - width / 2 - x) / scale,
       (sceneHeight / 2 - height / 2 - y) / scale, width / scale, height / scale);
     this.root.hitArea = bounds;
-    this.veil.clear().rect(bounds.x, bounds.y, bounds.width, bounds.height).fill({ color: 0x153d39, alpha: .68 });
+    this.veil.clear().rect(bounds.x, bounds.y, bounds.width, bounds.height).fill({ color: 0x153d39, alpha: this.loss ? .68 : .49 });
   }
 
   private get cardBounds(): LayoutRect {
-    const card = this.loss ? LOSS_CARD : this.repeat ? REPEAT_CARD : CARD;
-    return { ...card, height: card.height + (this.landscape ? 0 : 36) + (this.storageStatus ? 15 : 0) };
+    if (this.loss) return { ...LOSS_CARD, height: LOSS_CARD.height + (this.landscape ? 0 : 36) + (this.storageStatus ? 15 : 0) };
+    const card = this.landscape ? { x: -29.5, y: 143, width: 449, height: this.repeat ? 325 : 344 }
+      : { x: 17, y: 143, width: 356, height: this.repeat ? 354 : 421 };
+    return { ...card, height: card.height + (this.storageStatus ? 27 : 0) };
   }
 
   private drawCard(): void {
     const { x, y, width, height } = this.cardBounds;
+    if (!this.loss) { this.christmasCard?.draw(this.cardBounds); return; }
     this.card.clear().roundRect(x - 4, y + 9, width + 8, height + 1, 29).fill({ color: 0x4f321e, alpha: .13 })
       .roundRect(x - 1, y + 4, width + 2, height + 1, 27).fill({ color: 0x714d2b, alpha: .21 })
       .roundRect(x, y, width, height, 26).fill(cardPaper).stroke({ color: CHAMPAGNE, width: 1.5 })
@@ -268,31 +302,38 @@ export class BaubleCampaignResult {
       this.storageStatus = message !== undefined;
       this.drawCard();
     }
-    const primary = this.loss ? { x: 63, y: 465, width: 264, height: this.landscape ? 44 : 60 }
-      : { x: 4, y: this.repeat ? 451 : 492, width: 382, height: this.landscape ? 44 : 74 };
+    const primary = this.loss ? { x: 63, y: 465, width: 264, height: this.landscape ? 44 : 60 } : this.winButtonBounds();
     const action = (label: string, run: () => void, bounds = primary) => {
       const control = button(label, run, bounds, this.actions, false);
+      const localized = label === 'Continue to Level 6'
+        ? gameLocale.text('Continue to Level {level}', { level: gameLocale.digits(6) }) : gameLocale.text(label);
       control.accessible = true;
-      control.accessibleTitle = label;
+      control.accessibleTitle = localized;
       control.accessiblePointerEvents = 'none';
       const caption = control.getChildByLabel('control-caption');
       if (caption instanceof Text) {
-        caption.style.fontFamily = BANDIT_FONT;
+        caption.text = localized;
+        caption.style.fontFamily = gameLocale.fonts();
         caption.style.fontSize = this.landscape ? 21 : 24;
         caption.style.fontWeight = '600';
+        fitResultText(caption, bounds.width - (this.loss ? 26 : 58), bounds.height - 10);
       }
-      const focus = control.addChild(new Graphics({ eventMode: 'none', visible: false })
-        .roundRect(1.5, 1.5, bounds.width - 3, bounds.height - 3, 14)
-        .stroke({ color: 0xffe6ad, width: 2.5 }));
-      control.on('mouseover', () => { focus.visible = true; });
-      control.on('mouseout', () => { focus.visible = false; });
+      if (!this.loss) styleChristmasWinAction(control, bounds, gameLocale.rtl, caption instanceof Text ? caption : undefined);
+      else {
+        const focus = control.addChild(new Graphics({ eventMode: 'none', visible: false })
+          .roundRect(1.5, 1.5, bounds.width - 3, bounds.height - 3, 14)
+          .stroke({ color: 0xffe6ad, width: 2.5 }));
+        control.on('mouseover', () => { focus.visible = true; });
+        control.on('mouseout', () => { focus.visible = false; });
+      }
       return control;
     };
     if (message !== undefined) {
-      const status = this.text(message, CENTER, primary.y + primary.height + 12, 14, 500,
-        controls.error ? 0x873547 : BANDIT_INK, this.actions);
+      const status = this.text(gameLocale.text(message), CENTER, primary.y + primary.height + 12, 14, 500,
+        this.loss ? (controls.error ? 0x873547 : BANDIT_INK) : 0xffe6b2, this.actions);
       status.style.wordWrap = true;
       status.style.wordWrapWidth = primary.width;
+      fitResultText(status, primary.width, 30);
       if (!controls.busy) action('Retry save', view.retrySave);
       return;
     }
@@ -308,39 +349,96 @@ export class BaubleCampaignResult {
   update(milliseconds: number, reduced: boolean): void {
     this.cat.update(milliseconds, reduced);
     this.updateHandoff(milliseconds, reduced);
+    if (!this.loss && !this.movingRibbon) {
+      this.revealAge = reduced ? CHRISTMAS_REVEAL_MS : Math.min(CHRISTMAS_REVEAL_MS, this.revealAge + milliseconds);
+      const p = this.revealAge / CHRISTMAS_REVEAL_MS, t = p * p * (3 - 2 * p);
+      this.paper.alpha = t;
+      this.paper.y = (1 - t) * 9;
+      this.veil.alpha = t;
+    }
     this.sparks?.advance(milliseconds, reduced);
     if (!this.amount || (milliseconds > 0 && this.elapsed === CELEBRATION_MS)) return;
     const before = this.elapsed;
     const elapsed = this.elapsed = reduced ? CELEBRATION_MS : Math.min(this.elapsed + milliseconds, CELEBRATION_MS);
-    const count = Math.min(1, Math.max(0, (elapsed - 50) / COUNT_MS));
-    const amount = FIRST_CLEAR_BASE_COINS + Math.floor((this.coins - FIRST_CLEAR_BASE_COINS) * (1 - (1 - count) ** 2));
-    this.amount.text = `+${coinAmount(amount)}`;
-    if (this.onAward && elapsed >= COUNT_MS + 50) {
+    const arrived = COIN_ARRIVAL_MS.filter(at => elapsed >= at).length;
+    const amount = FIRST_CLEAR_BASE_COINS + Math.floor((this.coins - FIRST_CLEAR_BASE_COINS) * arrived / COIN_ARRIVAL_MS.length);
+    const formatted = '+' + coinAmount(amount);
+    if (this.amount.text !== formatted) this.amount.text = formatted;
+    if (this.onAward && elapsed >= COUNT_MS) {
       this.onAward();
       this.onAward = undefined;
     }
-    const reveal = Math.min(1, Math.max(0, (elapsed - 70) / 170));
-    this.details.alpha = .6 + .4 * reveal;
-    this.details.y = 5 * (1 - reveal);
+    this.impact?.draw(elapsed - COUNT_MS, this.cardBounds, this.landscape, reduced || elapsed === CELEBRATION_MS);
+    const pulse = elapsed >= COUNT_MS ? Math.max(0, 1 - (elapsed - COUNT_MS) / 220) : 0;
+    this.medal?.scale.set((this.landscape ? 3.4 : 3.75) * (1 + pulse * .11));
     if (this.glint) {
-      const phase = Math.max(0, Math.min(1, (elapsed - 90) / 290));
-      this.glint.visible = phase > 0 && phase < 1;
-      this.glint.alpha = Math.sin(Math.PI * phase);
-      this.glint.scale.set(.4 + .95 * this.glint.alpha);
-    }
-    const drift = elapsed / CELEBRATION_MS;
-    if (!reduced && before < COUNT_MS + 50 && elapsed >= COUNT_MS + 50 && elapsed < COUNT_MS + 150) {
-      this.sparks?.contact(REWARD_X + 19, HERO_COIN_Y - 10, 1, -.65);
+      this.glint.visible = !reduced && pulse > 0;
+      this.glint.alpha = pulse;
+      this.glint.scale.set(.4 + .70 * pulse);
     }
     this.particles.forEach((particle, i) => {
-      const direction = i % 2 ? 1 : -1;
-      const lane = Math.floor(i / 2);
-      particle.position.set(REWARD_X + direction * (20 + drift * (30 + lane * 16)), HERO_COIN_Y + drift * (lane * 24 - 39));
-      particle.scale.set((i % 2 === 0 ? .75 : .5) * (.85 + drift * .2));
-      particle.alpha = Math.min(1, drift * 12) * (1 - drift) * .85;
-      particle.visible = drift < 1;
-      if (!reduced && i % 4 < 2 && elapsed < 480) this.sparks?.shed(particle.x, particle.y,
-        direction * (30 + lane * 16), lane * 24 - 39, before, elapsed, lane * 17);
+      const end = COIN_ARRIVAL_MS[i], u = Math.max(0, Math.min(1, (elapsed - (end - 345)) / 345));
+      particle.visible = !reduced && u > 0 && u < 1;
+      if (!particle.visible) return;
+      const q = u * u * (3 - 2 * u), side = (i - 2) * 9;
+      const fromX = this.cat.root.x + side, fromY = this.cat.root.y + 18;
+      particle.position.set(fromX + (this.rewardX - fromX) * q,
+        fromY + (this.rewardY - fromY) * q - Math.sin(Math.PI * u) * (29 + i * 3));
+      particle.scale.set((.50 + .50 * Math.abs(Math.cos(u * Math.PI * 3))) * 1.25, 1.25);
+      particle.rotation = u * Math.PI * 3;
+      particle.alpha = Math.min(1, u * 7);
+      if (i < 2) this.sparks?.shed(particle.x, particle.y, this.rewardX - fromX, this.rewardY - fromY, before, elapsed, i * 14);
+    });
+  }
+
+  private winButtonBounds(): LayoutRect {
+    const card = this.cardBounds, extra = this.storageStatus ? 27 : 0;
+    return this.landscape ? { x: 31, y: card.y + card.height - extra - 54, width: 328, height: 43 }
+      : { x: 42, y: card.y + card.height - extra - 73, width: 306, height: 61 };
+  }
+
+  private layoutWinContents(): void {
+    if (this.loss) return;
+    const card = this.cardBounds, wide = this.landscape, rtl = gameLocale.rtl;
+    const mirror = (x: number) => rtl ? 2 * CENTER - x : x;
+    const y = card.y;
+    this.rewardX = mirror(wide ? 291 : 270);
+    this.rewardY = y + (wide ? 130 : 145);
+    this.levelText?.position.set(CENTER, y + 44);
+    this.headline?.position.set(CENTER, y + 72);
+    if (this.headline) {
+      this.headline.style.fontSize = wide ? 43 : 37;
+      fitResultText(this.headline, wide ? 370 : 308, 55);
+    }
+    this.divider.clear().moveTo(card.x + card.width * .19, y + 99).lineTo(card.x + card.width * .81, y + 99)
+      .stroke({ color: 0xc9a35a, alpha: .72, width: 1 });
+    this.cat.root.position.set(mirror(wide ? 82 : 104), y + (this.repeat ? 191 : wide ? 195 : 188));
+    const catScale = wide && !this.repeat ? 1.02 : .92;
+    // Reflect the entire registered portrait (rest, expression, and attached
+    // accessories) together, about its own centre; the coin and text stay upright.
+    this.cat.root.scale.set(rtl ? catScale : -catScale, catScale);
+    this.medal?.position.set(this.rewardX, this.rewardY);
+    this.medal?.scale.set(wide ? 3.4 : 3.75);
+    this.amount?.position.set(this.rewardX, this.rewardY + (wide ? 51 : 63));
+    this.glint?.position.set(this.rewardX + (rtl ? -12 : 12), this.rewardY - 25);
+    this.repeatText?.position.set(this.rewardX, y + 198);
+    this.rowBack.clear();
+    const left = wide ? 200 : 51, right = wide ? 376 : 339;
+    const startY = y + (wide ? 220 : 273), gap = wide ? 22 : 25;
+    const rowLeft = rtl ? 2 * CENTER - right : left, rowRight = rtl ? 2 * CENTER - left : right;
+    this.rows.forEach((row, i) => {
+      const yy = startY + i * gap, labelX = rtl ? rowRight : rowLeft, amountX = rtl ? rowLeft : rowRight;
+      this.rowBack.roundRect(rowLeft - 8, yy - gap / 2, rowRight - rowLeft + 16, gap, 5)
+        .fill({ color: 0x0b2a1e, alpha: i % 2 ? .15 : .37 });
+      row.label.position.set(labelX, yy);
+      row.amount.position.set(amountX, yy);
+      row.label.style.fontSize = wide ? 17 : 19;
+      row.amount.style.fontSize = wide ? 17 : 19;
+      fitResultText(row.label, wide ? 127 : 210, gap + 1);
+      fitResultText(row.amount, 68, gap + 1);
+      const amountWidth = typeof window !== 'undefined' ? row.amount.width : row.amount.text.length * 10;
+      row.coin.position.set(amountX + (rtl ? 1 : -1) * (amountWidth + 15), yy);
+      row.coin.scale.set(.87);
     });
   }
 
@@ -360,17 +458,26 @@ export class BaubleCampaignResult {
   }
 
   private rewardRow(label: string, coins: number, y: number): void {
-    this.text(label, 20, y, 20, 600, BANDIT_INK, this.details).anchor.x = 0;
-    const amount = this.text(coinAmount(coins), 370, y, 20, 700, GOLD_INK, this.details);
-    amount.anchor.x = 1;
-    describeAmount(amount, `${label}, ${spokenCoins(coins)}`);
-    this.details.addChild(walletCoin()).position.set(370 - amount.text.length * 11 - 18, y);
+    const rtl = gameLocale.rtl;
+    const labelX = rtl ? 370 : 20, amountX = rtl ? 20 : 370;
+    const translated = gameLocale.text(label);
+    const labelText = this.text(translated, labelX, y, 20, 600, 0xffefd2, this.details);
+    labelText.anchor.x = rtl ? 1 : 0;
+    fitResultText(labelText, 240, 26);
+    const amount = this.text(coinAmount(coins), amountX, y, 20, 700, 0xffd77e, this.details);
+    amount.anchor.x = rtl ? 0 : 1;
+    fitResultText(amount, 84, 26);
+    describeAmount(amount, gameLocale.text('{label}, {amount}', { label: translated, amount: spokenCoins(coins) }));
+    const amountWidth = typeof window !== 'undefined' ? amount.width : amount.text.length * 11;
+    const coin=this.details.addChild(walletCoin());
+    coin.position.set(amountX + (rtl ? 1 : -1) * (amountWidth + 18), y);
+    this.rows.push({label:labelText,amount,coin});
   }
 
   private text(value: string, x: number, y: number, fontSize: number, fontWeight: 500 | 600 | 700,
     fill = BANDIT_INK, parent = this.paper): Text {
     const text = new Text({ text: value, resolution: this.resolution,
-      style: { fontFamily: BANDIT_FONT, fontSize, fontWeight: `${fontWeight}`, fill, align: 'center' } });
+      style: { fontFamily: gameLocale.fonts(), fontSize, fontWeight: `${fontWeight}`, fill, align: 'center' } });
     text.eventMode = 'none';
     text.anchor.set(.5);
     text.position.set(x, y);

@@ -34,7 +34,7 @@ const count = (n: number, noun: string) => `${n.toLocaleString('en-US')} ${noun}
 
 function boosterTiers(kind: BoosterKind, prices: TierPrices) {
   const name = CAMPAIGN_BOOSTERS[kind].name;
-  return tiers(`made-${kind}`, 'Booster crafting', `${name} Maker`, prices, n => `Create ${count(n, name)} with matches.`);
+  return tiers(`made-${kind}`, 'Boosters', name, prices, n => `Make ${count(n, name)}`);
 }
 
 // Each successive feat needs one more qualifying board. A player can complete the boards in any order.
@@ -47,28 +47,28 @@ function acrossLevels(rows: ReturnType<typeof tiers>, description: (sizes: strin
 }
 
 const matchSteps = tiers('group', 'Swipe feats', 'Big Match', [[5,2],[6,4],[7,8],[8,15],[9,25],[10,40]],
-  n => `Match ${n} or more baubles in one connected group.`);
-const cascadeSteps = tiers('follow-ups', 'Swipe feats', 'Domino Effect', [[1,2,2],[2,4,5],[4,10,8],[6,20,10]],
-  n => `Trigger ${count(n, 'follow-up clear')} after the opening match on one swipe.`);
+  n => `Match ${n}+ baubles together`);
+const cascadeSteps = tiers('follow-ups', 'Swipe feats', 'Cascades', [[1,2,2],[2,4,5],[4,10,8],[6,20,10]],
+  n => `Get ${count(n, 'cascade')} in one swipe`);
 
 // Order and IDs are shared with the award ledger and the unread notice queue.
 const catalog = [
-  ...tiers('level', 'Campaign', 'Bandit’s Trail', [[10,5],[25,10],[50,15],[75,20],[100,30],[150,40],[200,60]],
-    n => `Reach Level ${n}.`),
+  ...tiers('level', 'Campaign', 'Onward', [[10,5],[25,10],[50,15],[75,20],[100,30],[150,40],[200,60]],
+    n => `Reach Level ${n}`),
   ...tiers('baubles', 'Collection', PUBLIC_TITLE, [[100,2],[500,4,1000],[2000,8],[7500,15],[20000,30]],
-    n => `Break ${count(n, 'bauble')} of any color.`),
-  ...DEFAULT_COLORS.flatMap(color => tiers(`color-${color}`, 'Color collection', `${color[0].toUpperCase()}${color.slice(1)} Collector`,
-    [[50,2,400],[250,4,700],[750,8,1400],[2000,16]], n => `Break ${count(n, `${color} bauble`)}.`)),
-  ...tiers('ice', 'Collection', 'Icebreaker', [[1,2],[10,5],[50,12],[200,25]], n => `Break ${count(n, 'frozen bauble')}.`),
-  ...tiers('stars', 'Collection', 'Star Collector', [[5,2],[25,5],[100,12],[500,25]], n => `Collect ${count(n, 'star')}.`),
-  ...acrossLevels(matchSteps, sizes => `Match groups of ${sizes}, each on a different level.`),
-  ...acrossLevels(cascadeSteps, sizes => `Get ${sizes} cascades on separate levels, one swipe each.`),
-  ...tiers('swipe-ice', 'Swipe feats', 'Double Thaw', [[2,10]], n => `Break ${count(n, 'frozen bauble')} on one swipe.`),
-  ...tiers('swipe-stars', 'Swipe feats', 'Shooting Stars', [[2,5],[3,15]], n => `Collect ${count(n, 'star')} on one swipe.`),
-  ...tiers('chain', 'Swipe feats', 'Chain Reaction', [[2,10]], () => 'Trigger 2 boosters by setting one off with the other.'),
+    n => `Pop ${count(n, 'bauble')}`),
+  ...DEFAULT_COLORS.flatMap(color => tiers(`color-${color}`, 'Colors', color[0].toUpperCase() + color.slice(1),
+    [[50,2,400],[250,4,700],[750,8,1400],[2000,16]], n => `Pop ${count(n, `${color} bauble`)}`)),
+  ...tiers('ice', 'Collection', 'Icebreaker', [[1,2],[10,5],[50,12],[200,25]], n => `Thaw ${count(n, 'bauble')}`),
+  ...tiers('stars', 'Collection', 'Stars', [[5,2],[25,5],[100,12],[500,25]], n => `Get ${count(n, 'star')}`),
+  ...acrossLevels(matchSteps, sizes => `Match ${sizes} on separate levels`),
+  ...acrossLevels(cascadeSteps, sizes => `${sizes} per swipe on separate levels`),
+  ...tiers('swipe-ice', 'Swipe feats', 'Double Thaw', [[2,10]], n => `Thaw ${n} in one swipe`),
+  ...tiers('swipe-stars', 'Swipe feats', 'Star Rush', [[2,5],[3,15]], n => `Get ${count(n, 'star')} in one swipe`),
+  ...tiers('chain', 'Swipe feats', 'Chain', [[2,10]], () => 'Trigger one booster with another'),
   ...tiers('last-move-wins', 'Campaign', 'By a Whisker', [[1,3],[3,8],[10,20]],
-    n => n === 1 ? 'Win a level on the last swipe.' : `Win ${count(n, 'different level')} on the last swipe.`),
-  ...tiers('boosters', 'Booster crafting', 'Booster Maker', [[5,2,20],[20,5,35],[50,10,65],[100,20]], n => `Create ${count(n, 'booster')} with matches.`),
+    n => n === 1 ? 'Win on the last swipe' : `Win ${n} levels on the last swipe`),
+  ...tiers('boosters', 'Boosters', 'Crafter', [[5,2,20],[20,5,35],[50,10,65],[100,20]], n => `Make ${count(n, 'booster')}`),
   ...boosterTiers('bomb', [[3,2,10],[15,5,25],[50,10],[100,20]]),
   ...boosterTiers('crossburst', [[1,2,4],[3,5,6],[6,10,9],[12,20]]),
   ...boosterTiers('color-sweep', [[1,3,2],[2,8,3],[3,20,4]]),

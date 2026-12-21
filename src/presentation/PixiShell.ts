@@ -1,6 +1,6 @@
-import { coinAmount, describeAmount, spokenCoins, walletCoin } from './BaubleCurrency';
+import { describeAmount, spokenCoins, walletCoin } from './BaubleCurrency';
 import type { PurchaseView } from '../platform/RemoveInterstitials';
-import { PUBLIC_TITLE } from '../branding';
+import { PUBLIC_TITLE, STACKED_TITLE } from '../branding';
 import { loadBrandArt, type BrandArt } from './BrandArt';
 import { ScoreHud } from './ScoreHud';
 import { ProgressionHud } from './ProgressionHud';
@@ -34,7 +34,7 @@ import { readSkin, rememberSkin, SKINS, SKIN_NAMES, type SkinId } from './skinPr
 import type { PersonalRecordsStore } from '../platform/PersonalRecords';
 import type { LeaderboardEntry, Leaderboards } from '../platform/Leaderboards';
 import { companionDance, COMPANION_DANCE_MS } from './CompanionMotion';
-import { loadBaubleBanditArt } from './BaubleBanditArt';
+import { baubleGoalTexture, loadBaubleBanditArt } from './BaubleBanditArt';
 import { BaubleBanditHud, BANDIT_FONT } from './BaubleBanditHud';
 import { BANDIT_CAMPAIGN_LAYOUT, BANDIT_CREAM, BANDIT_INK, BANDIT_LAYOUT, BANDIT_PAPER, BANDIT_TEAL,
   campaignLayout, fitViewport, LANDSCAPE_CAMPAIGN, type CampaignLayout } from './BaubleBanditLayout';
@@ -47,12 +47,17 @@ import { CampaignEvergreen, loadCampaignEvergreen, UnderBoughStage } from './Bau
 import { CampaignObjectiveIntro } from './CampaignObjectiveIntro';
 import { CampaignLesson, hasCampaignLesson } from './CampaignLesson';
 import { BaubleCampaignResult } from './BaubleCampaignResult';
+import { ChristmasRewardImpact, ChristmasWinPresentation } from './ChristmasWinPresentation';
+import { preloadChristmasCard } from './ChristmasResultCard';
 import { loadCampaignResultPortraits, resultCatTake } from './BaubleCampaignResultCat';
 import { BaubleAchievements } from './BaubleAchievements';
 import { BaubleWardrobe } from './BaubleWardrobe';
 import { wardrobeNewBadge } from './WardrobeEntry';
 import { BoughShellBackdrop, boughShellButton, boughShellLayout, boughShellPanel, fitBoughShellPanel, loadBoughShellArt, type BoughShellTextures } from './BoughShellArt';
 import { CampaignFinaleBackdrop, CAMPAIGN_FINALE_PANEL_HEIGHT, finalePortraitPanelY, loadCampaignFinaleArt } from './CampaignFinale';
+import { ARABIC_FONT, HINDI_FONT, LANGUAGES, gameLocale, type Language, type LanguagePreference } from '../localization/GameLocale';
+import { fitText, preloadLocaleFont } from './LocaleText';
+import { languageFlag } from './LanguageFlag';
 
 type ControlIcon = 'back' | 'pause' | 'restart' | 'play';
 
@@ -75,6 +80,9 @@ export class PixiShell implements Shell, CampaignShell {
   private achievementBook?: BaubleAchievements;
   private refreshAchievementWallet?: (coins: number) => void;
   private achievementMenuActionY?: number;
+  private campaignAchievementView?: CampaignAchievementView;
+  private languagePickerActive = false;
+  private campaignPauseActive = false;
   private playView?: PixiBoard;
   private campaignLayer?: CampaignBoardLayer | null;
   private createCampaignLayer?: () => CampaignBoardLayer | undefined;
@@ -246,7 +254,8 @@ export class PixiShell implements Shell, CampaignShell {
           const campaign = this.createCampaignLayer ? undefined : this.loadCampaignLayer?.();
           const assets = Promise.all([
             legacy, campaign, evergreen, this.loadCampaignLayer && !this.trayArt ? loadTrayArt() : undefined,
-            preloadScoreFont(), branding, artwork, bandit, shellArtwork,
+            preloadScoreFont(), branding, artwork, bandit, shellArtwork, preloadLocaleFont(gameLocale.language),
+            this.loadCampaignLayer ? preloadChristmasCard() : undefined,
           ] as const);
           const [art, createCampaignLayer, createCampaignEvergreen, trayArt] = timeoutMs === undefined ? await assets :
             await Promise.race([assets, new Promise<never>((_, reject) => {
@@ -456,6 +465,9 @@ export class PixiShell implements Shell, CampaignShell {
   }
   private resetScreen(preserveScores = false): void {
     this.clearCampaignOverlay();
+    this.campaignAchievementView = undefined;
+    this.languagePickerActive = false;
+    this.campaignPauseActive = false;
     this.achievementMenuActionY = undefined;
     this.refreshAchievementWallet = undefined;
     this.campaignGuided = undefined;
@@ -492,12 +504,12 @@ export class PixiShell implements Shell, CampaignShell {
     this.label(detail, dialog ? 180 : GAME_LAYOUT.instructions.y, 0xb8c7d5, 17);
     this.layout();
   }
-  private label(value: string, y: number, fill: number, fontSize: number, parent = this.content): Text {
+  private label(value: string, y: number, fill: number, fontSize: number, parent = this.content, values?: Record<string, string>): Text {
     if (this.boughActive || (this.boughCampaign && parent === this.facebookReturnView)) fill = BANDIT_INK;
     else if (this.bandit) fill = BANDIT_INK;
     else if (this.soft) fill = fill === 0xb8c7d5 ? 0x806c61 : 0x604e47;
     const bough = this.boughActive || (this.boughCampaign && parent === this.facebookReturnView);
-    const text = new Text({ text: value, resolution: this.textResolution, style: { fontFamily: bough || this.soft || this.bandit ? BANDIT_FONT : 'Arial, sans-serif', fontWeight: bough ? '600' : this.soft || this.bandit ? '500' : 'normal', fontSize, fill, align: 'center', wordWrap: true, wordWrapWidth: 342, lineHeight: fontSize * 1.3 } });
+    const text = new Text({ text: bough ? gameLocale.text(value, values) : value, resolution: this.textResolution, style: { fontFamily: bough ? gameLocale.fonts() : this.soft || this.bandit ? BANDIT_FONT : 'Arial, sans-serif', fontWeight: bough ? '600' : this.soft || this.bandit ? '500' : 'normal', fontSize, fill, align: 'center', wordWrap: true, wordWrapWidth: 342, lineHeight: fontSize * (bough && (gameLocale.rtl || gameLocale.language === 'hi') ? 1.4 : 1.3) } });
     text.anchor.set(0.5, 0);
     text.position.set(195, y);
     parent.addChild(text);
@@ -523,11 +535,12 @@ export class PixiShell implements Shell, CampaignShell {
     if (square && this.art) skin.position.set(bounds.width / 2, bounds.height / 2);
     button.addChild(skin);
     if (!square) {
-      const text = new Text({ text: this.soft && label === '‹ Menu' ? 'Menu' : label, resolution: this.textResolution, style: { fontFamily: bough || this.soft || this.bandit ? BANDIT_FONT : 'Arial, sans-serif', fontWeight: bough ? '600' : this.soft || this.bandit ? '500' : 'normal', fontSize: bough ? (bounds.width < 120 ? 17 : 23) : this.bandit && bounds.width < 120 ? 15 : this.soft || this.bandit ? 17 : 19, fill: bough || this.bandit ? (secondary ? BANDIT_INK : BANDIT_CREAM) : this.soft ? 0x604e47 : 0xf6f1df,
+      const text = new Text({ text: bough ? gameLocale.text(label) : this.soft && label === '‹ Menu' ? 'Menu' : label, resolution: this.textResolution, style: { fontFamily: bough ? gameLocale.fonts() : this.soft || this.bandit ? BANDIT_FONT : 'Arial, sans-serif', fontWeight: bough ? '600' : this.soft || this.bandit ? '500' : 'normal', fontSize: bough ? (bounds.width < 120 ? 17 : 23) : this.bandit && bounds.width < 120 ? 15 : this.soft || this.bandit ? 17 : 19, fill: bough || this.bandit ? (secondary ? BANDIT_INK : BANDIT_CREAM) : this.soft ? 0x604e47 : 0xf6f1df,
         ...(this.soft || this.bandit || this.art?.skin === 'bubbles' ? {} : { stroke: { color: 0x08394f, width: 3 } }) } });
       text.label = 'control-caption';
       const centerX = campaignUiX(projection, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2) - bounds.x;
       text.anchor.set(0.5); text.position.set(centerX, bounds.height / 2); button.addChild(text);
+      if (bough) fitText(text, bounds.width - 16, bounds.height - 8);
       if (icon === 'play') {
         const glyphWidth = 12, gap = 8;
         const play = new Graphics().moveTo(0, -8).lineTo(glyphWidth, 0).lineTo(0, 8).closePath()
@@ -567,7 +580,7 @@ export class PixiShell implements Shell, CampaignShell {
     button.on('pointerout', () => { focus.visible = false; skin.tint = 0xffffff; });
     if (bough) {
       button.accessible = true;
-      button.accessibleTitle = label;
+      button.accessibleTitle = gameLocale.text(label);
       button.accessiblePointerEvents = 'none';
     }
     parent.addChild(button);
@@ -582,7 +595,7 @@ export class PixiShell implements Shell, CampaignShell {
       root.addChild(new Graphics().rect(0, 0, LOGICAL_SCREEN.width, LOGICAL_SCREEN.height).fill(BANDIT_PAPER));
       if (this.brandArt) root.addChild(this.brandArt.logo('square', 195, 278, 264, 264));
       else {
-        const title = this.label(PUBLIC_TITLE.replace(' ', '\n'), 208, BANDIT_INK, 44, root);
+        const title = this.label(STACKED_TITLE, 208, BANDIT_INK, 44, root);
         title.label = 'loading-title';
         title.style.fontFamily = ['Georgia', 'serif']; title.style.fontWeight = 'bold';
       }
@@ -639,7 +652,8 @@ export class PixiShell implements Shell, CampaignShell {
     const text = this.label(title, y, BANDIT_INK, size, panel);
     text.label = 'campaign-route-title';
     text.style.fontWeight = '700';
-    text.style.lineHeight = size * 1.05;
+    text.style.lineHeight = size * (gameLocale.rtl || gameLocale.language === 'hi' ? 1.3 : 1.05);
+    if (gameLocale.language !== 'en') fitText(text, 342, size * 1.5);
     return text;
   }
   private boughWordmark(panel: Container, y: number, size: number, label: string): void {
@@ -657,8 +671,11 @@ export class PixiShell implements Shell, CampaignShell {
     root.eventMode = 'none';
     this.loadingView = root;
     this.boughWordmark(root, 18, 55, 'loading-title');
-    const status = this.label(message, 157, BANDIT_INK, 23, root);
+    const preparing = message === `Preparing ${PUBLIC_TITLE}…`;
+    const status = this.label(preparing ? 'Preparing {title}…' : message, 157, BANDIT_INK, 23, root,
+      preparing ? { title: PUBLIC_TITLE } : undefined);
     status.label = 'loading-status';
+    fitText(status, 342, 52);
     const dots = Array.from({ length: 3 }, (_, i) => {
       const dot = new Graphics({ label: `loading-dot:${i}` }).circle(0, 0, 4.5).fill(i === 1 ? 0xd9ab61 : BANDIT_TEAL);
       dot.position.set(175 + i * 20, 214);
@@ -682,8 +699,10 @@ export class PixiShell implements Shell, CampaignShell {
     if (this.boughCampaign || this.boughActive) {
       const panel = this.openBoughRoute(285, true, true);
       this.boughTitle(panel, 'Unable to continue', 26, 32);
-      const detail = this.label(message, 96, BANDIT_INK, 21, panel);
+      const source = gameLocale.language === 'en' || gameLocale.hasTranslation(message) ? message : 'Startup failed. Please retry.';
+      const detail = this.label(source, 96, BANDIT_INK, 21, panel);
       detail.style.wordWrapWidth = 316;
+      fitText(detail, 316, 102);
       this.button('Retry', 210, retry, undefined, panel);
       this.layout();
       return;
@@ -712,6 +731,7 @@ export class PixiShell implements Shell, CampaignShell {
     let profile = campaignLayout(this.viewport.width, this.viewport.height, guided);
     this.layout();
     const portraits = this.campaignResultPortraits ??= loadCampaignResultPortraits();
+    void preloadChristmasCard();
     if (this.campaignLayer === undefined) this.campaignLayer = this.createCampaignLayer?.() ?? null;
     const baked = this.campaignLayer && 'root' in this.campaignLayer;
     const stage = this.createCampaignEvergreen?.();
@@ -750,7 +770,10 @@ export class PixiShell implements Shell, CampaignShell {
           const origin = boosterTrayCenter(kind, profile.tray, profile.landscape);
           return { x: (origin.x - profile.boardX) / profile.boardScale, y: (origin.y - profile.boardY) / profile.boardScale };
         }) : undefined;
-    const feedback = baked ? new CollectionFeedback(hud.checklistSlots, this.reducedMotion) : undefined;
+    const feedback = baked ? new CollectionFeedback(hud.checklistSlots, this.reducedMotion, true) : undefined;
+    const christmas = feedback ? new ChristmasWinPresentation() : undefined;
+    const preparedImpact = feedback && !this.reducedMotion ? new ChristmasRewardImpact() : undefined;
+    if(preparedImpact) footer.once('destroyed', () => { if (!preparedImpact.root.parent && !preparedImpact.root.destroyed) preparedImpact.root.destroy({children:true}); });
     const gift = view.freshRetryGift ? new RetryGiftPresentation(view.freshRetryGift) : undefined;
     const interruptGift = () => { if (gift?.root.visible) gift.cancel(); };
     if (gift) {
@@ -794,6 +817,13 @@ export class PixiShell implements Shell, CampaignShell {
     let lastProjection: BoardProjection | undefined;
     let lastProfile: CampaignLayout | undefined;
     let result: BaubleCampaignResult | undefined;
+    let winBlinkStarted = false;
+    let frozenWin = false;
+    const freezeFooter = () => {
+      footer.eventMode='none'; footer.interactiveChildren=false;
+      const disable=(node:Container)=>{node.accessible=false;for(const child of node.children) disable(child);};
+      disable(footer);
+    };
     const fitResult = () => result?.layout(this.viewport.width / this.content.scale.x, this.viewport.height / this.content.scale.y,
       profile.screen.width, profile.screen.height, profile.landscape);
     this.playView = new PixiBoard(this.app, boardPlane, playback, (projection, board, deltaMS, tiles, hint) => {
@@ -819,7 +849,10 @@ export class PixiShell implements Shell, CampaignShell {
           || !this.content.interactiveChildren || !hud.root.isRenderable || !this.content.isRenderable
           || this.adSuspended || this.backgrounded || !!this.adRecoveryView;
         const activity = interrupted ? 'interrupted' : controls.busy || arrivals?.root.visible ? 'resolving' : 'quiet';
-        hud.updateMascot(deltaMS, reduced, !!projection, activity, feedback?.winAge);
+        const clearAge = feedback?.christmasClear?.age;
+        const blink = !reduced && clearAge !== undefined && clearAge >= 170 && clearAge < 480;
+        if (blink && !winBlinkStarted) { winBlinkStarted = true; hud.gestures?.restart('blink'); }
+        hud.updateMascot(deltaMS, reduced, !!projection, blink ? 'quiet' : activity, blink ? undefined : feedback?.winAge);
       }
       const displayed = feedback?.view(playback.state) ?? playback.state;
       const freshWin = boardAudio.display(displayed);
@@ -835,6 +868,13 @@ export class PixiShell implements Shell, CampaignShell {
         profile.landscape || (expandedPortrait && !reduced) ? profile.boardRect : undefined);
       hud.showOutOfMoves(playback.outOfMovesAge, reduced);
       hud.showTreeWin(feedback?.winAge, playback.state.level, reduced);
+      christmas?.draw(feedback?.christmasClear, feedback?.christmasAge, profile, board,
+        hud.root.getChildByLabel('campaign-mascot') ?? undefined, reduced,
+        { x: -this.content.x / this.content.scale.x, y: -this.content.y / this.content.scale.y,
+          width: this.viewport.width / this.content.scale.x, height: this.viewport.height / this.content.scale.y });
+      if (this.campaignOverlay && !this.campaignOverlayModal) {
+        this.campaignOverlay.tint = christmas?.root.visible ? 0xb9c0b9 : 0xffffff;
+      }
       const resultReady = playback.state.outcome.status !== 'playing' && !playback.replaying;
       if (lesson) {
         lesson.root.visible = !resultReady && !view.lessonComplete?.() && !controls.error &&
@@ -865,14 +905,18 @@ export class PixiShell implements Shell, CampaignShell {
       lastProjection = projection;
       if (resultReady) {
         if (!result) {
-          for (const child of footer.removeChildren()) child.destroy({ children: true });
           const won = lastAttempt.outcome.status === 'won';
+          if (won) {
+            this.campaignFooter(footer, view, controls, profile, guided, profile.landscape ? undefined : projection);
+            freezeFooter(); frozenWin = true;
+          } else for (const child of footer.removeChildren()) child.destroy({ children: true });
           result = new BaubleCampaignResult(lastAttempt, controls.clearReward, reduced, this.textResolution,
             portraits[resultCatTake(lastAttempt)], equipped, freshWin
               ? this.sound.duringCurrentPlayback(() => this.sound.campaignAccent('landing-key', () => !footer.destroyed))
-              : undefined);
+              : undefined, preparedImpact, freshWin);
           fitResult();
-          result.mount(footer, reduced, won ? feedback?.takeWinRibbon() : undefined);
+          result.mount(won ? this.content.addChild(new Container({ label: 'campaign-result-host' })) : footer,
+            reduced, won ? feedback?.takeWinRibbon() : undefined);
           this.positionAchievementEntry(profile);
           const accessibility = this.app.renderer.accessibility;
           if (accessibility && !accessibility.isActive) {
@@ -892,6 +936,7 @@ export class PixiShell implements Shell, CampaignShell {
     if (feedback) this.content.addChild(feedback.hudFx);
     if (intro && !intro.root.destroyed) this.content.addChild(intro.root);
     this.content.addChild(footer);
+    if (christmas) this.content.addChild(christmas.root);
     this.reflowCampaign = next => {
       profile = next;
       if (profile.landscape) finishIntro();
@@ -899,6 +944,10 @@ export class PixiShell implements Shell, CampaignShell {
       boardPlane.scale.set(profile.boardScale);
       hud.layout(profile.landscape, !!lesson?.root.visible);
       lesson?.layout(profile.lesson, profile.landscape);
+      if (frozenWin) {
+        this.campaignFooter(footer, view, view.controls(), profile, guided, profile.landscape ? undefined : lastProjection);
+        freezeFooter();
+      }
       fitResult();
       this.playView?.refreshLayout();
     };
@@ -916,10 +965,11 @@ export class PixiShell implements Shell, CampaignShell {
     const controlsY = profile.landscape ? profile.lesson.y + 44 : BANDIT_CAMPAIGN_LAYOUT.controlsY + portraitOffset + (guided ? 22 : 0);
     const compact = profile.boardRect.width > (profile.landscape ? LANDSCAPE_CAMPAIGN.board.width : BANDIT_CAMPAIGN_LAYOUT.board.width);
     const noticeSize = compact ? 20 : 16;
-    const boughNotice = (message: string, y: number) => {
-      const text = this.label(message.replace(/\bCross Key\b/g, 'Cross'), y, BANDIT_INK, noticeSize, sidebar);
+    const boughNotice = (message: string, y: number, values?: Record<string, string>) => {
+      const source = message.replace(/\bCross Key\b/g, 'Cross');
+      const text = this.label(source, y, BANDIT_INK, noticeSize, sidebar, values);
       text.label = 'campaign-status-notice';
-      text.style.fontFamily = BANDIT_FONT;
+      text.style.fontFamily = gameLocale.fonts();
       text.style.fill = BANDIT_INK;
       return text;
     };
@@ -930,6 +980,7 @@ export class PixiShell implements Shell, CampaignShell {
         text.style.wordWrapWidth = notice.width;
       }
       if (projection) text.style.wordWrapWidth = campaignUiX(projection, 366, statusY) - campaignUiX(projection, 24, statusY);
+      if (gameLocale.language !== 'en') fitText(text, text.style.wordWrapWidth, 36);
     };
     const action = (label: string, x: number, width: number, run: () => void, secondary = false) => {
       const height = compact ? Math.min(76, profile.screen.height - controlsY - 5) : 48;
@@ -945,27 +996,30 @@ export class PixiShell implements Shell, CampaignShell {
       if (typeof message === 'object') {
         const { shortfall, item } = message;
         const name = item === 'Cross Key' ? 'Cross' : item;
-        const cue = boughNotice(`${coinAmount(shortfall)} more needed for ${name}.`, cueY);
+        const localizedItem = gameLocale.text(name);
+        const cue = boughNotice('{count} more needed for {item}.', cueY, { count: gameLocale.number(shortfall), item: localizedItem });
         cue.anchor.y = .5;
         cue.style.wordWrap = false;
-        cue.x = cueX + 10;
+        cue.x = cueX + (gameLocale.rtl ? -10 : 10);
         if (profile.landscape && cue.width > notice.width - 26) {
           cue.style.wordWrap = true;
           cue.style.wordWrapWidth = notice.width - 26;
         }
+        fitText(cue, profile.landscape ? notice.width - 26 : 340, 32);
         const coin = footer.addChild(walletCoin());
-        coin.position.set(cue.x - cue.width / 2 - 12, cue.y);
-        describeAmount(cue, `Short by ${spokenCoins(shortfall)} for ${name}.`);
+        coin.position.set(cue.x + (gameLocale.rtl ? 1 : -1) * (cue.width / 2 + 12), cue.y);
+        describeAmount(cue, gameLocale.text('Short by {amount} for {item}.', { amount: spokenCoins(shortfall), item: localizedItem }));
       } else if (message) {
         const cue = boughNotice(message, cueY);
         cue.x = cueX;
         cue.anchor.y = .5;
         cue.style.wordWrap = false;
-        cue.style.lineHeight = noticeSize;
+        cue.style.lineHeight = noticeSize * (gameLocale.rtl || gameLocale.language === 'hi' ? 1.25 : 1);
         if (profile.landscape) {
           cue.style.wordWrap = true;
           cue.style.wordWrapWidth = notice.width;
-        } else if (cue.width > 366) cue.scale.set(366 / cue.width);
+        }
+        fitText(cue, profile.landscape ? notice.width : 366, 34);
       }
       const meter = campaignCoinMeter(sidebar, controls.coinBalance, this.textResolution, profile.walletX, profile.walletY);
       meter.visible = this.content.interactiveChildren !== false;
@@ -993,39 +1047,109 @@ export class PixiShell implements Shell, CampaignShell {
     if (hasNew) button.addChild(wardrobeNewBadge(289, 12));
   }
 
+  private campaignLanguageButton(panel: Container, bounds: LayoutRect, redraw: () => void): void {
+    const button = this.button('Language', bounds.y, () => {
+      void Promise.all([preloadLocaleFont('hi'), preloadLocaleFont('ar')]).then(() => {
+        if (button.destroyed || this.destroyed) return;
+        const achievements = this.campaignAchievementView;
+        this.campaignLanguagePicker(() => {
+          const current = this.campaignAchievementView ?? achievements;
+          redraw();
+          // CampaignBoot still owns the original callbacks and toast clock.
+          if (current) this.campaignAchievements(current.kind === 'button' && current.toast
+            ? { ...current, toast: { ...current.toast, sound: false } } : current);
+          this.app.render();
+        });
+      });
+    }, bounds, panel, undefined, false, true);
+  }
+
+  private campaignLanguagePicker(back: () => void): void {
+    const panel = this.openBoughRoute(392);
+    this.languagePickerActive = true;
+    panel.label = 'campaign-language-picker';
+    this.boughTitle(panel, 'Language', 19, 34);
+    const choices: [LanguagePreference, string][] = [['automatic', 'Automatic'], ...Object.entries(LANGUAGES) as [Language, string][]];
+    for (const [index, [choice, name]] of choices.entries()) {
+      const selected = gameLocale.preference === choice;
+      const cell = index - 1;
+      const bounds = index === 0 ? { x: 35, y: 69, width: 320, height: 54 }
+        : { x: 35 + (cell % 2) * 165, y: 131 + Math.floor(cell / 2) * 62, width: 155, height: 54 };
+      const choiceButton = this.button(name, bounds.y, () => {
+        gameLocale.select(choice);
+        back();
+      }, bounds, panel, undefined, false, !selected);
+      const caption = choiceButton.getChildByLabel('control-caption') as Text;
+      caption.style.fontSize = 21;
+      caption.style.fontFamily = choice === 'hi' ? [HINDI_FONT, ...gameLocale.fonts()] : choice === 'ar'
+        ? [ARABIC_FONT, ...gameLocale.fonts()] : gameLocale.fonts();
+      const gap = 7;
+      let start = 10, end = bounds.width - 10;
+      if (choice !== 'automatic') {
+        caption.text = name;
+        const flag = choiceButton.addChild(languageFlag(choice));
+        const left = !gameLocale.rtl;
+        flag.position.set(left ? 10 : bounds.width - 36, (bounds.height - 17) / 2);
+        if (left) start = flag.x + flag.width + gap;
+        else end = flag.x - gap;
+      }
+      if (selected) {
+        const x = gameLocale.rtl ? 10 : bounds.width - 18;
+        const check = choiceButton.addChild(new Graphics({ label: 'language-selected', eventMode: 'none' })
+          .moveTo(x - 3, 27).lineTo(x + 2, 32).lineTo(x + 9, 21).stroke({ color: BANDIT_CREAM, width: 2.8, cap: 'round', join: 'round' }));
+        const checkBounds = check.getLocalBounds();
+        if (gameLocale.rtl) start = checkBounds.maxX + gap;
+        else end = checkBounds.minX - gap;
+        choiceButton.accessibleTitle = `${name}, ${gameLocale.text('Selected')}`;
+      } else choiceButton.accessibleTitle = choice === 'automatic' ? gameLocale.text(name) : name;
+      caption.x = (start + end) / 2;
+      fitText(caption, end - start, bounds.height - 8);
+    }
+    this.button('Back', 321, back, undefined, panel, undefined, false, true);
+    this.layout();
+    const accessibility = this.app.renderer.accessibility;
+    if (accessibility && !accessibility.isActive) {
+      accessibility.setAccessibilityEnabled(true);
+      panel.once('destroyed', () => accessibility.setAccessibilityEnabled(false));
+    }
+    this.styleCampaignTapHighlight();
+    this.app.render();
+  }
+
   campaignPause(resume: () => void, retry: () => void, menu?: () => void,
     wardrobe?: { open: () => void; hasNew: boolean }): void {
-    const wardrobeEntry = CAT_WARDROBE_ENABLED ? wardrobe : undefined;
     const top = 88, step = 69;
-    const next = top + (menu ? 3 : 2) * step;
-    const achievementY = next + (wardrobeEntry ? step : 0);
-    const panel = this.openBoughRoute(achievementY + 72);
-    this.boughTitle(panel, 'Paused', 24, 42);
+    const languageY = top + 2 * step;
+    const panel = this.openBoughRoute(languageY + 72);
+    this.campaignPauseActive = true;
+    this.boughTitle(panel, 'Paused', 28, 35);
     this.button('Resume', top, resume, undefined, panel);
     this.button('Retry attempt', top + step, retry, undefined, panel, undefined, false, true);
-    if (menu) this.button('Back to menu', top + 2 * step, menu, undefined, panel, undefined, false, true);
-    if (wardrobeEntry) this.wardrobeRouteButton(next, wardrobeEntry.open, wardrobeEntry.hasNew, panel);
-    this.achievementMenuActionY = achievementY;
+    this.campaignLanguageButton(panel, { x: 35, y: languageY, width: 320, height: 54 },
+      () => this.campaignPause(resume, retry, menu, wardrobe));
     this.layout();
+    this.app.render();
   }
 
   campaignMenu(progress: CampaignProgress, resume: () => void, wardrobe?: () => void): void {
     this.sound.useCampaign();
     const wardrobeEntry = CAT_WARDROBE_ENABLED && wardrobe;
     const panel = this.openBoughRoute(wardrobeEntry ? 405 : 336, false);
-    this.boughWordmark(panel, 23, 52, 'campaign-route-title');
+    this.boughWordmark(panel, 16, 52, 'campaign-route-title');
     const wallet = this.label('', 146, 0x76552d, 25, panel);
     wallet.style.fill = 0x76552d;
     wallet.label = 'campaign-menu-wallet';
-    wallet.x += 11;
+    wallet.x = 115;
     const mark = panel.addChild(walletCoin());
     mark.scale.set(1.25);
     this.refreshAchievementWallet = coins => {
-      wallet.text = coinAmount(coins);
-      mark.position.set(wallet.x - wallet.width / 2 - 15, wallet.y + wallet.height / 2);
-      describeAmount(wallet, `Wallet balance, ${spokenCoins(coins)}`);
+      wallet.text = gameLocale.number(coins);
+      mark.position.set(wallet.x + (gameLocale.rtl ? 1 : -1) * (wallet.width / 2 + 15), wallet.y + wallet.height / 2);
+      describeAmount(wallet, gameLocale.text('Wallet balance, {amount}', { amount: spokenCoins(coins) }));
     };
     this.refreshAchievementWallet(progress.coinBalance);
+    this.campaignLanguageButton(panel, { x: 205, y: 138, width: 150, height: 52 },
+      () => this.campaignMenu(progress, resume, wardrobe));
     this.button(progress.nextLevel === null ? 'Campaign Results' : 'Continue', 195, resume, undefined, panel);
     if (wardrobeEntry) this.wardrobeRouteButton(264, wardrobeEntry, progress.wardrobe.unseen.length > 0, panel);
     this.achievementMenuActionY = wardrobeEntry ? 333 : 264;
@@ -1051,7 +1175,7 @@ export class PixiShell implements Shell, CampaignShell {
     const plate = panel.addChild(new Graphics({ label: 'dialog-fill', eventMode: 'none' }));
     boughShellPanel(plate, { x: 14, y: 0, width: 362, height: CAMPAIGN_FINALE_PANEL_HEIGHT });
     this.boughTitle(panel, 'Campaign complete!', 22, 34);
-    const count = this.label(String(LAST_CAMPAIGN_LEVEL), 69, BANDIT_INK, 68, panel);
+    const count = this.label(gameLocale.digits(LAST_CAMPAIGN_LEVEL), 69, BANDIT_INK, 68, panel);
     count.label = 'campaign-finale-level-count';
     count.style.fontWeight = '700';
     count.style.lineHeight = 68;
@@ -1083,6 +1207,8 @@ export class PixiShell implements Shell, CampaignShell {
   }
 
   campaignAchievements(view: CampaignAchievementView): void {
+    this.campaignAchievementView = view;
+    if (this.languagePickerActive || this.campaignPauseActive) return;
     if (view.kind === 'book') {
       this.refreshAchievementWallet?.(view.balance);
       if (this.achievementBook) {
@@ -1093,7 +1219,8 @@ export class PixiShell implements Shell, CampaignShell {
     this.clearCampaignOverlay();
     const modal = view.kind !== 'button';
     const ui: BaubleAchievements = new BaubleAchievements(view, () => this.textResolution, this.achievementMenuActionY, this.reducedMotion,
-      () => this.sound.campaignAccent('landing-key', () => !ui.root.destroyed));
+      () => this.sound.campaignAccent('landing-key', () => !ui.root.destroyed),
+      this.art && (view.kind === 'book' || view.toast) ? baubleGoalTexture(this.art, 'stars') : undefined);
     if (modal) this.achievementBook = ui;
     if (view.kind === 'button' && view.toast?.sound) this.sound.campaignCue('objective', () => !ui.root.destroyed);
     this.mountCampaignOverlay(ui.root, modal, view.kind === 'book' || view.toast ? ms => ui.update(ms) : undefined);

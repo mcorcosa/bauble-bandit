@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { CampaignBoardControls, CampaignBoardView } from '../src/application/CampaignBoot';
 import { boosterTrayCenter, campaignBoosterTray } from '../src/presentation/BaubleBoosterTray';
 import { BANDIT_TEAL, LANDSCAPE_CAMPAIGN, PORTRAIT_BOOSTER_TRAY } from '../src/presentation/BaubleBanditLayout';
+import { gameLocale } from '../src/localization/GameLocale';
+import { coinAmount, spokenCoins } from '../src/presentation/BaubleCurrency';
 
 beforeEach(() => {
   vi.spyOn(CanvasTextMetrics, 'measureText').mockImplementation((text, style) => ({
@@ -21,6 +23,23 @@ function tray(balance: number, stock = 0, level = 8) {
   campaignBoosterTray(root, view, controls, undefined, 1);
   return { root, button: root.getChildByLabel('control:Cross')!, selectBooster };
 }
+
+test.each(['es', 'fr', 'pt', 'hi', 'ar'] as const)('the %s tray retains IDs and prices while translating the displayed actions', language => {
+  const preference = gameLocale.preference;
+  gameLocale.select(language);
+  try {
+    const { root, button, selectBooster } = tray(300);
+    expect((button.getChildByLabel('booster-name') as Text).text).toBe(gameLocale.text('Cross'));
+    expect((button.getChildByLabel('booster-price') as Text).text).toBe(gameLocale.number(300));
+    expect(button.accessibleHint).toBe(gameLocale.text('Buy {name} for {amount}. Place one on a random bauble.', {
+      name: gameLocale.text('Cross'), amount: spokenCoins(300),
+    }));
+    expect(coinAmount(123456)).toBe(gameLocale.number(123456));
+    button.emit('pointertap', {} as never);
+    expect(selectBooster).toHaveBeenCalledWith('crossburst');
+    root.destroy({ children: true });
+  } finally { gameLocale.select(preference); }
+});
 
 test.each([299, 300])('the 300 price stays crisp and changes at exact affordability, balance %s', balance => {
   const { root, button, selectBooster } = tray(balance);
@@ -61,6 +80,7 @@ test('Bell, Cross and Lantern share ordered physical controls and arrival origin
     .toEqual(names.map(name => 'control:' + name));
   buttons.forEach((button, index) => {
     expect(button.x).toBe(boosterTrayCenter(kinds[index]).x);
+    expect(boosterTrayCenter(kinds[index]).y).toBe(PORTRAIT_BOOSTER_TRAY.y + 15);
     if (index) {
       expect(button.x).toBeGreaterThan(buttons[index - 1].x);
       expect(button.x - buttons[index - 1].x).toBeCloseTo(PORTRAIT_BOOSTER_TRAY.width / 3);
@@ -84,6 +104,11 @@ test.each([false, true])('readable tray text and badge remain inside independent
     const price = button.getChildByLabel('booster-price') as Text;
     expect(Number(name.style.fontSize)).toBeGreaterThanOrEqual(18);
     expect(Number(price.style.fontSize)).toBeGreaterThanOrEqual(18);
+    const badge = button.getChildByLabel('booster-buy-badge') as Graphics;
+    // Even the font's full nominal height must clear the capsule, rather than
+    // relying on cream glyph holes to hide an overlap in the actual raster ink.
+    expect(badge.getLocalBounds().y - (name.y + Number(name.style.fontSize) / 2)).toBeGreaterThan(0);
+    expect(badge.getLocalBounds().x + badge.getLocalBounds().width / 2).toBeCloseTo(0);
     expect(hit.height * screenScale).toBeGreaterThanOrEqual(44);
     expect(hit.width * screenScale).toBeGreaterThanOrEqual(44);
     expect(hit.contains(0, bounds.height / 2 - (landscape ? 12 : 9) + 13)).toBe(true);

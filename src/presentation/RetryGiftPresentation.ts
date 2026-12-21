@@ -1,7 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { OpeningRetryGift } from '../application/CampaignRetryGift';
-import { CAMPAIGN_BOOSTERS } from '../domain/boosters';
-import { BANDIT_FONT } from './BaubleBanditHud';
+import { gameLocale } from '../localization/GameLocale';
+import { fitText } from './LocaleText';
 import { BANDIT_INK, type CampaignLayout } from './BaubleBanditLayout';
 import type { BoardProjection } from './BaubleBoardPerspective';
 import { comet, contactSparks, CROSS_LIGHT, RUBY_LIGHT, SPARK_GOLD } from './BoosterSparkArt';
@@ -14,7 +14,7 @@ const DURATION = 1430;
 const unit = (value: number) => Math.max(0, Math.min(1, value));
 
 export function retryGiftCaption(gift: OpeningRetryGift): string {
-  return 'Free ' + (gift.kind === 'crossburst' ? 'Cross' : CAMPAIGN_BOOSTERS[gift.kind].name);
+  return gameLocale.text(gift.kind === 'bomb' ? 'Free Blast Bell' : gift.kind === 'crossburst' ? 'Free Cross' : 'Free Swirl Lantern');
 }
 
 /** A temporary, input-transparent reminder of the gift already committed to the board. */
@@ -38,10 +38,11 @@ export class RetryGiftPresentation {
       .roundRect(-99, -10, 198, 20, 10).fill(0xfff6df).stroke({ color: 0xc99747, width: 1.3 })
       .roundRect(-97, -8, 194, 16, 8).stroke({ color: 0xfffdf5, width: 1 }));
     const caption = this.chip.addChild(new Text({ label: 'campaign-retry-gift-caption', text, anchor: .5,
-      style: { fontFamily: BANDIT_FONT, fontSize: 18, fontWeight: '600', fill: BANDIT_INK } }));
+      style: { fontFamily: gameLocale.fonts(), fontSize: 18, fontWeight: '600', fill: BANDIT_INK } }));
+    if (typeof window !== 'undefined') fitText(caption, 184, 20);
     caption.accessible = true;
     caption.accessibleType = 'section';
-    caption.accessibleHint = text + ', already placed on the board';
+    caption.accessibleHint = gameLocale.text('{gift}, already placed on the board', { gift: text });
     caption.accessiblePointerEvents = 'none';
     this.root.visible = false;
     // Keep the light stencil out of the color batch on ANGLE.

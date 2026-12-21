@@ -2,7 +2,7 @@ import './pixi-filter-context';
 import { readFileSync } from 'node:fs';
 import { Application, Container, DOMAdapter, Sprite, Text, Texture, TextureSource, type FederatedPointerEvent } from 'pixi.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { BRAND_IMAGES, loadBrandArt } from '../src/presentation/BrandArt';
+import { BRAND_IMAGE, loadBrandArt } from '../src/presentation/BrandArt';
 import { PlaySession } from '../src/application/PlaySession';
 import { PolarArt, type PolarManifest } from '../src/presentation/PolarArt';
 import { PixiShell } from '../src/presentation/PixiShell';
@@ -12,7 +12,7 @@ const all=(parent:Container):Container[]=>parent.children.flatMap(c=>[c,...all(c
 beforeEach(() => { vi.spyOn(DOMAdapter.get(), 'createCanvas').mockReturnValue({ getContext: () => null } as unknown as HTMLCanvasElement); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-it('loads both approved WebP logos with alpha and matching source dimensions',async()=>{
+it('shares one transparent Cat Emblem across both logo slots at its natural aspect ratio',async()=>{
   const urls:string[]=[];
   const brand=await loadBrandArt(async url=>{
     urls.push(url);
@@ -21,18 +21,16 @@ it('loads both approved WebP logos with alpha and matching source dimensions',as
     expect(webp[20] & 0x10).toBe(0x10);
     return new Texture({source:new TextureSource({width:1+webp.readUIntLE(24,3),height:1+webp.readUIntLE(27,3)})});
   });
-  expect(urls).toHaveLength(2);
-  for(const variant of ['square','horizontal'] as const){
-    const texture=brand.textures[variant];expect(texture.width).toBe(BRAND_IMAGES[variant].frame.width);
-    expect(texture.height).toBe(BRAND_IMAGES[variant].frame.height);
-  }
+  expect(urls).toHaveLength(1);
+  expect(urls[0]).toMatch(/bye-bye-baubles\.webp$/);
+  expect(brand.textures.horizontal).toBe(brand.textures.square);
   const logo=brand.logo('horizontal',195,35,260,42),bounds=logo.getBounds();
-  expect(logo.accessibleHint).toBe('X-Mas Bandit');
+  expect(logo.accessibleHint).toBe('Bye Bye Baubles');
   expect(logo.accessible).toBe(true);
   expect(logo.accessiblePointerEvents).toBe('none');
   expect(bounds.minX).toBeGreaterThan(53);expect(bounds.maxX).toBeLessThan(329);
   expect(bounds.minY).toBeGreaterThanOrEqual(14);expect(bounds.maxY).toBeLessThanOrEqual(56);
-  expect(logo.width/logo.height).toBeCloseTo(BRAND_IMAGES.horizontal.frame.width / BRAND_IMAGES.horizontal.frame.height);
+  expect(logo.width/logo.height).toBeCloseTo(BRAND_IMAGE.width / BRAND_IMAGE.height);
   const source=logo.texture.source;logo.destroy();brand.destroy();
   expect(brand.textures.horizontal.destroyed).toBe(true);expect(source.destroyed).toBe(false);
 });

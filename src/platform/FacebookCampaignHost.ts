@@ -2,6 +2,7 @@ import { CampaignSaveError } from '../application/CampaignProgress';
 
 /** SDK 8 campaign surface. Legacy ads, social and analytics are outside this adapter. */
 export interface FacebookCampaignSDK {
+  getLocale?(): string;
   initializeAsync(): Promise<void>;
   startGameAsync(): Promise<void>;
   setLoadingProgress(percent: number): void;

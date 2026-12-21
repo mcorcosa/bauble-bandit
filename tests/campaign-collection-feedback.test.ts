@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture, TextureSource } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { CampaignPlayback } from '../src/application/CampaignPlayback';
 import { attemptCampaignShift, createCampaignAttempt, type CampaignAttempt, type Piece, type ResolutionEvent, type Shift } from '../src/domain';
@@ -8,7 +8,7 @@ import { SHELL_SPARK_MS } from '../src/presentation/baubleBreakTiming';
 
 const opening: Shift = { axis: 'row', index: 2, offset: 1 };
 
-function fixture(reduced: boolean, attempt = createCampaignAttempt(1, LEGACY_CAMPAIGN_REVISION)) {
+function fixture(reduced: boolean, attempt = createCampaignAttempt(1, LEGACY_CAMPAIGN_REVISION), christmas = false) {
   const playback = new CampaignPlayback(attempt, () => true, () => {}, reduced);
   const scene = new Container();
   const board = scene.addChild(new Container());
@@ -16,7 +16,7 @@ function fixture(reduced: boolean, attempt = createCampaignAttempt(1, LEGACY_CAM
     icon: scene.addChild(goal.color ? new Sprite(Texture.WHITE) : new Container()),
     count: scene.addChild(new Container()), check: scene.addChild(new Graphics()),
   }));
-  const feedback = new CollectionFeedback(slots, reduced);
+  const feedback = new CollectionFeedback(slots, reduced, christmas);
   scene.addChild(feedback.hudFx);
   playback.observePresentation(feedback);
   return { attempt, playback, feedback, board, slots };
@@ -314,6 +314,28 @@ describe('baked campaign collection presentation', () => {
     expect(active('collection-pickup-contact')).toHaveLength(0);
   });
 
+  it('borrows the star objective texture for the flight without changing the pickup size or owning the atlas', () => {
+    const texture = new Texture({ source: new TextureSource({ width: 66, height: 66 }) });
+    const scene = new Container();
+    const icon = scene.addChild(new Sprite({ texture, label: 'campaign-star-badge' }));
+    const feedback = new CollectionFeedback([{ icon, count: scene.addChild(new Container()), check: new Graphics() }], false);
+    scene.addChild(feedback.hudFx);
+    const attempt = createCampaignAttempt(35);
+    const { board, event } = clearWave('satin-star', ['cyan']);
+    feedback.start(attempt, settled(attempt, [1]));
+    feedback.clear(board, event);
+    feedback.advance(SHELL_SPARK_MS + 220);
+    feedback.draw(scene);
+    const pickup = feedback.hudFx.children.find(node => node.visible && node.label === 'collection-particle')!;
+    const star = pickup.getChildByLabel('collection-pickup-star') as Sprite;
+    expect(star.texture).toBe(icon.texture);
+    expect(star.width).toBeGreaterThan(39);
+    expect(star.width).toBeLessThanOrEqual(47);
+    scene.destroy({ children: true });
+    expect(texture.destroyed).toBe(false);
+    texture.destroy(true);
+  });
+
   it.each([false, true])('starts a fresh win only after the final ordinary star delivery (reduced motion %s)', reduced => {
     const opening = createCampaignAttempt(1);
     const attempt: CampaignAttempt = { ...opening, goals: [{ kind: 'stars', target: 1, collected: 0 }] };
@@ -383,4 +405,24 @@ describe('baked campaign collection presentation', () => {
     expect(feedback.view(playback.state)).toBe(won.state);
     expect(playback.begin(1, 2, 2)).toBe(false);
   });
+});
+
+it.each([false, true])('uses the final winning clear as the Christmas origin and settles once (reduced = %s)', reduced => {
+  const { attempt, playback, feedback, board } = fixture(reduced, createCampaignAttempt(1, LEGACY_CAMPAIGN_REVISION), true);
+  const move = attemptCampaignShift(attempt, opening);
+  if (!move.accepted) throw new Error('Expected winning swipe');
+  playback.replay(move, opening);
+  let first = undefined as typeof feedback.christmasClear;
+  let age = 0;
+  while (playback.replaying && age < 4000) {
+    playback.update(5); age += 5; feedback.draw(board);
+    if (!first && feedback.christmasClear) first = feedback.christmasClear;
+  }
+  expect(first?.points).toHaveLength(3);
+  expect(new Set(first?.points.map(p => p.x + ':' + p.y)).size).toBe(3);
+  expect(feedback.christmasAge).toBeGreaterThanOrEqual(reduced ? 180 : 1240);
+  expect(feedback.waitingForWin).toBe(false);
+  expect(feedback.takeWinRibbon()).toBeUndefined();
+  expect(playback.state).toBe(move.state);
+  expect(playback.replaying).toBe(false);
 });

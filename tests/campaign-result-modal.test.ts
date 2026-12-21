@@ -1,5 +1,5 @@
 import './pixi-filter-context';
-import { Assets, Container, EventBoundary, FederatedPointerEvent, Rectangle, Sprite, Text, Texture } from 'pixi.js';
+import { Assets, Container, EventBoundary, FederatedPointerEvent, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { expect, test, vi } from 'vitest';
 
 vi.mock('../src/application/campaignFeatures', () => ({ CAT_WARDROBE_ENABLED: true }));
@@ -10,6 +10,10 @@ import { LAST_CAMPAIGN_LEVEL } from '../src/domain/campaignLevels';
 import { BaubleCampaignResult, RewardCoinSparks } from '../src/presentation/BaubleCampaignResult';
 import { BaubleCampaignResultCat, loadCampaignResultPortraits, resultCatTake, RESULT_CAT_DURATION } from '../src/presentation/BaubleCampaignResultCat';
 import { LOGICAL_SCREEN, type LayoutRect } from '../src/presentation/layout';
+import { gameLocale } from '../src/localization/GameLocale';
+import { CampaignWinRibbon } from '../src/presentation/CampaignWinRibbon';
+import { retryGiftCaption } from '../src/presentation/RetryGiftPresentation';
+import { styleChristmasWinAction } from '../src/presentation/ChristmasResultCard';
 
 const controls: CampaignBoardControls = {
   busy: false, unlocked: false, coinBalance: 0, stock: { bomb: 0, crossburst: 0, 'color-sweep': 0 },
@@ -30,6 +34,41 @@ function makeButton(label: string, run: () => void, bounds: LayoutRect, parent: 
   return control.on('pointertap', run);
 }
 const tap = new FederatedPointerEvent(new EventBoundary());
+
+test.each(['es', 'fr', 'pt', 'hi', 'ar'] as const)('localizes a genuine result receipt and failure routes in %s', language => {
+  const previous = gameLocale.preference;
+  gameLocale.select(language);
+  const attempt = { ...createCampaignAttempt(11), score: 27_041, movesRemaining: 0, outcome: { status: 'won' as const } };
+  const won = new BaubleCampaignResult(attempt, { coins: 74, fresh: true }, true, 1);
+  const loss = new BaubleCampaignResult({ ...attempt, outcome: { status: 'retry', reason: 'no-legal-shifts' } }, undefined, true, 1);
+  const ribbon = new CampaignWinRibbon(false, 1);
+  try {
+    expect((won.root.getChildByLabel('campaign-result-award', true) as Text).text).toBe('+' + gameLocale.number(74));
+    const details = won.root.getChildByLabel('campaign-result-stats', true)!;
+    const rows = details.children.filter((child): child is Text => child instanceof Text);
+    expect(rows.map(row => row.text)).toEqual([
+      gameLocale.text('Level win'), gameLocale.number(20), gameLocale.text('Final score'), gameLocale.number(54),
+      gameLocale.text('Moves left'), gameLocale.number(0),
+    ]);
+    expect(rows[0].text).not.toBe('Level win');
+    expect(rows[0].anchor.x).toBe(language === 'ar' ? 1 : 0);
+    expect(rows[1].anchor.x).toBe(language === 'ar' ? 0 : 1);
+    expect((rows[0].style.fontFamily as string[])[0]).toBe(gameLocale.fonts()[0]);
+    const view = viewFor(attempt);
+    won.setActions(controls, view, makeButton);
+    const next = won.root.getChildByLabel('Next Level', true)!;
+    expect(next.accessibleTitle).toBe(gameLocale.text('Next Level'));
+    next.emit('pointertap', tap);
+    expect(view.advance).toHaveBeenCalledOnce();
+    expect((loss.root.getChildByLabel('campaign-result-loss-reason', true) as Text).text).toBe(gameLocale.text('No matches available'));
+    expect((ribbon.getChildByLabel('campaign-win-headline') as Text).text).toBe(gameLocale.text('Level Clear!'));
+    expect(retryGiftCaption({ kind: 'color-sweep', id: 'p23' })).toBe(gameLocale.text('Free Swirl Lantern'));
+    expect(gameLocale.text('Free Swirl Lantern')).not.toBe('Free Swirl Lantern');
+  } finally {
+    won.root.destroy({ children: true }); loss.root.destroy({ children: true }); ribbon.destroy();
+    gameLocale.select(previous);
+  }
+});
 
 test.each([
   [1, false, 'Next Level'], [5, true, 'Continue to Level 6'], [10, true, 'Next Level'], [11, true, 'Next Level'],
@@ -180,7 +219,7 @@ test.each(['tee-hee-nod', 'tee-hee-tilt'] as const)('%s moves its dressed head t
 test.each([true, false])('lists the 74-coin payout in order for a win with fresh receipt %s', fresh => {
   const attempt = { ...createCampaignAttempt(11), score: 27_041, movesRemaining: 0, outcome: { status: 'won' as const } };
   const result = new BaubleCampaignResult(attempt, { coins: 74, fresh }, false, 1);
-  result.update(700, false);
+  result.update(1430, false);
   const details = result.root.getChildByLabel('campaign-result-stats', true)!;
   const rows = details.children.filter(child => child instanceof Text);
   expect(rows.map(text => text.text)).toEqual(['Level win', '20', 'Final score', '54', 'Moves left', '0']);
@@ -230,17 +269,22 @@ test('first-clear sparks follow the flying coins and settle without affecting th
   const attempt = { ...createCampaignAttempt(1), score: 300, movesRemaining: 3, outcome: { status: 'won' as const } };
   const onAward = vi.fn();
   const animated = new BaubleCampaignResult(attempt, { coins: 26, fresh: true }, false, 1, undefined, undefined, onAward);
-  animated.update(140, false);
+  animated.update(410, false);
   const sparks = animated.root.getChildByLabel('reward-coin-sparks', true)!;
   expect(sparks.children.some(coin => coin.visible)).toBe(true);
-  animated.update(350, false);
+  animated.update(500, false);
   expect(onAward).not.toHaveBeenCalled();
   animated.update(20, false);
   expect(onAward).toHaveBeenCalledOnce();
-  expect(sparks.children.filter(coin => coin.visible)).toHaveLength(5);
+  expect(animated.root.getChildByLabel('campaign-christmas-reward-impact', true)?.visible).toBe(true);
   expect((animated.root.getChildByLabel('campaign-result-award', true) as Text).text).toBe('+26');
+  animated.update(500, false);
+  expect(animated.root.getChildByLabel('campaign-christmas-reward-impact', true)?.visible).toBe(false);
+  animated.update(1000, false);
+  expect(animated.root.getChildByLabel('campaign-christmas-reward-impact', true)?.visible).toBe(false);
   animated.update(16, true);
   expect(sparks.children.every(coin => !coin.visible)).toBe(true);
+  expect(animated.root.getChildByLabel('campaign-christmas-reward-impact', true)?.visible).toBe(false);
   for (const [fresh, reduced] of [[false, false], [true, true]]) {
     onAward.mockClear();
     const still = new BaubleCampaignResult(attempt, { coins: 26, fresh }, reduced, 1, undefined, undefined, onAward);
@@ -250,4 +294,48 @@ test('first-clear sparks follow the flying coins and settle without affecting th
     still.root.destroy({ children: true });
   }
   animated.root.destroy({ children: true });
+});
+
+test.each(['en','ar'] as const)('faces the result cat toward the actual reward in %s without flipping the registered layers individually', async language => {
+  const previous = gameLocale.preference;
+  gameLocale.select(language);
+  const level = createCampaignAttempt(1);
+  const win = new BaubleCampaignResult({ ...level, outcome: { status:'won' } }, { coins:27, fresh:true }, false, 1, Promise.resolve(Texture.WHITE));
+  const loss = new BaubleCampaignResult({ ...level, outcome: { status:'retry',reason:'out-of-moves' } }, undefined, true, 1, Promise.resolve(Texture.WHITE));
+  try {
+    await Promise.resolve();
+    for (const landscape of [false,true]) {
+      win.layout(landscape?907:390,landscape?510:844,landscape?907:390,landscape?510:844,landscape);
+      const cat=win.root.getChildByLabel('campaign-result-cat',true)!;
+      const face=cat.getChildByLabel('campaign-result-cat-portrait',true)!;
+      const medal=win.root.getChildByLabel('campaign-result-coin',true)!;
+      expect(Math.sign(cat.scale.x)).toBe(language==='ar'?1:-1);
+      expect(Math.sign(medal.x-cat.x)).toBe(language==='ar'?-1:1);
+      expect(face.parent!.children).toHaveLength(3);
+      expect(face.scale.x).toBeGreaterThan(0);
+    }
+    expect(loss.root.getChildByLabel('campaign-result-cat',true)!.scale.x).toBe(1);
+  } finally {win.root.destroy({children:true});loss.root.destroy({children:true});gameLocale.select(previous);}
+});
+
+test.each([false,true])('the champagne win action keeps its hit and route while painting press/focus states (RTL %s)', rtl => {
+  const bounds = { x: 31, y: 450, width: 328, height: 43 };
+  const control = new Container({ eventMode: 'static', hitArea: new Rectangle(0,0,bounds.width,bounds.height) });
+  const oldFace=control.addChild(new Graphics().roundRect(0,0,bounds.width,bounds.height,8).fill(0x17645f));
+  const caption=control.addChild(new Text({ text:'Next Level', style:{fill:0xfff3dc} }));
+  const oldFocus=control.addChild(new Graphics());
+  const advance=vi.fn(); control.on('pointertap',advance);
+  const hit=control.hitArea;
+  styleChristmasWinAction(control,bounds,rtl,caption);
+  const node=(name:string)=>control.getChildByLabel('campaign-win-action-'+name)!;
+  expect(control.hitArea).toBe(hit); expect(oldFace.renderable).toBe(false); expect(oldFocus.renderable).toBe(false);
+  expect(caption.style.fill).toBe(0x16483b);
+  expect(node('chevron').x).toBe(rtl?23:bounds.width-23);
+  expect(node('rest').visible).toBe(true);
+  control.emit('mouseover',tap); expect(node('hover').visible).toBe(true); expect(node('focus').visible).toBe(true);
+  const restY=caption.y; control.emit('pointerdown',tap); expect(node('down').visible).toBe(true); expect(caption.y).toBe(restY+2);
+  control.emit('pointerupoutside',tap); expect(node('rest').visible).toBe(true); expect(node('down').visible).toBe(false);
+  control.emit('pointertap',tap); expect(advance).toHaveBeenCalledOnce();
+  control.emit('pointerdown',tap); control.emit('pointercancel',tap); expect(node('rest').visible).toBe(true);
+  control.destroy({children:true});
 });

@@ -70,7 +70,7 @@ export const LANDSCAPE_CAMPAIGN = {
   wallet: { x: 172, y: 365 },
   achievements: { x: 37, y: 190 },
   notice: { x: 20, y: 460, width: 300, height: 44 },
-  art: { x: 114, logoY: 100, mascotY: 27, dismissedLogoY: 100, dismissedMascotY: 27 },
+  art: { x: 112, logoY: 101, mascotY: 27, dismissedLogoY: 101, dismissedMascotY: 27 },
 } as const;
 
 const landscapeBoardScale = LANDSCAPE_CAMPAIGN.board.width / BANDIT_CAMPAIGN_LAYOUT.board.width;

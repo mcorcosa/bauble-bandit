@@ -8,8 +8,8 @@ it.each(['web', 'facebook'])('stamps the public browser title in %s while preser
   const plugin = build.plugins!.find(item => item && 'name' in item && item.name === 'facebook-sdk-host') as unknown as { transformIndexHtml: (html: string) => string };
   const html = plugin.transformIndexHtml(readFileSync('index.html', 'utf8'));
   expect(html).toContain('<title>' + PUBLIC_TITLE + '</title>');
-  expect(PUBLIC_TITLE).toBe('X-Mas Bandit');
-  expect(html).toContain('aria-label="X-Mas Bandit game board"');
+  expect(PUBLIC_TITLE).toBe('Bye Bye Baubles');
+  expect(html).toContain('aria-label="Bye Bye Baubles game board"');
   expect(html).not.toContain('__PUBLIC_GAME_TITLE__');
   expect(html.includes('id="facebook-sdk"')).toBe(mode === 'facebook');
   expect(build.build!.outDir).toBe(mode === 'facebook' ? 'dist-facebook' : 'dist');
@@ -19,7 +19,7 @@ it.each(['dev-level-picker', 'cat-animations', 'booster-sandbox'])('stamps every
   const build = config({ mode: 'web', command: 'serve' });
   const plugin = build.plugins!.find(item => item && 'name' in item && item.name === 'facebook-sdk-host') as unknown as { transformIndexHtml: (html: string) => string };
   const html = plugin.transformIndexHtml(readFileSync(`scripts/${helper}.html`, 'utf8'));
-  expect(html).toContain('X-Mas Bandit');
+  expect(html).toContain('Bye Bye Baubles');
   expect(html).not.toContain('__PUBLIC_GAME_TITLE__');
   expect(html).not.toContain('Bauble Bandit');
 });

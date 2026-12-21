@@ -23,13 +23,14 @@ test('the painted stage loader requests only its two scene textures while the le
     const matte = classic.getChildByLabel('campaign-header-matte') as Sprite;
     expect(header.texture).toBe(sheet);
     expect(header.mask).toBe(matte);
-    // Both obsolete pills are cut out, with the logo region, cat, tree and
-    // footer panel still present in the original registered artwork.
+    // Both obsolete pills and the baked goal-strip shadow are cut out while
+    // the logo region, cat, ornament and tree retain the registered artwork.
     const opacity = (x: number, y: number) => (matte.texture.source.resource as Uint8Array)[(y * matte.texture.width + x) * 4];
     for (const x of [150, 320]) expect(opacity(x, 310)).toBe(0);
-    for (const [x, y] of [[150, 190], [507, 310], [834, 120], [150, 420]]) {
+    for (const [x, y] of [[150, 190], [507, 310], [485, 368], [834, 120]]) {
       expect(opacity(x, y)).toBe(255);
     }
+    for (const [x, y] of [[150, 420], [450, 495], [810, 510]]) expect(opacity(x, y)).toBe(0);
     expect(opacity(150, 257)).toBeGreaterThan(0);
     expect(opacity(150, 257)).toBeLessThan(255);
     (classic as CampaignEvergreen).setLandscape(true);

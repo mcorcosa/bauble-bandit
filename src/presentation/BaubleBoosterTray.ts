@@ -2,9 +2,10 @@ import { coinAmount, describeAmount, spokenCoins, walletCoin } from './BaubleCur
 import { Assets, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import type { CampaignBoardControls, CampaignBoardView } from '../application/CampaignBoot';
 import { CAMPAIGN_BOOSTERS, type BoosterKind } from '../domain/boosters';
+import { gameLocale } from '../localization/GameLocale';
 import { BAUBLE_ASSETS } from './BaubleBanditArt';
 import { BANDIT_INK, BANDIT_TEAL, LANDSCAPE_CAMPAIGN, PORTRAIT_BOOSTER_TRAY } from './BaubleBanditLayout';
-import { BANDIT_FONT } from './BaubleBanditHud';
+import { fitText } from './LocaleText';
 import type { LayoutRect } from './layout';
 import { campaignWardrobeEntry } from './WardrobeEntry';
 
@@ -13,7 +14,7 @@ const LANDSCAPE_TRAY_GAP = 7;
 export function boosterTrayCenter(kind: BoosterKind, { x, y, width }: LayoutRect = PORTRAIT_BOOSTER_TRAY, landscape = false) {
   const gap = landscape ? LANDSCAPE_TRAY_GAP : 0;
   const card = (width - 2 * gap) / 3;
-  return { x: x + card / 2 + ORDER.indexOf(kind) * (card + gap), y: y + (landscape ? 18 : 17) };
+  return { x: x + card / 2 + ORDER.indexOf(kind) * (card + gap), y: y + 15 };
 }
 const COLORS = { bomb: 'red', 'color-sweep': 'purple', crossburst: 'blue' };
 const EDGE = 0xcda879;
@@ -38,7 +39,7 @@ export async function loadTrayArt(): Promise<Art> {
 }
 
 function caption(parent: Container, value: string, x: number, y: number, size: number, color: number, resolution: number) {
-  const label = new Text({ text: value, resolution, style: { fontFamily: BANDIT_FONT, fontWeight: '600', fontSize: size, fill: color } });
+  const label = new Text({ text: value, resolution, style: { fontFamily: gameLocale.fonts(), fontWeight: '600', fontSize: size, fill: color } });
   label.anchor.set(.5);
   label.position.set(x, y);
   return parent.addChild(label);
@@ -70,8 +71,9 @@ function icon(parent: Container, kind: BoosterKind, art: Art | undefined, y: num
 export function campaignCoinMeter(parent: Container, balance: number, resolution: number, x = 195, y = 665): Container {
   const amount = coinAmount(balance);
   const meter = parent.addChild(new Container({ label: 'campaign-coin-meter', eventMode: 'none' }));
-  describeAmount(meter, `Wallet balance, ${spokenCoins(balance)}`);
+  describeAmount(meter, gameLocale.text('Wallet balance, {amount}', { amount: spokenCoins(balance) }));
   const label = caption(meter, amount, 32, 0, 22, 0x775021, resolution);
+  if (gameLocale.language !== 'en') fitText(label, 88, 24);
   label.anchor.x = 0;
   meter.position.set(x - (4 + label.x + label.width) / 2, y);
   const coin = meter.addChildAt(walletCoin(), 0);
@@ -101,8 +103,8 @@ export function campaignTopControls(parent: Container, pause: () => void, soundO
     .moveTo(unit, top + 7).lineTo(unit, top + height - 7).stroke({ color: EDGE, width: 1 }));
   if (wardrobe) pill.moveTo(2 * unit, top + 7).lineTo(2 * unit, top + height - 7).stroke({ color: EDGE, width: 1 });
   const centerY = landscape ? height / 2 : 27;
-  const menu = control(utilities, 'Pause', 'Pause game', unit / 2, centerY, unit, 54, enabled ? pause : undefined);
-  const sound = control(utilities, 'Sound', 'Sound', 1.5 * unit, centerY, unit, 54, enabled ? toggleSound : undefined);
+  const menu = control(utilities, 'Pause', gameLocale.text('Pause game'), unit / 2, centerY, unit, 54, enabled ? pause : undefined);
+  const sound = control(utilities, 'Sound', gameLocale.text('Sound'), 1.5 * unit, centerY, unit, 54, enabled ? toggleSound : undefined);
   if (wardrobe) campaignWardrobeEntry(utilities, 2.5 * unit, centerY, wardrobe.hasNew, enabled ? wardrobe.open : undefined);
   const glyphOffset = landscape ? 9.5 : 0;
   menu.addChild(new Graphics().roundRect(-6, -16 + glyphOffset, 4.5, 13, 1.6)
@@ -112,7 +114,7 @@ export function campaignTopControls(parent: Container, pause: () => void, soundO
   function drawSound() {
     const on = soundOn();
     sound.label = 'control:Sound ' + (on ? 'on' : 'off');
-    sound.accessibleHint = on ? 'Mute sound' : 'Enable sound';
+    sound.accessibleHint = gameLocale.text(on ? 'Mute sound' : 'Enable sound');
     speaker.clear().poly([-8,-10,-5,-10,0,-14,0,-1,-5,-5,-8,-5]).fill(BANDIT_TEAL);
     if (on) speaker.moveTo(3,-11).quadraticCurveTo(7,-7.5,3,-4).moveTo(6,-14).quadraticCurveTo(13,-7.5,6,-1);
     else speaker.moveTo(3,-10.5).lineTo(9,-4.5).moveTo(9,-10.5).lineTo(3,-4.5);
@@ -134,12 +136,14 @@ export function campaignBoosterTray(parent: Container, view: CampaignBoardView, 
   ORDER.forEach(kind => {
     const { level, cost } = CAMPAIGN_BOOSTERS[kind];
     const name = kind === 'crossburst' ? 'Cross' : CAMPAIGN_BOOSTERS[kind].name;
+    const localizedName = gameLocale.text(name);
     const count = controls.stock[kind];
     const locked = view.playback.state.level < level;
     const short = controls.coinBalance < cost;
-    const hint = locked ? `${name}. Locked.` : count
-      ? `Use ${name}, ${count} owned. Place one on a random bauble.`
-      : `Buy ${name} for ${spokenCoins(cost)}. ${short ? 'Insufficient funds. ' : ''}Place one on a random bauble.`;
+    const hint = locked ? gameLocale.text('{name}. Locked.', { name: localizedName }) : count
+      ? gameLocale.text('Use {name}, {count} owned. Place one on a random bauble.', { name: localizedName, count: gameLocale.digits(count) })
+      : gameLocale.text(short ? 'Buy {name} for {amount}. Insufficient funds. Place one on a random bauble.'
+        : 'Buy {name} for {amount}. Place one on a random bauble.', { name: localizedName, amount: spokenCoins(cost) });
     const center = boosterTrayCenter(kind, bounds, landscape);
     const card = (width - (landscape ? 2 * LANDSCAPE_TRAY_GAP : 0)) / 3;
     const button = control(parent, name, hint, center.x, y + height / 2, card, height,
@@ -148,42 +152,50 @@ export function campaignBoosterTray(parent: Container, view: CampaignBoardView, 
     // Include the raised badge's lower shadow in the effective finger target.
     button.hitArea = new Rectangle(-card / 2, -height / 2 - (landscape ? 7 : 0), card, height + (landscape ? 11 : 6));
     button.addChild(new Graphics({ label: 'booster-contact-shadow', eventMode: 'none' })
-      .ellipse(0, center.y-button.y+18, landscape ? 23 : 21, 4).fill({ color: 0x9c6c30, alpha: locked ? .12 : .2 }));
-    icon(button, kind, art, center.y - button.y, landscape ? 34 : 58, locked ? .6 : 1);
+      .ellipse(0, center.y-button.y+11, landscape ? 15 : 18, 1.8).fill({ color: 0x9c6c30, alpha: locked ? .08 : .12 }));
+    icon(button, kind, art, center.y - button.y, landscape ? 34 : 40, locked ? .6 : 1);
     const stateY = height / 2 - (landscape ? 12 : 9);
-    const nameLabel = caption(button, name, 0, stateY - 18, readable(landscape ? 19 : 18, 12), BANDIT_INK, resolution);
+    const nameLabel = caption(button, localizedName, 0, stateY - 23, readable(landscape ? 19 : 18, 12), BANDIT_INK, resolution);
     nameLabel.label = 'booster-name';
+    if (gameLocale.language !== 'en') fitText(nameLabel, card - 6, 21);
     nameLabel.style.trim = true;
     if (locked) {
       button.accessible = true;
       button.accessibleType = 'section';
       button.accessiblePointerEvents = 'none';
-      const label = caption(button, `Level ${level}`, 7, stateY, readable(landscape ? 18 : 16, 12), 0x81633d, resolution);
+      const label = caption(button, gameLocale.text('Level {level}', { level: gameLocale.digits(level) }), gameLocale.rtl ? -7 : 7, stateY, readable(landscape ? 18 : 16, 12), 0x81633d, resolution);
       const lock = button.addChild(new Graphics({ label: 'booster-padlock', eventMode: 'none' })
         .roundRect(-3.3, -7, 6.6, 9, 3.3).stroke({ color: 0x81633d, width: 1.5 })
         .roundRect(-5.4, -1, 10.8, 8, 1.5).fill(0x81633d));
       const lockScale = readable(16, 12) / 16;
       lock.scale.set(lockScale);
-      lock.position.set(label.x - label.width / 2 - 9 * lockScale, stateY);
+      if (gameLocale.language !== 'en') fitText(label, card - 26, 20);
+      lock.position.set(label.x + (gameLocale.rtl ? 1 : -1) * (label.width / 2 + 9 * lockScale), stateY);
       label.style.trim = true;
     } else if (count) {
-      const stock = caption(button, `×${count} owned`, 0, stateY, readable(landscape ? 18 : 16, 12), 0xffffff, resolution);
+      const stock = caption(button, gameLocale.text('×{count} owned', { count: gameLocale.digits(count) }), 0, stateY, readable(landscape ? 18 : 16, 12), 0xffffff, resolution);
       stock.label = 'booster-stock';
+      if (gameLocale.language !== 'en') fitText(stock, card - 21, 19);
       const width = Math.max(66, stock.width + 18);
       stock.style.trim = true;
-      button.addChildAt(new Graphics({ eventMode: 'none' })
+      button.addChildAt(new Graphics({ label: 'booster-stock-badge', eventMode: 'none' })
         .roundRect(-width/2,stateY-10,width,23,11.5).fill(0x0e4941)
         .roundRect(-width/2,stateY-12,width,23,11.5).fill(BANDIT_TEAL).stroke({ color: 0xc3dfc5, width: .9 }),button.children.length-1);
     } else {
       button.addChild(new Graphics({ label: 'booster-buy-badge', eventMode: 'none' })
-        .roundRect(-30,stateY-10,64,23,11.5).fill(short ? 0x8e1c2f : 0x0e4941)
-        .roundRect(-30,stateY-12,64,23,11.5).fill(short ? CRANBERRY : BANDIT_TEAL).stroke({ color: CREAM, width: 1.1 })
-        .moveTo(-20,stateY-9).lineTo(21,stateY-9).stroke({ color: 0xffffff, alpha: .25, width: 1.1, cap: 'round' }));
+        .roundRect(-32,stateY-10,64,23,11.5).fill(short ? 0x8e1c2f : 0x0e4941)
+        .roundRect(-32,stateY-12,64,23,11.5).fill(short ? CRANBERRY : BANDIT_TEAL).stroke({ color: CREAM, width: 1.1 })
+        .moveTo(-22,stateY-9).lineTo(19,stateY-9).stroke({ color: 0xffffff, alpha: .25, width: 1.1, cap: 'round' }));
       const price = caption(button, coinAmount(cost), 9, stateY-.5, readable(landscape ? 19 : 18, 12), 0xffffff, resolution);
+      if (gameLocale.language !== 'en') fitText(price, 39, 19);
       const coin = button.addChild(walletCoin());
       coin.scale.set(.84);
       const bounds = coin.getLocalBounds();
-      coin.position.set(price.x - price.width / 2 - 10, stateY-.5 - (bounds.y + bounds.height / 2) * coin.scale.y);
+      const coinWidth = bounds.width * coin.scale.x;
+      // Centre the whole coin / gap / price run on the control and capsule.
+      price.x = (coinWidth + 3) / 2;
+      coin.position.set(price.x - price.width / 2 - 3 - coinWidth / 2 - (bounds.x + bounds.width / 2) * coin.scale.x,
+        stateY-.5 - (bounds.y + bounds.height / 2) * coin.scale.y);
       price.label = 'booster-price';
       // Centre the loaded font's visible ink, excluding its reserved line space.
       price.style.trim = true;
