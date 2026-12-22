@@ -65,10 +65,11 @@ test.each([[821, 462], [907, 510], [1216, 684], [800, 450], [390, 844], [320, 56
           expect(profile.lesson.x + profile.lesson.width).toBeLessThan(boardLeft);
           const { utility, status, wallet, notice } = LANDSCAPE_CAMPAIGN;
           // The 54px control hit areas extend 5px beyond the visual utility pill.
-          expect(utility.y + utility.height + 5).toBeLessThan(lessonTop);
-          expect(utility.y - 5).toBeGreaterThan(status.y + status.height);
-          expect(wallet.y).toBe(utility.y + utility.height / 2);
-          expect(wallet.x + 64).toBeLessThan(utility.x); // Six-digit coin meter and gap.
+          expect(utility.y - 5).toBeGreaterThanOrEqual(lessonTop + lessonHeight - 1);
+          expect(utility.y + utility.height + 5).toBeLessThanOrEqual(profile.screen.height);
+          expect(utility.x + utility.width).toBeLessThan(notice.x);
+          expect(wallet.y).toBeGreaterThan(status.y + status.height);
+          expect(wallet.y).toBeLessThan(lessonTop);
           expect(notice.y).toBeGreaterThan(lessonTop + lessonHeight);
         } else {
           expect(lessonTop).toBeGreaterThan(boardTop + board.height - 3);

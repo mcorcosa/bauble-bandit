@@ -24,6 +24,11 @@ import type { SkinId } from './skinPreference';
 import { BAUBLE_COLORS } from './BaubleBanditArt';
 import { BANDIT_INK, BANDIT_LAYOUT } from './BaubleBanditLayout';
 import { BaubleSwipeMotion } from './BaubleSwipeMotion';
+import { CampaignPlayback } from '../application/CampaignPlayback';
+import { GuidedSwipeHand } from './GuidedSwipeHand';
+import { selectCampaignHint } from '../application/CampaignHint';
+import type { CampaignAttempt } from '../domain';
+import type { IdleHintMove } from '../application/IdleHintPlayback';
 
 type BoardPlayback = Pick<PlaySession, 'begin' | 'move' | 'end' | 'cancel' | 'interact' | 'update' | 'frame' | 'observePlayback' | 'boardImpact' | 'blockerBreaks'>;
 
@@ -48,6 +53,9 @@ export function potentialWingColor(skin: SkinId, color: string): number {
 interface TileView { edgeContext: GraphicsContext; view: Container; shadow: Sprite; body: Sprite; lock: Sprite; star: Graphics; boosterOverlay?: Sprite; flash: Graphics; flecks: Graphics[]; wings: Graphics[]; potentialFrame: Graphics; grade: number }
 /** Projection only; textures are preloaded and display objects are bounded for the view lifetime. */
 export class PixiBoard {
+  private guidedHand?: GuidedSwipeHand;
+  private guidedState?: CampaignAttempt;
+  private guidedMove?: IdleHintMove;
   private readonly campaignForeground?: Container;
   private scoreRenderLayer?: RenderLayer;
   private readonly glassFrame: BoardGlassFrame = { deltaMS: 0 };
@@ -124,7 +132,7 @@ export class PixiBoard {
       tiles: readonly TileProjection[], hint: BoardPlayback['frame']['hint']) => void = () => {},
     private readonly art?: PolarArt, scores?: MatchScores, layout?: LayoutRect,
     private readonly boosterTextures?: Readonly<Record<BoosterKind, Texture>>, private readonly campaignLayer?: CampaignBoardLayer,
-    private readonly arrivals?: BoosterArrivalFx) {
+    private readonly arrivals?: BoosterArrivalFx, private readonly guidedAttempt?: () => CampaignAttempt | undefined) {
     this.bandit = art?.skin === 'bauble-bandit';
     this.boardLayout = layout ?? (this.bandit ? BANDIT_LAYOUT.board : art?.skin === 'soft-penguins' ? WARM_LAYOUT.board : GAME_LAYOUT.board);
     this.root.position.set(this.boardLayout.x, this.boardLayout.y);
@@ -385,7 +393,14 @@ export class PixiBoard {
     }
   }
   private draw(delta = 0, skipHint = false): void {
-    const current = this.session.frame;
+    let current = this.session.frame;
+    const attempt = this.guidedAttempt?.();
+    const actionable = attempt && !skipHint && !this.arrivals?.root.visible && !current.preview && !current.transition &&
+      !current.blocked && !(this.session instanceof CampaignPlayback && this.session.dragging);
+    if (actionable) {
+      if (attempt !== this.guidedState) { this.guidedState = attempt; this.guidedMove = selectCampaignHint(attempt); }
+      if (this.guidedMove) current = { ...current, hint: { ...this.guidedMove, elapsed: 0 } };
+    }
     const frame = current.hint && (skipHint || this.arrivals?.root.visible) ? { ...current, hint: undefined } : current;
     const impact = this.session.boardImpact.pose(this.reduced);
     const layout = this.boardLayout;
@@ -430,10 +445,16 @@ export class PixiBoard {
     if (!usingCampaignLayer) this.matchBursts.update(frame, this.reduced, this.projection);
     this.perfTiles = tiles.length;
     const hint = this.arrivals?.root.visible ? undefined : frame.hint;
+    const guided = this.bandit && actionable && hint && !hint.boardOnly;
+    if (guided && !this.guidedHand) {
+      this.guidedHand = new GuidedSwipeHand();
+      this.root.addChild(this.guidedHand.root);
+    }
+    if (!guided) this.guidedHand?.update(undefined, undefined, 0, reducedHint);
     this.hintArrow.visible = this.hintDestination.visible = !!hint;
-    this.hintSource.visible = !!hint?.boardOnly;
-    this.hintTrail.visible = !!hint?.boardOnly;
-    this.hintShaft.visible = this.hintShaftHalo.visible = !hint?.boardOnly;
+    this.hintSource.visible = !!hint?.boardOnly || !!guided;
+    this.hintTrail.visible = !!hint?.boardOnly || !!guided;
+    this.hintShaft.visible = this.hintShaftHalo.visible = !(hint?.boardOnly || guided);
     if (hint) {
       const row = hint.shift.axis === 'row';
       const source = { x: (hint.source % 6 + .5) * CELL, y: (Math.floor(hint.source / 6) + .5) * CELL };
@@ -443,6 +464,7 @@ export class PixiBoard {
       const from = this.projection?.project(source.x, source.y) ?? source;
       const to = this.projection?.project(end.x, end.y) ?? end;
       const destination = this.projection?.project(target.x, target.y);
+      if (guided) this.guidedHand!.update(from, to, delta, reducedHint, `${hint.piece}:${hint.shift.axis}:${hint.shift.offset}`);
       this.hintArrow.position.set(from.x, from.y);
       this.hintDestination.position.set(destination?.x ?? target.x, destination?.y ?? target.y);
       this.hintDestination.scale.set(destination?.scale ?? 1);
@@ -451,10 +473,10 @@ export class PixiBoard {
       this.hintArrow.rotation = Math.atan2(to.y - from.y, to.x - from.x);
       const hintColor = this.bandit ? 0xffe7a5 : potentialWingColor(this.art?.skin ?? 'penguins', frame.board.pieces[hint.piece].color);
       this.hintShaft.tint = this.hintHead.tint = this.hintRing.tint = hintColor;
-      this.hintArrow.alpha = reducedHint ? 1 : hint.boardOnly ? campaignHintAlpha(hint.elapsed)
+      this.hintArrow.alpha = reducedHint || guided ? 1 : hint.boardOnly ? campaignHintAlpha(hint.elapsed)
         : .6 + .4 * (.5 - .5 * Math.cos(hint.elapsed / 850 * Math.PI * 2));
       this.hintDestination.alpha = this.hintArrow.alpha;
-      if (hint.boardOnly) {
+      if (hint.boardOnly || guided) {
         if (!this.hintSource.parent) this.root.addChild(this.hintSource);
         if (!this.hintTrail.parent) this.hintArrow.addChildAt(this.hintTrail, 3);
         this.hintHeadHalo.tint = this.hintRingHalo.tint = 0x104f49;

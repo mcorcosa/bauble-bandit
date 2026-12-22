@@ -10,6 +10,7 @@ import { BANDIT_CREAM, BANDIT_INK, BANDIT_TEAL } from './BaubleBanditLayout';
 import { LOGICAL_SCREEN } from './layout';
 import type { BaublePopup } from './BaublePopup';
 import { BaublePopupScroll } from './BaublePopupScroll';
+import { WalletCounter, WalletMotion } from './BaubleWallet';
 
 const EDGE = 0xd9ab61, ROW_PAPER = 0xfffcf4, COMPLETE_PAPER = 0xf0f6e8;
 const BRASS_INK = 0x805425;
@@ -63,7 +64,7 @@ function singleLine(text: Text, width: number, height?: number): void {
 }
 
 type ClaimOrigin = { id: string; coins: number; x: number; y: number };
-type FlyingCoin = { glyph: Container; shine: Graphics; x: number; y: number; bend: number; elapsed: number; value: number };
+type FlyingCoin = { glyph: Container; shine: Graphics; x: number; y: number; bend: number; elapsed: number; credit?: number };
 
 function appendWalletCoin(caption: Text, description?: string, width?: number): void {
   if (description) describeAmount(caption, description);
@@ -96,6 +97,8 @@ export class BaubleAchievements {
 
   private page!: Container;
   private popup?: Pick<BaublePopup, 'wallet' | 'setBalance' | 'setCloseEnabled' | 'layout'>;
+  private walletMotion?: WalletMotion;
+  private walletMeter?: WalletCounter;
   private landscape = false;
   private dropdown?: Container;
   private dropdownIndex = 0;
@@ -152,6 +155,7 @@ export class BaubleAchievements {
       }
     } else {
       this.root.eventMode = 'static';
+      this.walletMotion = new WalletMotion(view.balance);
       this.mountPage();
       if (!this.reducedMotion) this.collectionSparks = this.root.addChild(new RewardCoinSparks());
       this.collectionLayer = this.root.addChild(new Container({ label: 'achievement-coin-flight', eventMode: 'none' }));
@@ -211,13 +215,12 @@ export class BaubleAchievements {
     page.addChild(medal(wide ? 26 : 40,wide ? 26 : 27,.72));
     const heading = this.text(page,gameLocale.text('Achievements'),wide ? 46 : 61,wide ? 12 : 14,wide ? 25 : 22,BANDIT_INK,224,false,true);
     singleLine(heading,wide ? 224 : 169,31);
-    const walletPlate = page.addChild(new Graphics({eventMode:'none'}));
-    const wallet = page.addChild(new Container({label:'achievement-balance',eventMode:'none'}));
+    const wallet = this.walletMeter = page.addChild(new WalletCounter(this.walletMotion!, {
+      label:'achievement-balance', size:16, maxAmountWidth:wide ? 40 : 55,
+      resolution:this.resolution(), deltaLeft:true, maxDeltaWidth:wide ? 27 : 32,
+    }));
+    wallet.place(wide ? 389 : 369, 27);
     wallet.tabIndex = -1;
-    const balance = this.text(wallet,'',14,0,16,BRASS_INK,95,false,true);
-    balance.label = 'coin-balance';
-    balance.anchor.y = .5;
-    wallet.addChild(walletCoin());
     const close = page.addChild(new Container({label:'control:Close',eventMode:'static'}));
     close.position.set(wide ? 417 : 35,wide ? 26 : 612);
     close.hitArea = wide ? new Rectangle(-24,-24,48,48) : new Rectangle(0,-4,320,60);
@@ -246,16 +249,7 @@ export class BaubleAchievements {
       this.unclaimed.anchor.x = 1;
     }
     this.popup = {wallet, setBalance: value => {
-      const amount = coinAmount(value);
-      if (balance.text === amount) return;
-      balance.text = amount;
-      singleLine(balance,wide ? 50 : 88,24);
-      const center = wide ? 351 : 305;
-      const plateWidth = Math.max(70, balance.width + 47);
-      walletPlate.clear().roundRect(center - plateWidth / 2,13,plateWidth,28,14)
-        .fill(0xf4e4c4).stroke({color:EDGE,width:.7,alpha:.65});
-      wallet.position.set(center - (balance.width + 6) / 2,27);
-      describeAmount(wallet,gameLocale.text('Wallet balance, {amount}', {amount: spokenCoins(value)}));
+      wallet.setBalance(value, this.reducedMotion, true, true);
     },setCloseEnabled: enabled => {
       close.accessible = enabled;
       close.eventMode = enabled ? 'static' : 'none';
@@ -397,6 +391,7 @@ export class BaubleAchievements {
   update(ms: number): void {
     this.scroll?.update(ms);
     this.collectionSparks?.advance(ms);
+    this.walletMeter?.advance(ms, this.reducedMotion);
     if (this.flights.length || this.bounceLeft > 0) this.advanceCollection(ms);
     const toast = this.toast;
     if (!toast) return;
@@ -414,7 +409,7 @@ export class BaubleAchievements {
     }
   }
 
-  private startCollection(origin: ClaimOrigin): void {
+  private startCollection(origin: ClaimOrigin, balance: number): void {
     const count = Math.min(6, origin.coins);
     for (let i = 0; i < count; i++) {
       const glyph = this.collectionLayer.addChild(new Container({ eventMode:'none' }));
@@ -423,16 +418,15 @@ export class BaubleAchievements {
       glyph.visible = i === 0;
       const shine = glyph.addChild(new Graphics().moveTo(-5,-3).lineTo(-3,-5).lineTo(-1,-5.7)
         .stroke({color:0xfffae0,width:1.6,cap:'round'}));
-      const value = Math.floor((i + 1) * origin.coins / count) - Math.floor(i * origin.coins / count);
       this.flights.push({glyph, shine, x:origin.x, y:origin.y, bend:(i % 2 ? -1 : 1) * (18 + i * 5),
-        elapsed:-i * 38, value});
+        elapsed:-i * 38, credit:i === 0 ? balance : undefined});
     }
   }
 
   private advanceCollection(ms: number): void {
     const wallet = this.popup!.wallet;
     this.bounceLeft = Math.max(0, this.bounceLeft - ms);
-    let arrived = false;
+    let credit: number | undefined;
     for (let i = this.flights.length - 1; i >= 0; i--) {
       const flight = this.flights[i];
       const before = flight.elapsed;
@@ -444,7 +438,7 @@ export class BaubleAchievements {
         this.bounceLeft = Math.max(this.bounceLeft, 165 - (flight.elapsed - 510));
         if (flight.elapsed < 610) this.collectionSparks?.contact(wallet.x, wallet.y,
           wallet.x - flight.x - 4 * flight.bend, wallet.y - flight.y + 112);
-        arrived = true;
+        if (flight.credit !== undefined) credit = Math.max(credit ?? 0, flight.credit);
         continue;
       }
       const progress = flight.elapsed / 510;
@@ -458,25 +452,26 @@ export class BaubleAchievements {
       this.collectionSparks?.shed(flight.glyph.x, flight.glyph.y, wallet.x - flight.x + 4 * (1 - 2 * t) * flight.bend,
         wallet.y - flight.y - 112 * (1 - 2 * t), before, flight.elapsed);
     }
-    if (arrived) this.refreshBalance();
+    if (credit !== undefined && credit > this.walletMotion!.target) this.popup!.setBalance(credit);
     wallet.scale.set(1 + .12 * Math.sin(Math.PI * this.bounceLeft / 165));
   }
 
   private refreshBalance(): void {
-    const travelling = this.flights.reduce((sum, flight) => sum + flight.value, 0);
-    const displayed = Math.max(0, this.book!.balance - travelling);
-    this.popup!.setBalance(displayed);
+    // The first coin of each committed claim starts one complete odometer roll.
+    // The other coins retain their original presentation without restarting it.
+    if (!this.flights.some(flight => flight.credit !== undefined)) this.popup!.setBalance(this.book!.balance);
   }
 
   updateBook(book: Extract<CampaignAchievementView, {kind: 'book'}>, resetScroll = false): void {
     if (this.claimOrigin && book.collectedId === this.claimOrigin.id && !book.saving) {
       this.onClaim?.();
-      if (!this.reducedMotion) this.startCollection(this.claimOrigin);
+      if (!this.reducedMotion) this.startCollection(this.claimOrigin, book.balance);
     } else if (this.book && book.balance !== this.book.balance) {
       // Reconcile an external wallet change immediately, including any older flights.
       for (const flight of this.flights.splice(0)) flight.glyph.destroy({children:true});
       this.collectionSparks?.clear();
       this.bounceLeft = 0;
+      this.walletMotion?.set(book.balance, this.reducedMotion, false);
     }
     if (!book.saving) this.claimOrigin = undefined;
     this.book = book;

@@ -33,18 +33,58 @@ test('earned glints come from the scoring group containing the actual reward cel
 
 const art = { arrivalArt: () => ({ body: Texture.WHITE, star: Texture.WHITE, density: 2.5 }) };
 
-function placementFixture(kind: BoosterKind = 'bomb') {
+function placementFixture(kind: BoosterKind = 'bomb', walletOrigin?: () => {x:number;y:number}) {
   const opening = createCampaignAttempt(8).board;
   const id = opening.cells[35]!;
   const board = { ...opening, pieces: { ...opening.pieces, [id]: { ...opening.pieces[id], booster: kind, starred: true } } };
   const tiles = projectTiles({ board });
   const onTrayFlight = vi.fn();
   const onLand = vi.fn();
-  const fx = new BoosterArrivalFx(art, { id, kind }, undefined, onTrayFlight, onLand);
+  const fx = new BoosterArrivalFx(art, { id, kind }, undefined, onTrayFlight, onLand, undefined, walletOrigin);
   const parent = new Container();
   const draw = (age: number, reduced = false) => fx.update({ board },tiles,parent,BAUBLE_PERSPECTIVE,reduced,age);
   return { id, board, tiles, fx, parent, draw, onTrayFlight, onLand };
 }
+
+test.each(['bomb','crossburst','color-sweep'] as const)('paid %s sends staggered stamped coins from the live wallet to its moving hero', kind => {
+  let origin = { x: 70, y: 680 };
+  const { fx, draw } = placementFixture(kind, () => origin);
+  const stream = fx.root.getChildByLabel('paid-coin-stream')!;
+  const coin = (index: number) => stream.getChildByLabel('paid-flight-coin:' + index)!;
+  const contacts = stream.getChildByLabel('paid-coin-contact') as Graphics;
+  try {
+    draw(30 * .85);
+    expect(coin(0).visible).toBe(true);
+    expect(Math.hypot(coin(0).x - origin.x, coin(0).y - origin.y)).toBeLessThan(5);
+    expect(coin(1).visible).toBe(false);
+    draw(120 * .85);
+    expect(coin(1).visible).toBe(true);
+    expect(coin(2).visible).toBe(false);
+    const before = coin(1).position.clone();
+    origin = { x: 10, y: 610 };
+    draw(.1);
+    expect(coin(1).x).toBeLessThan(before.x);
+    const pulse = vi.spyOn(contacts, 'circle');
+    draw(243 * .85);
+    const hero = fx.root.getChildByLabel('arrival-hero')!;
+    expect(coin(0).visible).toBe(false);
+    expect(pulse).toHaveBeenCalled();
+    expect(pulse.mock.calls.some(([x,y]) => x === hero.x && y === hero.y)).toBe(true);
+    fx.cancel();
+    expect(stream.visible).toBe(false);
+    expect(fx.root.visible).toBe(false);
+  } finally { fx.root.destroy({children:true}); }
+});
+
+test('owned placements have no coin stream and reduced motion keeps paid coins hidden', () => {
+  const owned = placementFixture(), paid = placementFixture('bomb', () => ({x:50,y:610}));
+  try {
+    owned.draw(200);
+    expect(owned.fx.root.getChildByLabel('paid-coin-stream')).toBeNull();
+    paid.draw(200, true);
+    expect(paid.fx.root.getChildByLabel('paid-coin-stream')!.visible).toBe(false);
+  } finally { owned.fx.root.destroy({children:true}); paid.fx.root.destroy({children:true}); }
+});
 
 test.each(['bomb', 'crossburst', 'color-sweep'] as const)('a %s placement launches from its physical tray cell', kind => {
   const { fx, draw } = placementFixture(kind);

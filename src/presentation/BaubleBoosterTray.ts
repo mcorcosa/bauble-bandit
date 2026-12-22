@@ -1,4 +1,4 @@
-import { coinAmount, describeAmount, spokenCoins, walletCoin } from './BaubleCurrency';
+import { coinAmount, spokenCoins, walletCoin } from './BaubleCurrency';
 import { Assets, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import type { CampaignBoardControls, CampaignBoardView } from '../application/CampaignBoot';
 import { CAMPAIGN_BOOSTERS, type BoosterKind } from '../domain/boosters';
@@ -8,6 +8,7 @@ import { BANDIT_INK, BANDIT_TEAL, LANDSCAPE_CAMPAIGN, PORTRAIT_BOOSTER_TRAY } fr
 import { fitText } from './LocaleText';
 import type { LayoutRect } from './layout';
 import { campaignWardrobeEntry } from './WardrobeEntry';
+import { WalletCounter, WalletMotion } from './BaubleWallet';
 
 const ORDER: readonly BoosterKind[] = ['bomb', 'crossburst', 'color-sweep'];
 const LANDSCAPE_TRAY_GAP = 7;
@@ -18,7 +19,7 @@ export function boosterTrayCenter(kind: BoosterKind, { x, y, width }: LayoutRect
 }
 const COLORS = { bomb: 'red', 'color-sweep': 'purple', crossburst: 'blue' };
 const EDGE = 0xcda879;
-const CREAM = 0xfff3dc, GOLD = 0xd9ab61, CRANBERRY = 0xc42e43;
+const CREAM = 0xfff3dc, CRANBERRY = 0xc42e43;
 type Art = Readonly<Record<BoosterKind, Texture>>;
 
 /** Reuse the board's baked booster sprites, including their painted shadows and rims. */
@@ -68,22 +69,11 @@ function icon(parent: Container, kind: BoosterKind, art: Art | undefined, y: num
   parent.addChild(piece);
 }
 
-export function campaignCoinMeter(parent: Container, balance: number, resolution: number, x = 195, y = 665): Container {
-  const amount = coinAmount(balance);
-  const meter = parent.addChild(new Container({ label: 'campaign-coin-meter', eventMode: 'none' }));
-  describeAmount(meter, gameLocale.text('Wallet balance, {amount}', { amount: spokenCoins(balance) }));
-  const label = caption(meter, amount, 32, 0, 22, 0x775021, resolution);
-  if (gameLocale.language !== 'en') fitText(label, 88, 24);
-  label.anchor.x = 0;
-  meter.position.set(x - (4 + label.x + label.width) / 2, y);
-  const coin = meter.addChildAt(walletCoin(), 0);
-  coin.scale.set(1.35);
-  coin.x = 14;
-  const width = label.x + label.width + 12;
-  meter.addChildAt(new Graphics({ eventMode: 'none' })
-    .roundRect(-2, -12, width, 28, 14).fill({ color: 0xa57b40, alpha: .14 })
-    .roundRect(-2, -14, width, 28, 14).fill(0xfff7e8).stroke({ color: GOLD, width: 1 })
-    .moveTo(13,-11).lineTo(width-18,-11).stroke({ color: 0xffffff, alpha: .85, width: 1.2 }), 0);
+export function campaignCoinMeter(parent: Container, motion: WalletMotion, resolution: number, x = 195, y = 665): WalletCounter {
+  const meter = parent.addChild(new WalletCounter(motion, {
+    label: 'campaign-coin-meter', size: 22, maxAmountWidth: 120, resolution, maxDeltaWidth: 86,
+  }));
+  meter.place(x, y);
   return meter;
 }
 

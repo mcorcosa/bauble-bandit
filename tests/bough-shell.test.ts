@@ -2,12 +2,14 @@ import './pixi-filter-context';
 import { Application, CanvasTextMetrics, Container, Graphics, Rectangle, Sprite, Text, Texture, type FederatedPointerEvent } from 'pixi.js';
 import { achievementBook } from '../src/application/CampaignAchievements';
 import * as campaignArt from '../src/presentation/BaubleBanditArt';
-import type { PolarArt } from '../src/presentation/PolarArt';
+import { PENGUIN_TEXTURES, PolarArt, type AssetSpec } from '../src/presentation/PolarArt';
+import { BaubleCampaignHud } from '../src/presentation/BaubleCampaignHud';
+import { createCampaignAttempt } from '../src/domain';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { campaignProgress, emptyCampaignSave } from '../src/application/CampaignProgress';
 import { PUBLIC_TITLE } from '../src/branding';
-import { BANDIT_INK, BANDIT_PAPER } from '../src/presentation/BaubleBanditLayout';
+import { BANDIT_INK, BANDIT_PAPER, campaignLayout, fitViewport, LANDSCAPE_CAMPAIGN } from '../src/presentation/BaubleBanditLayout';
 import { brandFixture } from './brand-fixture';
 import type { BrandArt } from '../src/presentation/BrandArt';
 import { PixiShell } from '../src/presentation/PixiShell';
@@ -54,6 +56,95 @@ test('only an achievement toast needs the collectible texture on the idle button
     expect(lookup).toHaveBeenCalledOnce();
     expect(texture.destroyed).toBe(true);
   } finally { lookup.mockRestore(); f.shell.destroy(); }
+});
+
+test.each(['ice-1', 'baubles-20000'])('campaign toast aligns beside or above the entry and badge for %s', id => {
+  const f = fixture();
+  const previous = gameLocale.preference;
+  try {
+    gameLocale.select('en');
+    // Use the real overlay and viewport reflow without constructing the unrelated board renderer.
+    (f.shell as unknown as { campaignGuided: boolean }).campaignGuided = false;
+    const entry = { ...achievementBook({}, 0, []).find(row => row.id === id)!, earned: true, claimed: false };
+    const finished = vi.fn(), open = vi.fn(), clock = { elapsed: 0 };
+    f.shell.campaignAchievements({ kind: 'button', count: 12, open, toast: { entry, sound: false, clock, finished } });
+    const button = f.get('control:Achievements'), toast = f.get('achievement-toast');
+    for (const [width, height, left, top, right, bottom] of [
+      [821, 462, 0, 0, 0, 0], [568, 320, 12, 8, 12, 8], [1600, 600, 0, 0, 0, 0],
+      [821, 462, 37, 22, 48, 16], [320, 568, 0, 0, 0, 0], [390, 844, 0, 0, 0, 0],
+      [500, 500, 0, 0, 0, 0], [390, 480, 0, 0, 0, 0], [320, 568, 10, 24, 8, 14],
+      [821, 462, 0, 0, 0, 0],
+    ]) {
+      f.resize(width, height);
+      f.shell.setViewportInsets({ top, right, bottom, left });
+      const profile = campaignLayout(width - left - right, height - top - bottom, false);
+      const fitted = fitViewport(width - left - right, height - top - bottom, profile.screen);
+      const visible = button.getBounds(), notice = toast.getBounds();
+      expect(notice.minX).toBeGreaterThanOrEqual(left);
+      expect(notice.maxX).toBeLessThan(width - right);
+      expect(notice.minY).toBeGreaterThanOrEqual(top);
+      expect(notice.maxY).toBeLessThan(height - bottom);
+      if (profile.landscape) {
+        expect(notice.minX - visible.maxX).toBeCloseTo(8 * fitted.scale);
+        expect(notice.minY + .01).toBeGreaterThanOrEqual(top + fitted.y + (LANDSCAPE_CAMPAIGN.achievements.y + 8) * fitted.scale);
+        expect(notice.maxX).toBeLessThan(left + fitted.x + profile.boardRect.x * fitted.scale);
+        expect(notice.maxY).toBeCloseTo(top + fitted.y + (LANDSCAPE_CAMPAIGN.status.y - 5) * fitted.scale);
+      } else {
+        const hit = button.hitArea as Rectangle;
+        const badgeTop = Math.min(visible.minY, button.toGlobal({ x: 0, y: hit.y }).y);
+        expect(notice.maxX).toBeCloseTo(button.toGlobal({ x: hit.right, y: 0 }).x);
+        expect(badgeTop - notice.maxY).toBeCloseTo(5 * fitted.scale);
+      }
+    }
+    expect(clock.elapsed).toBe(0);
+    expect(finished).not.toHaveBeenCalled();
+    button.emit('pointertap', {} as FederatedPointerEvent);
+    expect(open).toHaveBeenCalledOnce();
+  } finally { gameLocale.select(previous); f.shell.destroy(); }
+});
+
+test('portrait achievement toast suppresses only the HUD title until rotation or overlay removal', () => {
+  const assets = ['bandit_tree', 'tile_shadow_soft', 'companion_bandit', ...Object.values(PENGUIN_TEXTURES)]
+    .map(id => ({ id, file: '', width: 1, height: 1, anchor: [.5, .5] }) satisfies AssetSpec);
+  const art = new PolarArt({ version: 1, nominalDensity: 1, assets },
+    Object.fromEntries(assets.map(({ id }) => [id, Texture.WHITE])));
+  const brand = brandFixture(), f = fixture(brand);
+  const hud = new BaubleCampaignHud(createCampaignAttempt(21), art, brand, true);
+  const title = hud.root.getChildByLabel('public-logo:horizontal')!;
+  const mascot = hud.root.getChildByLabel('campaign-mascot')!;
+  const entry = { ...achievementBook({}, 0, []).find(row => row.id === 'ice-1')!, earned: true, claimed: false };
+  const button = { kind: 'button' as const, count: 1, open: vi.fn() };
+  const toast = { ...button, toast: { entry, sound: false, clock: { elapsed: 0 }, finished: vi.fn() } };
+  try {
+    Object.assign(f.shell, { campaignGuided: false, campaignHud: hud });
+    f.resize(320, 568);
+    f.shell.campaignAchievements(toast);
+    expect(title.renderable).toBe(false);
+    expect(title.visible && mascot.renderable && mascot.visible).toBe(true);
+    // The existing RetryGiftPresentation may hide or restore visible independently.
+    title.visible = false;
+    f.resize(821, 462);
+    expect(title.renderable).toBe(true);
+    expect(title.visible).toBe(false);
+    f.resize(320, 568);
+    title.visible = true;
+    expect(title.renderable).toBe(false);
+    f.shell.campaignAchievements(button);
+    expect(title.renderable && title.visible).toBe(true);
+    f.shell.campaignAchievements(toast);
+    const content = (f.shell as unknown as { content: Container }).content;
+    const result = content.addChild(new Container({ label: 'campaign-result' }));
+    f.resize(320, 568);
+    expect(title.renderable && title.visible).toBe(true);
+    expect(f.get('achievement-toast').visible).toBe(false);
+    result.destroy();
+    f.shell.campaignAchievements(toast);
+    f.shell.campaignAchievements({ kind: 'book', entries: [], balance: 0, claim: vi.fn(), close: vi.fn() });
+    expect(title.renderable && title.visible).toBe(true);
+    f.shell.campaignAchievements(toast);
+    f.shell.campaignPause(vi.fn(), vi.fn());
+    expect(title.renderable && title.visible).toBe(true);
+  } finally { hud.root.destroy({ children: true }); f.shell.destroy(); }
 });
 
 test.each([false, true])('pause has three equal controls and no achievement or menu hit areas after rotation (menu unlocked: %s)', menuUnlocked => {

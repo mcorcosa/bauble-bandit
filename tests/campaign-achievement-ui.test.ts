@@ -469,7 +469,7 @@ test.each([false, true])('committed rewards reach the wallet across scroll and r
   const ui = new BaubleAchievements(book, () => 1, undefined, reduced, onClaim);
   const layer = ui.root.getChildByLabel('achievement-coin-flight')!;
   const sparks = ui.root.getChildByLabel('reward-coin-sparks');
-  const balance = () => (ui.root.getChildByLabel('achievement-balance',true)!.children[0] as Text).text;
+  const balance = () => (ui.root.getChildByLabel('coin-balance',true) as Text).text;
   const scroll = (deltaY: number) => ui.root.getChildByLabel('achievement-scroll',true)!.emit('wheel',{deltaY,deltaMode:0} as never);
   try {
     const first = ui.root.getChildByLabel('claim:' + ids[0],true)!;
@@ -499,7 +499,16 @@ test.each([false, true])('committed rewards reach the wallet across scroll and r
       const wallet = ui.root.getChildByLabel('achievement-balance',true)!;
       expect(sparks?.children.some(coin => coin.visible && coin.x === wallet.x && coin.y === wallet.y)).toBe(true);
     }
-    expect(balance()).toBe(reduced ? '95' : '86');
+    expect(balance()).toBe('95');
+    const meter = ui.root.getChildByLabel('achievement-balance', true) as import('../src/presentation/BaubleWallet').WalletCounter;
+    if (!reduced) {
+      const revision = meter.motion.revision;
+      expect(meter.motion.age).toBe(0);
+      ui.update(38);
+      expect(meter.motion.revision).toBe(revision);
+      expect(meter.motion.age).toBe(38);
+      expect(meter.motion.delta).toBe(10);
+    }
     scroll(-2000);
     const second = ui.root.getChildByLabel('claim:' + ids[1],true)!;
     const leftOrigin = second.getChildByLabel('wallet-coin')!.toGlobal({x:0,y:0});
@@ -507,10 +516,10 @@ test.each([false, true])('committed rewards reach the wallet across scroll and r
     second.emit('pointertap', {} as never);
     ui.updateBook({...committed, collectedId:undefined, saving:ids[1]});
     ui.updateBook({...committed, balance:100, collectedId:ids[1], entries:entries.map(e=>({...e,claimed:e.earned}))});
-    expect(layer.children).toHaveLength(reduced ? 0 : 10);
-    if (!reduced) expect(layer.children[5].position).toMatchObject({x:leftOrigin.x, y:leftOrigin.y});
+    expect(layer.children).toHaveLength(reduced ? 0 : 9);
+    if (!reduced) expect(layer.children[4].position).toMatchObject({x:leftOrigin.x, y:leftOrigin.y});
     ui.root.getChildByLabel('control:›',true)!.emit('pointertap',{} as never);
-    expect(balance()).toBe(reduced ? '100' : '86');
+    expect(balance()).toBe(reduced ? '100' : '95');
     ui.update(900);
     expect(balance()).toBe('100');
     expect(layer.children).toHaveLength(0);

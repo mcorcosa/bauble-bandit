@@ -64,12 +64,12 @@ export const LANDSCAPE_CAMPAIGN = {
   board: { x: 482, y: 10, width: 410, height: 410 },
   tray: { x: 482, y: 428, width: 410, height: 76 },
   lesson: { x: 20, y: 394, width: 432, height: 62 },
-  utility: { x: 246, y: 343, width: 112, height: 44 },
+  utility: { x: 20, y: 460, width: 112, height: 44 },
   status: { x: 20, y: 252, width: 432, height: 68 },
   goalsY: 252,
   wallet: { x: 172, y: 365 },
   achievements: { x: 37, y: 190 },
-  notice: { x: 20, y: 460, width: 300, height: 44 },
+  notice: { x: 148, y: 460, width: 304, height: 44 },
   art: { x: 112, logoY: 101, mascotY: 27, dismissedLogoY: 101, dismissedMascotY: 27 },
 } as const;
 

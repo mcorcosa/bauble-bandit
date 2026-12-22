@@ -9,6 +9,7 @@ import type { TileProjection } from './playProjection';
 import { boardPoint, screenPoint } from './BakedDepth';
 import type { PixiCampaignBoardLayer } from './CampaignBoardLayer';
 import { comet, contactSparks, sparkDust, swirlRibbon, RUBY_LIGHT, CROSS_LIGHT } from './BoosterSparkArt';
+import { walletCoin } from './BaubleCurrency';
 
 type Point = { x: number; y: number };
 type Booster = { id: string; kind: BoosterKind };
@@ -108,6 +109,58 @@ function makeFan() {
   return g;
 }
 
+const PAID_COIN_COUNT = 5, PAID_LAUNCH = 28, PAID_STAGGER = 78, PAID_TRAVEL = 365;
+
+/** A committed purchase sends the wallet's stamped coins toward the lifted piece. */
+class PaidCoinStream extends Container {
+  private readonly contacts = this.addChild(new Graphics({ label: 'paid-coin-contact', eventMode: 'none' }));
+  private readonly coins = Array.from({ length: PAID_COIN_COUNT }, (_, index) => {
+    const coin = this.addChild(new Container({ label: 'paid-flight-coin:' + index, eventMode: 'none' }));
+    coin.addChild(new Graphics().ellipse(0, 3, 10, 7).fill({ color: 0x98621d, alpha: .36 }));
+    coin.addChild(walletCoin());
+    coin.addChild(new Graphics().moveTo(-5, -4).quadraticCurveTo(-3, -7, 1, -7)
+      .stroke({ color: 0xfffcdb, width: 1.4, cap: 'round' }));
+    return coin;
+  });
+
+  constructor() {
+    super({ label: 'paid-coin-stream', eventMode: 'none', visible: false });
+    this.contacts.context.batchMode = 'no-batch';
+  }
+
+  draw(from: Point, to: Point, age: number, boardScale: number): void {
+    this.visible = age < PAID_LAUNCH + (PAID_COIN_COUNT - 1) * PAID_STAGGER + PAID_TRAVEL + 130;
+    this.contacts.clear();
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    const bend = Math.max(34, Math.min(94, distance * .19));
+    const size = Math.max(.85, boardScale) * 1.28;
+    for (const [index, coin] of this.coins.entries()) {
+      const elapsed = age - PAID_LAUNCH - index * PAID_STAGGER;
+      coin.visible = elapsed >= 0 && elapsed < PAID_TRAVEL;
+      if (coin.visible) {
+        const u = elapsed / PAID_TRAVEL;
+        const t = u * (.68 + .32 * u);
+        const arc = 4 * t * (1 - t);
+        const lane = (index - (PAID_COIN_COUNT - 1) / 2) * 4;
+        coin.position.set(from.x + (to.x - from.x) * t + arc * (lane + (to.x >= from.x ? -1 : 1) * bend * .28),
+          from.y + (to.y - from.y) * t - arc * (bend + lane));
+        const turn = Math.cos((u * 1.5 + index * .19) * Math.PI);
+        const swell = size * (1 + .11 * Math.sin(Math.PI * u) - .12 * u);
+        coin.scale.set(swell * (.66 + .34 * Math.abs(turn)), swell);
+        coin.rotation = (index % 2 ? -1 : 1) * (u * .6 + .14);
+        coin.alpha = 1;
+      }
+      const contactAge = elapsed - PAID_TRAVEL;
+      if (contactAge >= 0 && contactAge < 130) {
+        const fade = 1 - contactAge / 130;
+        glint(this.contacts, {x:to.x + (index - 2) * 5 * size, y:to.y}, (5 + 6 * (1 - fade)) * size, fade);
+        this.contacts.circle(to.x, to.y, (10 + 16 * (1 - fade)) * size)
+          .stroke({ color: CORE, width: 1.75 * size, alpha: fade * .65 });
+      }
+    }
+  }
+}
+
 /** One transient foreground sprite borrows the same atlas frame as the board stamp. */
 export class BoosterArrivalFx {
   readonly root = new Container({ label: 'booster-arrival-event', eventMode: 'none' });
@@ -122,16 +175,24 @@ export class BoosterArrivalFx {
   private lastClear?: ResolutionEvent;
   private elapsedMs = 0;
   private landed?: Arrival;
+  private readonly paidCoins?: PaidCoinStream;
+  private readonly paidId?: string;
   emphasis = 0;
 
   constructor(private readonly layer: Pick<PixiCampaignBoardLayer,'arrivalArt'>, placement?: Booster,
     private readonly canPresent: () => boolean = () => true,
     private readonly onTrayFlight?: (column: number) => void,
     private readonly onLand?: (id: string, kind: BoosterKind, current: () => boolean) => void,
-    private readonly trayOrigin = boosterTrayCenter) {
+    private readonly trayOrigin = boosterTrayCenter,
+    private readonly walletOrigin?: () => Point | undefined) {
     this.current = placement;
     this.root.addChild(this.ink,this.fan,this.hero,this.star,this.impact);
+    if (placement && walletOrigin) {
+      this.paidId = placement.id;
+      this.paidCoins = this.root.addChild(new PaidCoinStream());
+    }
     this.root.visible = false;
+    if (this.paidCoins) this.paidCoins.visible = false;
     this.ink.context.batchMode = 'no-batch';
     this.impact.context.batchMode = 'no-batch';
   }
@@ -141,6 +202,7 @@ export class BoosterArrivalFx {
     this.current = undefined;
     this.art = undefined;
     this.root.visible = false;
+    if (this.paidCoins) this.paidCoins.visible = false;
     this.emphasis = 0;
   }
 
@@ -206,6 +268,12 @@ export class BoosterArrivalFx {
       y: Math.max(inset,Math.min(SIZE*BOARD_CELL-inset,local.y-22*stamp.scale)),
     });
     const x = p.x + (peak.x-p.x)*pose.lift, y = p.y + (peak.y-p.y)*pose.lift;
+
+    if (this.paidCoins) {
+      const origin = !reduced && arrival.id === this.paidId ? this.walletOrigin?.() : undefined;
+      if (origin) this.paidCoins.draw(origin, { x, y }, age, boardScale);
+      else this.paidCoins.visible = false;
+    }
 
     this.fan.visible = pose.light > 0;
     this.fan.position.set(x,y);

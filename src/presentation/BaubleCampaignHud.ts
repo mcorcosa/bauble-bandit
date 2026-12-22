@@ -363,6 +363,11 @@ export class BaubleCampaignHud {
 
   get checklistSlots() { return this.goalViews; }
 
+  setAchievementToastVisible(visible: boolean): void {
+    // Retry gifts control the title's visible flag independently.
+    if (this.title) this.title.renderable = !visible;
+  }
+
   update(attempt: CampaignAttempt, _projection?: BoardProjection): void {
     const remaining = attempt.movesRemaining;
     if (remaining !== this.remaining) {

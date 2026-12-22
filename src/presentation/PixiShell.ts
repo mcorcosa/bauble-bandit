@@ -58,6 +58,7 @@ import { CampaignFinaleBackdrop, CAMPAIGN_FINALE_PANEL_HEIGHT, finalePortraitPan
 import { ARABIC_FONT, HINDI_FONT, LANGUAGES, gameLocale, type Language, type LanguagePreference } from '../localization/GameLocale';
 import { fitText, preloadLocaleFont } from './LocaleText';
 import { languageFlag } from './LanguageFlag';
+import { WalletCounter, WalletMotion } from './BaubleWallet';
 
 type ControlIcon = 'back' | 'pause' | 'restart' | 'play';
 
@@ -74,6 +75,9 @@ export class PixiShell implements Shell, CampaignShell {
   private campaignOverlay?: Container;
   private campaignOverlayModal = false;
   private campaignGuided?: boolean;
+  private campaignHud?: BaubleCampaignHud;
+  private boardWallet?: WalletMotion;
+  private pendingWalletCredit?: { from: number; to: number };
   private reflowCampaign?: (layout: CampaignLayout) => void;
   private boughRoute?: { panel: Container; backdrop: BoughShellBackdrop; height: number };
   private boughShellTextures?: BoughShellTextures;
@@ -434,14 +438,42 @@ export class PixiShell implements Shell, CampaignShell {
     const { achievements } = LANDSCAPE_CAMPAIGN;
     button?.position.set(profile?.landscape ? achievements.x : 27, profile?.landscape ? achievements.y : 112);
     if (toast) {
-      const left = (6 - this.campaignOverlay.x) / scale;
-      const available = profile?.landscape ? 420 : 216 - left;
-      toast.scale.set(Math.min(Math.max(1, .84 / scale), available / toast.getLocalBounds().width));
-      toast.position.set(left, (4 - this.campaignOverlay.y) / scale);
+      if (profile?.landscape && button?.hitArea instanceof Rectangle) {
+        const bounds = toast.getLocalBounds();
+        const buttonBounds = button.getLocalBounds();
+        const hit = button.hitArea;
+        const left = button.x + Math.max(buttonBounds.maxX, hit.right) + 8;
+        const right = Math.min(profile.boardRect.x, LANDSCAPE_CAMPAIGN.status.x + LANDSCAPE_CAMPAIGN.status.width) - 8;
+        // Use the narrow strip between the mascot's paws and the status panel.
+        const top = achievements.y + 8;
+        const bottom = LANDSCAPE_CAMPAIGN.status.y - 5;
+        const toastScale = Math.min(Math.max(1, .84 / scale), (right - left) / bounds.width,
+          (bottom - top) / bounds.height);
+        toast.scale.set(toastScale);
+        toast.position.set(left - bounds.minX * toastScale, bottom - bounds.maxY * toastScale);
+      } else if (profile && button?.hitArea instanceof Rectangle) {
+        const bounds = toast.getLocalBounds();
+        const hit = button.hitArea;
+        // Keep the toast above the button and extend wider titles toward the left,
+        // away from the mascot and utility controls on the right.
+        const right = button.x + hit.right;
+        const bottom = button.y + Math.min(button.getLocalBounds().minY, hit.y) - 5;
+        const left = (6 - this.campaignOverlay.x) / scale;
+        const top = (4 - this.campaignOverlay.y) / scale;
+        const toastScale = Math.min(Math.max(1, .84 / scale), (right - left) / bounds.width,
+          (bottom - top) / bounds.height);
+        toast.scale.set(toastScale);
+        toast.position.set(right - bounds.maxX * toastScale, bottom - bounds.maxY * toastScale);
+      } else {
+        const left = (6 - this.campaignOverlay.x) / scale;
+        toast.scale.set(Math.min(Math.max(1, .84 / scale), (216 - left) / toast.getLocalBounds().width));
+        toast.position.set(left, (4 - this.campaignOverlay.y) / scale);
+      }
     }
     const resultVisible = !!this.content.getChildByLabel('campaign-result', true);
     if (button) button.visible = !resultVisible;
     if (toast) toast.visible = !resultVisible;
+    this.campaignHud?.setAchievementToastVisible(!!toast && !resultVisible && profile?.landscape === false);
   }
   private panel(parent: Container, bounds: LayoutRect): void {
     if (this.boughActive || (this.boughCampaign && parent === this.facebookReturnView)) {
@@ -471,6 +503,7 @@ export class PixiShell implements Shell, CampaignShell {
     this.achievementMenuActionY = undefined;
     this.refreshAchievementWallet = undefined;
     this.campaignGuided = undefined;
+    this.campaignHud = undefined;
     this.reflowCampaign = undefined;
     this.boughRoute = undefined;
     this.stopLoading();
@@ -587,6 +620,8 @@ export class PixiShell implements Shell, CampaignShell {
     return button;
   }
   loading(message: string): void {
+    this.boardWallet = undefined;
+    this.pendingWalletCredit = undefined;
     if (this.boughCampaign) { this.boughLoading(message); return; }
     this.resetScreen(true);
     const root = new Container(); root.label = 'loading-screen'; root.eventMode = 'none';
@@ -696,6 +731,8 @@ export class PixiShell implements Shell, CampaignShell {
     this.layout();
   }
   error(message: string, retry: () => void): void {
+    this.boardWallet = undefined;
+    this.pendingWalletCredit = undefined;
     if (this.boughCampaign || this.boughActive) {
       const panel = this.openBoughRoute(285, true, true);
       this.boughTitle(panel, 'Unable to continue', 26, 32);
@@ -724,6 +761,19 @@ export class PixiShell implements Shell, CampaignShell {
   }
   campaignBoard(view: CampaignBoardView): void {
     this.sound.useCampaign();
+    const controlsAtEntry = view.controls();
+    const balance = controlsAtEntry.coinBalance;
+    const previousWallet = this.boardWallet;
+    const paidPlacement = !!view.arrivingPlacement && previousWallet !== undefined && balance < previousWallet.target;
+    const wonAtEntry = view.playback.state.outcome.status === 'won';
+    if (wonAtEntry && controlsAtEntry.clearReward?.fresh && previousWallet && balance > previousWallet.target) {
+      this.pendingWalletCredit = { from: previousWallet.target, to: balance };
+    }
+    const credit = !wonAtEntry && this.pendingWalletCredit?.to === balance ? this.pendingWalletCredit : undefined;
+    if (!wonAtEntry) this.pendingWalletCredit = undefined;
+    const wallet = this.boardWallet = credit ? new WalletMotion(credit.from) : previousWallet && view.arrivingPlacement
+      ? previousWallet : new WalletMotion(balance);
+    wallet.set(balance, this.reducedMotion);
     this.resetScreen();
     const { playback } = view;
     const guided = hasCampaignLesson(playback.state);
@@ -743,6 +793,7 @@ export class PixiShell implements Shell, CampaignShell {
     const equipped = CAT_WARDROBE_ENABLED
       ? view.equipped ?? (view.bowTieEquipped ? { neck: 'red-bow-tie' as const } : {}) : undefined;
     const hud = new BaubleCampaignHud(playback.state, this.art!, this.brandArt, !!stage, equipped);
+    this.campaignHud = hud;
     if (hud.gestures) {
       hud.gestures.onIdle = take => this.sound.campaignIdle(take);
     }
@@ -769,7 +820,12 @@ export class PixiShell implements Shell, CampaignShell {
         column => hud.gestures?.react('pounce', column), (id, kind, current) => boardAudio.land(id, kind, current), kind => {
           const origin = boosterTrayCenter(kind, profile.tray, profile.landscape);
           return { x: (origin.x - profile.boardX) / profile.boardScale, y: (origin.y - profile.boardY) / profile.boardScale };
-        }) : undefined;
+        }, paidPlacement ? () => {
+          if (this.backgrounded || this.adSuspended || this.adRecoveryView) return undefined;
+          const meter = footer.getChildByLabel('campaign-coin-meter');
+          const coin = meter?.getChildByLabel('wallet-coin');
+          return meter?.visible && coin ? boardPlane.toLocal(coin.toGlobal({ x: 0, y: 0 })) : undefined;
+        } : undefined) : undefined;
     const feedback = baked ? new CollectionFeedback(hud.checklistSlots, this.reducedMotion, true) : undefined;
     const christmas = feedback ? new ChristmasWinPresentation() : undefined;
     const preparedImpact = feedback && !this.reducedMotion ? new ChristmasRewardImpact() : undefined;
@@ -876,6 +932,15 @@ export class PixiShell implements Shell, CampaignShell {
         this.campaignOverlay.tint = christmas?.root.visible ? 0xb9c0b9 : 0xffffff;
       }
       const resultReady = playback.state.outcome.status !== 'playing' && !playback.replaying;
+      if (!playback.replaying || freshWin) {
+        const won = playback.state.outcome.status === 'won' && !!controls.clearReward?.fresh;
+        if (won && controls.coinBalance > wallet.target) {
+          this.pendingWalletCredit = { from: wallet.target, to: controls.coinBalance };
+        }
+        wallet.set(controls.coinBalance, reduced, !won && !this.campaignOverlayModal);
+      }
+      wallet.advance(deltaMS, reduced);
+      (footer.getChildByLabel('campaign-coin-meter') as WalletCounter | null)?.sync();
       if (lesson) {
         lesson.root.visible = !resultReady && !view.lessonComplete?.() && !controls.error &&
           (profile.landscape || !controls.notice);
@@ -907,7 +972,7 @@ export class PixiShell implements Shell, CampaignShell {
         if (!result) {
           const won = lastAttempt.outcome.status === 'won';
           if (won) {
-            this.campaignFooter(footer, view, controls, profile, guided, profile.landscape ? undefined : projection);
+            this.campaignFooter(footer, view, controls, profile, guided, wallet, profile.landscape ? undefined : projection);
             freezeFooter(); frozenWin = true;
           } else for (const child of footer.removeChildren()) child.destroy({ children: true });
           result = new BaubleCampaignResult(lastAttempt, controls.clearReward, reduced, this.textResolution,
@@ -928,10 +993,17 @@ export class PixiShell implements Shell, CampaignShell {
         result.setActions(controls, view, (label, run, bounds, parent, secondary) =>
           this.button(label, bounds.y, run, bounds, parent, undefined, false, secondary));
       } else {
-        this.campaignFooter(footer, view, controls, profile, guided, profile.landscape ? undefined : projection);
+        this.campaignFooter(footer, view, controls, profile, guided, wallet, profile.landscape ? undefined : projection);
       }
     }, this.art, new MatchScores(this.art?.skin, undefined, true, !!arrivals), BANDIT_CAMPAIGN_LAYOUT.board,
-    this.campaignBoosterTextures, this.campaignLayer ?? undefined, arrivals);
+    this.campaignBoosterTextures, this.campaignLayer ?? undefined, arrivals, () => {
+      const controls = view.controls();
+      return (guided || playback.state.level === 21 && Object.values(playback.state.board.pieces).some(piece => piece.locked)) &&
+        (!intro || intro.root.destroyed) && !view.lessonComplete?.() && !controls.busy && !controls.error &&
+        !!this.content.interactiveChildren && this.content.isRenderable && !this.backgrounded && !this.adSuspended &&
+        !this.adRecoveryView && !this.campaignOverlayModal && !playback.replaying && !playback.dragging &&
+        playback.state.outcome.status === 'playing' ? playback.state : undefined;
+    });
     if (arrivals) boardPlane.addChild(arrivals.root);
     if (feedback) this.content.addChild(feedback.hudFx);
     if (intro && !intro.root.destroyed) this.content.addChild(intro.root);
@@ -945,9 +1017,10 @@ export class PixiShell implements Shell, CampaignShell {
       hud.layout(profile.landscape, !!lesson?.root.visible);
       lesson?.layout(profile.lesson, profile.landscape);
       if (frozenWin) {
-        this.campaignFooter(footer, view, view.controls(), profile, guided, profile.landscape ? undefined : lastProjection);
+        this.campaignFooter(footer, view, view.controls(), profile, guided, wallet, profile.landscape ? undefined : lastProjection);
         freezeFooter();
       }
+      this.positionCampaignUtilities(footer, profile);
       fitResult();
       this.playView?.refreshLayout();
     };
@@ -955,10 +1028,12 @@ export class PixiShell implements Shell, CampaignShell {
   }
 
   private campaignFooter(footer: Container, view: CampaignBoardView, controls: CampaignBoardControls, profile: CampaignLayout,
-    guided: boolean, projection?: BoardProjection): void {
+    guided: boolean, wallet: WalletMotion, projection?: BoardProjection): void {
+    const existingMeter = !controls.error ? footer.getChildByLabel('campaign-coin-meter') as WalletCounter | null : null;
+    if (existingMeter) footer.removeChild(existingMeter);
     for (const child of footer.removeChildren()) child.destroy({ children: true });
     const sidebar = footer;
-    const notice = { ...LANDSCAPE_CAMPAIGN.notice, x: profile.lesson.x,
+    const notice = { ...LANDSCAPE_CAMPAIGN.notice,
       y: profile.lesson.y + profile.lesson.height + 4, width: Math.min(LANDSCAPE_CAMPAIGN.notice.width, profile.lesson.width) };
     const portraitOffset = profile.lesson.y - BANDIT_CAMPAIGN_LAYOUT.statusY;
     const statusY = profile.landscape ? (controls.error ? profile.lesson.y : notice.y) : BANDIT_CAMPAIGN_LAYOUT.statusY + portraitOffset;
@@ -1021,7 +1096,9 @@ export class PixiShell implements Shell, CampaignShell {
         }
         fitText(cue, profile.landscape ? notice.width : 366, 34);
       }
-      const meter = campaignCoinMeter(sidebar, controls.coinBalance, this.textResolution, profile.walletX, profile.walletY);
+      const meter = existingMeter ? sidebar.addChild(existingMeter) : campaignCoinMeter(sidebar, wallet, this.textResolution, profile.walletX, profile.walletY);
+      meter.place(profile.walletX, profile.walletY);
+      meter.sync();
       meter.visible = this.content.interactiveChildren !== false;
       campaignTopControls(sidebar, () => {
         this.playView?.cancelInput();
@@ -1034,9 +1111,19 @@ export class PixiShell implements Shell, CampaignShell {
           view.wardrobe();
         },
       } : undefined, profile.landscape);
+      this.positionCampaignUtilities(sidebar, profile);
       campaignBoosterTray(footer, view, controls, this.trayArt ?? this.campaignBoosterTextures, this.textResolution,
         profile.tray, profile.landscape);
     }
+  }
+
+  private positionCampaignUtilities(footer: Container, profile: CampaignLayout): void {
+    const utilities = footer.getChildByLabel('campaign-utilities');
+    if (!utilities || !profile.landscape) return;
+    const scale = this.content.scale.x;
+    const hitBottom = LANDSCAPE_CAMPAIGN.utility.height + 5;
+    utilities.position.set((14 - this.content.x) / scale,
+      Math.max(LANDSCAPE_CAMPAIGN.utility.y, (this.viewport.height - 10 - this.content.y) / scale - hitBottom));
   }
 
   private wardrobeRouteButton(y: number, open: () => void, hasNew: boolean, parent = this.content): void {
@@ -1118,6 +1205,8 @@ export class PixiShell implements Shell, CampaignShell {
 
   campaignPause(resume: () => void, retry: () => void, menu?: () => void,
     wardrobe?: { open: () => void; hasNew: boolean }): void {
+    this.boardWallet = undefined;
+    this.pendingWalletCredit = undefined;
     const top = 88, step = 69;
     const languageY = top + 2 * step;
     const panel = this.openBoughRoute(languageY + 72);
@@ -1132,20 +1221,23 @@ export class PixiShell implements Shell, CampaignShell {
   }
 
   campaignMenu(progress: CampaignProgress, resume: () => void, wardrobe?: () => void): void {
+    this.boardWallet = undefined;
+    const credit = this.pendingWalletCredit?.to === progress.coinBalance ? this.pendingWalletCredit : undefined;
+    this.pendingWalletCredit = undefined;
     this.sound.useCampaign();
     const wardrobeEntry = CAT_WARDROBE_ENABLED && wardrobe;
     const panel = this.openBoughRoute(wardrobeEntry ? 405 : 336, false);
     this.boughWordmark(panel, 16, 52, 'campaign-route-title');
-    const wallet = this.label('', 146, 0x76552d, 25, panel);
-    wallet.style.fill = 0x76552d;
-    wallet.label = 'campaign-menu-wallet';
-    wallet.x = 115;
-    const mark = panel.addChild(walletCoin());
-    mark.scale.set(1.25);
+    const wallet = panel.addChild(new WalletCounter(new WalletMotion(credit?.from ?? progress.coinBalance), {
+      label: 'campaign-menu-balance', amountLabel: 'campaign-menu-wallet', size: 23, maxAmountWidth: 105,
+      resolution: this.textResolution, deltaBelow: true, maxDeltaWidth: 105, activeLift: 13,
+    }));
+    wallet.place(115, 163);
+    const advanceWallet = () => wallet.advance(this.app.ticker.deltaMS, this.reducedMotion);
+    this.app.ticker.add(advanceWallet);
+    wallet.once('destroyed', () => this.app.ticker.remove(advanceWallet));
     this.refreshAchievementWallet = coins => {
-      wallet.text = gameLocale.number(coins);
-      mark.position.set(wallet.x + (gameLocale.rtl ? 1 : -1) * (wallet.width / 2 + 15), wallet.y + wallet.height / 2);
-      describeAmount(wallet, gameLocale.text('Wallet balance, {amount}', { amount: spokenCoins(coins) }));
+      wallet.setBalance(coins, this.reducedMotion);
     };
     this.refreshAchievementWallet(progress.coinBalance);
     this.campaignLanguageButton(panel, { x: 205, y: 138, width: 150, height: 52 },
@@ -1210,6 +1302,7 @@ export class PixiShell implements Shell, CampaignShell {
     this.campaignAchievementView = view;
     if (this.languagePickerActive || this.campaignPauseActive) return;
     if (view.kind === 'book') {
+      this.boardWallet?.set(view.balance, this.reducedMotion, false);
       this.refreshAchievementWallet?.(view.balance);
       if (this.achievementBook) {
         this.achievementBook.updateBook(view);
@@ -1262,6 +1355,7 @@ export class PixiShell implements Shell, CampaignShell {
 
   private clearCampaignOverlay(): void {
     if (!this.campaignOverlay) return;
+    this.campaignHud?.setAchievementToastVisible(false);
     this.campaignOverlay.destroy({ children: true });
     this.campaignOverlay = undefined;
     this.campaignOverlayModal = false;
